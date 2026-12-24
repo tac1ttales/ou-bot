@@ -15,7 +15,10 @@ What we tried to make the bot stronger, and what came of it. An idea is only swi
 | [A pool of its own teams](experiments/2026-12-24-team-pool.md) | Keep the best teams, change one thing at a time, and keep a change only if it clearly wins more | 557 of 1,000 against freshly built teams |
 | [Original teams](experiments/2026-12-24-original-teams.md) | Invent teams around rare Pokémon, and improve them before judging them | 550 of 1,000 against freshly built teams |
 | [Checking the rules against the real Showdown](showdown-rules.md) | Play the same turn in both games and see if it ends the same | 94.3% of turns were exactly the same, now 99.6%; 212 won, 170 lost, 3 tied |
+| [Practice for rare moves](experiments/2026-12-24-aurora-veil.md) | Play battles made for Aurora Veil and screens, because the bot had hardly seen them | 595 won, 504 lost, 1 tied, but only where both teams have a screens Pokémon |
 | More thinking time | 3 seconds per choice, or 8 on the ladder | twice the time wins about 60% |
+
+All the changes of December 24 up to the evening were also [tested together](experiments/2026-12-24-complete-version.md): 228 won, 166 lost against the afternoon version with the same teams, and 277 to 114 with each version's own teams.
 
 ## On, but the gain is not proven
 
@@ -59,6 +62,5 @@ What we tried to make the bot stronger, and what came of it. An idea is only swi
 
 ## Not finished
 
-- Matches of the whole new version against the last download and against Foul Play
 - Testing on the ladder whether the endgame fixes help against the plans that [cost the bot its first ladder games](experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost)
 - Healing moves, such as Recover, in the long-term plan

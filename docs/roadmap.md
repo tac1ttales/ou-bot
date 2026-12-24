@@ -21,7 +21,7 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 
 The approach: [keep the search, and learn how it judges positions](decisions/0006-learn-to-judge-positions.md).
 
-- [x] It is ahead of Foul Play in local battles ([67 to 33](experiments/2026-12-24-foul-play-final.md))
+- [x] It is ahead of Foul Play in local battles ([71 to 29](experiments/2026-12-24-complete-version.md))
 - [x] It is ahead of Kakuna in local battles ([69 to 31](experiments/2026-12-24-kakuna.md))
 - [x] It [learns from its own games](training.md)
 - [x] It learns from [battles between people](human-replays.md)

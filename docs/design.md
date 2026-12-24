@@ -53,6 +53,7 @@ Information only flows down this table. A later step never changes an earlier on
 | Playing endgames out quickly | `--playout` | off | 199 to 198 and 3 ties |
 | Mastered teams, lessons from losses | `--mastery`, `--lessons` | off | 206 to 194, then 314 to 286 after practice with hidden sets: too close to call |
 | Neural network instead of the weights | `--network` | off | 1,496 to 1,311 with hidden sets (53%), but the same 67 to 33 against Foul Play as without it. While it is on, the weights that `train` improves are not used |
+| Waiting before it clicks, in public games only | `--click-delay` | 35 | for looks, not strength: costs no thinking time with up to 3 games at once ([how it works](ladder.md#waiting-before-it-clicks)) |
 | Expecting careless mistakes | `--careless` | off | no gain in three matches |
 | Expecting bold predictions | `--bold` | off | helps only against somebody who predicts a lot |
 

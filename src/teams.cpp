@@ -5,6 +5,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "battle_view.h"
+
 static std::string trim(const std::string& s) {
     size_t a = 0, b = s.size();
     while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) a++;
@@ -80,4 +82,32 @@ std::string packTeam(const Dex& dex, const std::vector<FullSet>& team) {
         out += "||" + (s.level != 100 ? std::to_string(s.level) : std::string()) + "|,,,,," + (s.tera == Type::None ? "" : typeName(s.tera));
     }
     return out;
+}
+
+// "252,,4,,," -> numbers; an empty place keeps what it was
+static void readNumbers(const std::string& text, std::array<int, 6>& out) {
+    const auto parts = splitString(text, ',');
+    for (size_t i = 0; i < parts.size() && i < out.size(); i++) if (!parts[i].empty()) out[i] = std::stoi(parts[i]);
+}
+
+std::vector<FullSet> unpackTeam(const std::string& packed) {
+    std::vector<FullSet> team;
+    for (const std::string& one : splitString(packed, ']')) {
+        // name | species | item | ability | moves | nature | EVs | gender | IVs | shiny | level | happiness and more, tera type last
+        const auto p = splitString(one, '|');
+        if (p.size() < 12) throw std::runtime_error("packed team not understood: " + one);
+        FullSet s;
+        s.species = toId(p[1].empty() ? p[0] : p[1]);
+        s.item = p[2];
+        s.ability = p[3];
+        s.moves = splitString(p[4], ',');
+        s.nature = p[5];
+        readNumbers(p[6], s.evs);
+        readNumbers(p[8], s.ivs);
+        if (!p[10].empty()) s.level = std::stoi(p[10]);
+        const std::string tera = splitString(p[11], ',').back();
+        if (!tera.empty()) s.tera = typeFromName(tera);
+        team.push_back(s);
+    }
+    return team;
 }

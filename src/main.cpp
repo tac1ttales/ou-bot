@@ -28,6 +28,7 @@
 #include "team_pool.h"
 #include "teams.h"
 #include "trainer.h"
+#include "version.h"
 
 static const char* const kHelp = R"(usage: oubot <command> [options]
 
@@ -159,6 +160,9 @@ ladder options
   --challenges yes  also accept unrated games from anyone who challenges the bot. They go before
                     searches, and --games doesn't count them [no]
   --pause N         seconds between two searches [20 in public, 0 locally]
+  --click-delay N   on N% of its choices, wait a random 1 to 8 seconds before sending the choice, less
+                    or not at all when the battle clock gets low; 0 = never. Also for challenge and
+                    accept in public [35 in public, 0 locally]
   --status N        seconds without news before it says that it is still running [300]
   --public yes      play on the public server instead of a local one [no]. Also works for
                     challenge and accept, which then use the ladder's defaults and options.
@@ -539,6 +543,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     if (isPublic && plan.acceptChallenges) plan.startsAllowed = 10;
     plan.pauseSeconds = o.number("pause", isPublic ? 20 : 0);
     plan.opponent = rival;
+    plan.clickDelay = std::clamp(o.number("click-delay", isPublic ? 35 : 0), 0, 100);
     plan.statusSeconds = std::max(1, o.number("status", 300));
     if (!rival.empty() && plan.parallel != 1) throw std::runtime_error("challenge plays one game at a time, so leave out --parallel");
     if (!rival.empty() && rival.find_first_of(",|\n") != std::string::npos) throw std::runtime_error("--user must be one account name");
@@ -574,7 +579,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     client.login();
     if (plan.acceptChallenges)
         std::printf("Anyone can now challenge %s to unrated %s games. It plays at most %d at the same time.\n", name.c_str(), std::string(dex.rules().title).c_str(), plan.parallel);
-    std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
+    std::printf("logged in as %s, bot version %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str(), kVersion);
     std::signal(SIGINT, onInterrupt);
     client.onStart = [&](const std::string& room) {
         if (isPublic) std::printf("watch: https://play.pokemonshowdown.com/%s\n", room.c_str());
@@ -593,6 +598,8 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         search.masteries = masteriesFrom(o, search);      // again, because the last battle may have added a lesson
         return makeBot(o.get("bot", "search"), sim, sets, search, pace, influencesFrom(o, sim, search));
     };
+    const RunningGames running(logs, name + "@" + server.host);
+    if (!logs.empty()) plan.running = &running;
     plan.stopping = [] { return interrupts > 0; };
     plan.onFinish = [&](BattleRecord& r) {
         saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (r.challenged ? "accept" : command), o.get("bot", "search"), r.opponent, search.milliseconds, ""});

@@ -7,6 +7,7 @@
 #include <ctime>
 #include <map>
 #include <optional>
+#include <random>
 #include <stdexcept>
 #include <thread>
 
@@ -56,6 +57,19 @@ BattleRecord Client::accept(const std::string& opponent) { return play(opponent,
 // Lines of a battle start with ">battle-gen9ou-123"; everything else is about the whole server.
 static std::string battleRoomOf(const std::vector<std::string>& lines) {
     return lines[0].rfind(">battle-", 0) == 0 ? lines[0].substr(1) : "";
+}
+
+// The server gives a battle another name when a player hides it: "|noinit|rename|battle-gen9ou-123-abcpw|...".
+// It goes on under that name. "" = this message says nothing like that.
+static std::string newNameOf(const std::vector<std::string>& lines) {
+    if (lines.size() < 2 || lines[1].rfind("|noinit|rename|battle-", 0) != 0) return "";
+    return splitString(lines[1], '|')[3];
+}
+
+// The name without the password of a hidden battle: battle-gen9ou-123
+static std::string withoutPassword(const std::string& room) {
+    const auto parts = splitString(room, '-');
+    return parts.size() < 3 ? room : parts[0] + "-" + parts[1] + "-" + parts[2];
 }
 
 // Text from strangers may contain codes that change the terminal, so only show plain characters.
@@ -125,6 +139,10 @@ BattleRecord Client::play(const std::string& target, bool sendsChallenge) {
                 if (onStart) onStart(room);
             }
             if (!battle || battle->record().room != room) continue;
+            if (const std::string name = newNameOf(lines); !name.empty()) {
+                battle->rename(name, [&](const std::string& text) { send(text); });
+                continue;
+            }
             battle->handle(lines, [&](const std::string& text) { send(text); });
             // A person who closes the browser would leave us waiting forever, so start the clock.
             for (const std::string& line : lines) {
@@ -206,6 +224,33 @@ void Client::ladder(const LadderPlan& plan) {
         news = Clock::now();
     };
 
+    // Starts to play in a battle, or goes back to one.
+    auto begin = [&](const RunningGame& info, const std::vector<FullSet>& team) {
+        Game game;
+        game.bot = plan.nextBot();
+        game.room = std::make_unique<BattleRoom>(dex_, *game.bot, info.room, username_, team, true);
+        game.room->record().challenged = info.challenged;
+        game.room->useMemory(memory_);
+        game.room->useBotCheck(askIfBot);
+        if (plan.clickDelay) game.room->useClickDelay(plan.clickDelay, std::random_device{}());
+        if (plan.running) plan.running->add(info);
+        return games.emplace(info.room, std::move(game)).first;
+    };
+    // The battle goes on under another name.
+    auto rename = [&](const std::string& from, const std::string& to) {
+        auto node = games.extract(from);
+        const BattleRecord& record = node.mapped().room->record();
+        node.key() = to;
+        node.mapped().room->rename(to, sender);
+        if (plan.running) {
+            plan.running->add({to, record.ourTeam, record.challenged});
+            plan.running->remove(from);
+        }
+        games.insert(std::move(node));
+    };
+    std::vector<std::string> listedGames;   // our running battles, as the server last told them
+    std::vector<std::string> rejoin;        // battles of an earlier run that we still have to enter
+
     auto handle = [&](const std::string& message) {
         const auto lines = splitString(message, '\n');
         const std::string room = battleRoomOf(lines);
@@ -215,13 +260,8 @@ void Client::ladder(const LadderPlan& plan) {
                 if (lines.size() < 2 || lines[1].rfind("|init|", 0) != 0) return;
                 const bool challenged = accepting && isBetween(lines, username_, accepting->who.name);
                 if (!challenged && search == Search::None) return;
-                Game game;
-                game.bot = plan.nextBot();
-                game.room = std::make_unique<BattleRoom>(dex_, *game.bot, room, username_, challenged ? accepting->team : searchTeam, true);
-                game.room->record().challenged = challenged;
-                game.room->useMemory(memory_);
-                game.room->useBotCheck(askIfBot);
-                it = games.emplace(room, std::move(game)).first;
+                const std::vector<FullSet>& team = challenged ? accepting->team : searchTeam;
+                it = begin({room, packTeam(dex_, team), challenged}, team);
                 if (challenged) accepting.reset();
                 else set(Search::None);
                 if (!challenged || !plan.search) started++;
@@ -230,8 +270,21 @@ void Client::ladder(const LadderPlan& plan) {
                 if (onStart) onStart(room);
                 send(room + "|/timer on");     // so nobody can leave us waiting forever
             }
+            if (const std::string name = newNameOf(lines); !name.empty()) {
+                rename(room, name);
+                return;
+            }
             if (lines.size() > 1 && lines[1].rfind("|noinit|", 0) == 0) {
+                // The opponent may have hidden the battle while we were away.
+                for (const std::string& name : listedGames) {
+                    if (name == room || games.count(name) || withoutPassword(name) != withoutPassword(room)) continue;
+                    rename(room, name);
+                    send("|/join " + name);
+                    return;
+                }
                 std::printf("%s ended while we were disconnected, so its result is unknown\n", room.c_str());
+                std::fflush(stdout);
+                if (plan.running) plan.running->remove(room);
                 games.erase(it);
                 return;
             }
@@ -247,6 +300,8 @@ void Client::ladder(const LadderPlan& plan) {
             if (p[1] == "updatesearch") {
                 bool listed = false;
                 const Json status = Json::parse(line.substr(14));
+                listedGames.clear();
+                for (const auto& [id, title] : status["games"].fields()) listedGames.push_back(id);
                 for (const Json& name : status["searching"].items()) listed |= name.asString() == format_;
                 if (listed) {
                     if (search != Search::Leaving) set(Search::Waiting);
@@ -320,6 +375,7 @@ void Client::ladder(const LadderPlan& plan) {
                 BattleRecord record = battle.record();
                 it = games.erase(it);
                 plan.onFinish(record);
+                if (plan.running) plan.running->remove(record.room);
                 news = Clock::now();
                 if (connected) send("|/leave " + record.room);
             } else {
@@ -342,6 +398,7 @@ void Client::ladder(const LadderPlan& plan) {
             try {
                 connect();
                 login();
+                rejoin.clear();
                 for (const auto& [room, game] : games) send("|/join " + room);
                 waiting.clear();                   // the server sends the open challenges again
                 if (accepting) {                   // our answer may have been lost, or the battle may have begun
@@ -424,10 +481,29 @@ void Client::ladder(const LadderPlan& plan) {
         std::fflush(stdout);
     };
 
+    // Go back to the battles that an earlier run left behind. One that ended in the meantime is
+    // shown once more by the server if that wasn't long ago, so its result is saved too.
+    if (plan.running)
+        for (const RunningGame& info : plan.running->left()) {
+            try {
+                begin(info, unpackTeam(info.team));
+                std::printf("going back to %s, which was still running when the bot stopped\n", info.room.c_str());
+            } catch (const std::exception& e) {
+                std::printf("cannot go back to %s: %s\n", plain(info.room).c_str(), e.what());
+                plan.running->remove(info.room);
+            }
+        }
+    std::fflush(stdout);
+    for (const auto& [room, game] : games) rejoin.push_back(room);
+
     while (true) {
         const auto now = Clock::now();
         const bool stop = plan.stopping() || !refusal.empty() || (plan.games && started >= plan.games);
         try {
+            for (; !rejoin.empty(); rejoin.pop_back()) {
+                send("|/join " + rejoin.back());
+                send(rejoin.back() + "|/timer on");
+            }
             report(true);
             if (stop && (search == Search::Asked || search == Search::Waiting)) {
                 send(challenging ? "|/cancelchallenge " + plan.opponent : "|/cancelsearch");
@@ -466,7 +542,12 @@ void Client::ladder(const LadderPlan& plan) {
                 nextSearch = now + seconds(plan.pauseSeconds);
             }
             if (now - news > seconds(plan.statusSeconds)) status();
-            const auto message = socket_->poll(200);
+            int listen = 200;                      // milliseconds to listen, less when a choice is due sooner
+            for (const auto& [room, game] : games) {
+                game.room->sendWaiting(sender);
+                if (const int wait = game.room->waitingFor(); wait >= 0) listen = std::min(listen, wait);
+            }
+            const auto message = socket_->poll(listen);
             caughtUp = !message;
             if (message) handle(*message);
         } catch (const ConnectionLost& e) {

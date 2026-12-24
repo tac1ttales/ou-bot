@@ -5,6 +5,7 @@
 #include <string>
 
 #include "battle_room.h"
+#include "running_games.h"
 #include "websocket.h"
 
 struct ServerAddress {
@@ -22,11 +23,13 @@ struct LadderPlan {
     int pauseSeconds = 0;         // at least this long between two searches or challenges
     std::string opponent;         // challenge this account instead of searching; "" = search
     int answerSeconds = 120;      // how long the opponent may take to answer a challenge
+    int clickDelay = 0;           // percent of the choices that wait a moment before they are sent, see click_delay.h
     int statusSeconds = 300;      // say what is going on when nothing else was printed for this long
     std::function<std::vector<FullSet>(const std::string& opponent)> nextTeam;   // "" = not known yet
     std::function<std::unique_ptr<Bot>()> nextBot;
     std::function<bool()> stopping;                    // true: start no more games
     std::function<void(BattleRecord&)> onFinish;
+    const RunningGames* running = nullptr;   // where to note the running battles; those of an earlier run are continued
 };
 
 class Client {

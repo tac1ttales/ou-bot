@@ -4,6 +4,8 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-24 | [Is the complete version better than the one before?](2026-12-24-complete-version.md) | Yes: 228 to 166 with the same teams, 277 to 114 with its own. Against Foul Play 71 to 29 |
+| 2026-12-24 | [Why did the bot think its own Aurora Veil was bad?](2026-12-24-aurora-veil.md) | It had seen it in only 42 positions. Learned again with battles made for it: 595 won, 504 lost with screens on both teams |
 | 2026-12-24 | [Does the bot get stronger when it knows Showdown's rules better?](2026-12-24-showdown-rules.md) | Probably: 212 won, 170 lost, 3 tied against the version before |
 | 2026-12-24 | [Can the bot invent strong teams of its own?](2026-12-24-original-teams.md) | Yes: two original teams won 550 of 1,000 against freshly built strong teams |
 | 2026-12-24 | [Do teams that the bot keeps improving beat freshly built ones?](2026-12-24-team-pool.md) | Yes, on average: 557 of 1,000. Three of its six teams made the difference |

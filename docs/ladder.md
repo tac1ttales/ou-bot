@@ -50,10 +50,13 @@ It asks for the password. Nothing appears while you type, which is normal. The p
 only to Showdown's login page, encrypted, and never writes it to a file. It stays in memory while
 the program runs, so the bot can log in again if your internet drops.
 
-The bot then builds its teams, searches, and prints an address where you can watch.
+The bot then searches with one of its own teams, and prints an address where you can watch.
 
 - **Ctrl+C once** stops searching, finishes the running games, then ends.
-- **Ctrl+C twice** ends at once. The bot then loses its running games on time.
+- **Ctrl+C twice** ends at once. The bot loses its running games on time unless you start it again soon.
+- If it stopped in the middle of games, start it again right away with the same command, the same `--logs`
+  and the same account. It goes back to those games first and saves them like any other. They don't count for `--games`.
+  The running games are noted in `logs/ladder/running`.
 - If the connection breaks, it reconnects and continues the battle. It keeps trying for two hours.
   A connection can also go dead without closing, for example when the laptop sleeps. The bot pings the server
   when it is quiet, so it notices that within about a minute of waking up.
@@ -71,6 +74,7 @@ The bot then builds its teams, searches, and prints an address where you can wat
 | `--parallel N` | games at the same time, 1 to 5 (Showdown's own limit is 5) | 1 |
 | `--pause N` | seconds between two searches; at least 15, as Showdown allows 12 in 3 minutes | 20 |
 | `--ms N` | thinking time per choice, in milliseconds. It thinks shorter when the battle clock runs low | 8000 for one game at a time, 4000 each for two, 3000 each for more |
+| `--click-delay N` | on N% of its choices, wait a moment before clicking; 0 = never. See [below](#waiting-before-it-clicks) | 35 in public, 0 locally |
 | `--logs DIR` | where the games are saved | `logs/ladder` |
 | `--memory DIR` | where it remembers opponents from; see [memory.md](memory.md) | `logs` |
 
@@ -79,6 +83,24 @@ other's thinking, so five games take longer per turn, but each choice still gets
 When one game runs short of time, all of them think shorter until it has caught up. We found out why
 that is needed on 2026-12-24: with five games between stall teams, one lost on time at turn 222,
 because it waited for four games that still had plenty.
+
+## Waiting before it clicks
+
+A person who has decided still needs a moment to click. In public games, the bot does the same on about 35 of
+100 choices: it has chosen, then waits before it sends the choice.
+
+- **How long:** a random time, usually 1.5 to 5 seconds, at least 1 and at most 8.
+- **Which choices:** picked at random. The bot doesn't look at the position, so a long wait doesn't mean that the
+  choice was hard.
+- **The battle clock comes first.** It waits at most a tenth of the time it has above one minute: 8 seconds with a full
+  clock, 4 seconds with 100 seconds left, and nothing below 70. After a lost connection it answers at once.
+- **Several games:** the others go on while one waits. The program notes when the choice is due and comes back to it.
+- **Cost:** none with up to three games at once. With five, the clock is already tight, and the bot thinks about 6%
+  shorter (2.12 instead of 2.25 seconds per choice in a calculation with 40-turn games). Use `--click-delay 0` to avoid that.
+- Every wait is in the battle's log, as `## waited 2.4 s before clicking`. The saved thinking time doesn't include it.
+
+It is off in the arena, in training and on a local server, where it would only slow the tests down. The code is
+in `src/click_delay.cpp` (how long) and `src/battle_room.cpp` (holding the choice back).
 
 ## Challenge one account
 
@@ -143,6 +165,7 @@ you give it `--logs`, so local and public games can be used together.
 
 Each object in `games.jsonl` has:
 
+- **`version`:** which version of the bot played. Games before December 24, 2026, 22:00 UTC have none.
 - **The game:** `date`, `format`, `source` (such as `public ladder`), `side`, `result` (1 win,
   0 loss, 0.5 tie), `ending` (`played`, `forfeit` or `timeout`), `turns`.
 - **Ratings:** `rating_before`, `rating_after`, `opponent_rating`. `null` means the server didn't say.

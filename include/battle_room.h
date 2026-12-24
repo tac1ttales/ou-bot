@@ -1,5 +1,6 @@
 // One battle: reads the server's lines, asks the bot for decisions and keeps a record.
 #pragma once
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -7,6 +8,7 @@
 
 #include "account.h"
 #include "bot.h"
+#include "click_delay.h"
 #include "opponent_memory.h"
 #include "teams.h"
 
@@ -48,11 +50,21 @@ public:
 
     void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // may be null
     void useBotCheck(BotCheck::Ask ask) { askIfBot_ = std::move(ask); }  // may be empty
+    // Sometimes hold a choice back for a moment. Then somebody must call sendWaiting regularly.
+    void useClickDelay(int percent, uint64_t seed) { clicks_.emplace(percent, seed); }
     void handle(const std::vector<std::string>& lines, const Send& send);
+    // The battle goes on under another name. Repeats our last answer, because it is lost if it was
+    // sent to the old name; the server ignores it otherwise.
+    void rename(const std::string& name, const Send& send);
+    void sendWaiting(const Send& send);          // sends the choice that was held back, once its time has come
+    int waitingFor() const;                      // milliseconds until then, 0 = now, -1 = nothing is held back
     bool finished() const { return finished_; }
     BattleRecord& record() { return record_; }
 
 private:
+    using Clock = std::chrono::steady_clock;
+    struct Held { std::string answer; Clock::time_point since, due; };   // a choice that waits to be sent
+
     void handleLine(const std::string& line, const Send& send);
     void remember();
     void decide(const Send& send);
@@ -69,6 +81,9 @@ private:
     const OpponentMemory* memory_ = nullptr;
     BotCheck::Ask askIfBot_;
     BotCheck botCheck_;
+    std::optional<ClickDelay> clicks_;
+    std::optional<Held> held_;
     bool remembered_ = false, finished_ = false, answered_ = true, usedDefault_ = false;
+    std::string lastAnswer_;       // our last choice, as sent
     size_t logged_ = 0, alreadyLogged_ = 0;   // to skip repeated lines after a reconnection
 };

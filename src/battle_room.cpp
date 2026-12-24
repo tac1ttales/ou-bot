@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -37,6 +38,7 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
         alreadyLogged_ = std::max(alreadyLogged_, logged_);
         logged_ = 0;
         view_.emplace(dex_);
+        held_.reset();                 // the server asks again
         remembered_ = false;
         view_->setOwnTeam(team_);
         return;
@@ -45,6 +47,7 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
         const std::string json = line.substr(9);
         if (json.empty()) return;
         view_->setRequest(Json::parse(json));
+        held_.reset();                 // it was the answer to an older question
         record_.me = view_->me();
         usedDefault_ = false;
         answered_ = view_->request()["wait"].asBool();
@@ -96,6 +99,7 @@ void BattleRoom::finish(const std::string& winner) {
     if (record_.me >= 0) record_.theirs = view_->side(1 - record_.me).mons;
     record_.opponentIsBot = botCheck_.answer(1000);    // it had the whole battle to find out
     finished_ = true;
+    held_.reset();
     bot_.finished(record_.result);
 }
 
@@ -150,5 +154,41 @@ void BattleRoom::decide(const Send& send) {
         record_.log += std::string("## problem deciding: ") + e.what() + "\n";
     }
     // rqid lets the server ignore an answer to an outdated request.
-    send(record_.room + "|/choose " + command + "|" + std::to_string(view_->request()["rqid"].asInt()));
+    const std::string answer = "/choose " + command + "|" + std::to_string(view_->request()["rqid"].asInt());
+    // After a reconnection we don't know the clock until the server mentions it, and it may be low.
+    const bool clockUnknown = alreadyLogged_ > 0 && !view_->timer.running;
+    const double wait = clicks_ && !clockUnknown ? clicks_->next(view_->timer) : 0;
+    if (wait <= 0) {
+        lastAnswer_ = answer;
+        send(record_.room + "|" + answer);
+        return;
+    }
+    // Not a sleep: other battles go on in the meantime.
+    const auto now = Clock::now();
+    held_ = Held{answer, now, now + std::chrono::milliseconds(static_cast<int>(wait))};
+}
+
+void BattleRoom::rename(const std::string& name, const Send& send) {
+    record_.room = name;
+    // A choice that is still held back goes to the new name by itself.
+    if (!finished_ && !held_ && !lastAnswer_.empty()) send(name + "|" + lastAnswer_);
+}
+
+int BattleRoom::waitingFor() const {
+    if (!held_) return -1;
+    return static_cast<int>(std::max<long long>(0, std::chrono::ceil<std::chrono::milliseconds>(held_->due - Clock::now()).count()));
+}
+
+void BattleRoom::sendWaiting(const Send& send) {
+    if (waitingFor() != 0) return;
+    const Held held = *held_;
+    held_.reset();
+    lastAnswer_ = held.answer;
+    send(record_.room + "|" + held.answer);
+    const double waited = std::chrono::duration<double>(Clock::now() - held.since).count();
+    view_->timer.total -= waited;
+    if (view_->timer.running) record_.lowestClock = record_.lowestClock < 0 ? view_->timer.total : std::min(record_.lowestClock, view_->timer.total);
+    char note[64];
+    std::snprintf(note, sizeof note, "## waited %.1f s before clicking\n", waited);
+    record_.log += note;
 }

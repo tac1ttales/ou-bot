@@ -7,6 +7,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "version.h"
+
 // Text in JSON: quotes around it, and a backslash before signs with a special meaning.
 static std::string quoted(const std::string& text) {
     std::string out = "\"";
@@ -49,7 +51,7 @@ static std::string toJson(const Dex& dex, const BattleRecord& r, const GameInfo&
     std::ostringstream out;
     auto numberOrNull = [](int n) { return n ? std::to_string(n) : std::string("null"); };
     out << "{\"battle\":" << quoted(r.room) << ",\"date\":" << quoted(date) << ",\"format\":" << quoted(std::string(dex.rules().format))
-        << ",\"source\":" << quoted(info.source) << ",\"bot\":" << quoted(info.bot) << ",\"ms\":" << info.milliseconds
+        << ",\"source\":" << quoted(info.source) << ",\"bot\":" << quoted(info.bot) << ",\"version\":" << quoted(kVersion) << ",\"ms\":" << info.milliseconds
         << ",\"side\":" << quoted(r.me == 1 ? "p2" : "p1") << ",\"result\":" << r.result << ",\"ending\":" << quoted(r.ending) << ",\"turns\":" << r.turns
         << ",\"rating_before\":" << numberOrNull(r.ratingBefore) << ",\"rating_after\":" << numberOrNull(r.ratingAfter)
         << ",\"opponent\":" << quoted(r.opponent) << ",\"opponent_rating\":" << numberOrNull(r.opponentRating)

@@ -6,6 +6,9 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Saved games say which version of the bot played them (`version` in `games.jsonl`).
+- After an accidental stop, `ladder` goes back to its running games when it starts again.
+- In public games, the bot sometimes waits a random moment between choosing and clicking (`--click-delay`, [ladder.md](docs/ladder.md#waiting-before-it-clicks)).
 - A pool of the bot's own teams, which `oubot grow` keeps improving. It also invents original teams. The bot plays with the pool by default ([meta-teams.md](docs/meta-teams.md)).
 - Playstyles: the builder drafts teams for sun, rain, sand, snow, hyper offense, bulky offense, balance and stall, and practices against each as often as people bring it. `metatool styles` shows which are common and which win.
 - Anyone on Showdown can challenge the bot to unrated games: `oubot accept --public yes`, or `oubot ladder --challenges yes` next to rated ones ([ladder.md](docs/ladder.md)).
@@ -48,6 +51,8 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- The bot thought that its own Aurora Veil was bad for it ([experiment](docs/experiments/2026-12-24-aurora-veil.md)).
+- When an opponent hid a battle, the bot left it, lost on time and saved nothing. It now plays on under the battle's new name.
 - Many rules now match Showdown: Taunt, Encore and Disable on a move that was already chosen, the order of effects at the end of a turn, Phantom Force and similar moves, Defiant, trapping moves, and more. In 24,050 new turns, 99.6% end exactly the same, up from 94.3%.
 - The bot reads battles more exactly: Regenerator on the bench, Pressure, Magic Bounce, Substitute, Heavy-Duty Boots after a double switch, and effects that last 8 turns.
 - Guesses at a set no longer contradict the speed that was seen, and Pokémon without known sets get likely moves.

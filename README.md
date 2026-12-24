@@ -17,7 +17,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | Win rates against simple bots | Done |
 | Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md) |
 | Its own teams | A pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
-| Battles against Foul Play, a strong open bot | Ahead: 67 won and 33 lost with the newest version tested |
+| Battles against Foul Play, a strong open bot | Ahead: 71 won and 29 lost with the newest version tested |
 | Battles against Kakuna, a large neural network | Ahead: 69 won and 31 lost |
 | Learns from its own games | Done, see [training](docs/training.md) |
 | Learns from battles between people | Done, see [human replays](docs/human-replays.md) |
@@ -36,7 +36,8 @@ All battles were on a local server, and no choice was refused.
 
 | Format | Opponent | Won | Lost | Measured in |
 | --- | --- | --- | --- | --- |
-| Gen 9 OU | **Foul Play, a strong search bot** | **67** | **33** | [Final match](docs/experiments/2026-12-24-foul-play-final.md) |
+| Gen 9 OU | **Foul Play, a strong search bot** | **71** | **29** | [Complete version](docs/experiments/2026-12-24-complete-version.md) |
+| Gen 9 OU | Foul Play, with that morning's version | 67 | 33 | [First win](docs/experiments/2026-12-24-foul-play-final.md) |
 | Gen 9 OU | **Kakuna, a neural network from the Metamon project** | **69** | **31** | [Kakuna](docs/experiments/2026-12-24-kakuna.md) |
 | Gen 9 OU | Foul Play, with the first learned numbers | 76 | 74 | [Learning from its own games](docs/experiments/2026-12-24-self-play-learning.md) |
 | Gen 9 OU | Foul Play, before learning, two matches | 40 | 60 | [Rematch](docs/experiments/2026-12-24-foul-play-rematch.md), [two changes](docs/experiments/2026-12-24-guessing-and-tera.md) |
@@ -48,7 +49,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-The newest version is ahead of Foul Play: it won 67%, with a likely range (95%) of 57% to 75%. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 69%, with a likely range of 59% to 77%. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people.
+The newest version is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Against that afternoon's version of itself, it won 228 and lost 166 with the same teams. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 69%, with a likely range of 59% to 77%. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people.
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -119,6 +120,8 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `src/battle_room.cpp` | follows one battle and asks the bot for decisions |
 | `src/client.cpp` | logs in, handles challenges, searches the ladder |
 | `src/login.cpp` | signs in to the public server |
+| `src/running_games.cpp` | remembers running ladder games, to go back to them after a stop |
+| `src/click_delay.cpp` | how long to wait before clicking in public games |
 | `src/game_data.cpp` | saves finished battles as data |
 | `src/play_reader.cpp`, `src/skill.cpp` | judges how well the opponent plays; see [docs/skill.md](docs/skill.md) |
 | `src/opponent_memory.cpp` | remembers opponents and recognizes teams; see [docs/memory.md](docs/memory.md) |

@@ -1,4 +1,4 @@
-# for the end of a battle, learned from the positions with 7 or fewer Pokemon left in the same 18,000 battles
+# for the end of a battle, learned from the positions with 7 or fewer Pokemon left in the same 18,000 battles; the value of screens comes from 4,000 battles with screens teams
 alive                   79.23
 hp                      52.92
 burned_attacker        -45.37
@@ -26,9 +26,9 @@ salt_cure              -46.26
 yawn                   -12.00
 encored                -42.97
 paradox                 32.06
-reflect                 -2.17
-light_screen             3.25
-aurora_veil            -18.97
+reflect                   3.00
+light_screen               5.00
+aurora_veil              9.30
 tailwind                 2.21
 wish_coming             75.99
 healing_wish            47.07

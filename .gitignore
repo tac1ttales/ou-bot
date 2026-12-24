@@ -38,3 +38,4 @@ teams/advisor/
 
 # Test program built in the root folder
 /test_rules
+build*/

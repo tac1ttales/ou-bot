@@ -1,4 +1,4 @@
-# learned from 18,000 practice battles with the corrected rules and priority moves in the plan
+# learned from 18,000 practice battles with the corrected rules and priority moves in the plan; the value of screens comes from 4,000 battles with screens teams
 alive                   60.36
 hp                      67.23
 burned_attacker        -42.23
@@ -26,9 +26,9 @@ salt_cure              -47.77
 yawn                   -12.00
 encored                -42.22
 paradox                 17.21
-reflect                  1.13
-light_screen             2.99
-aurora_veil            -18.97
+reflect                    3.60
+light_screen               5.60
+aurora_veil              9.30
 tailwind                 1.57
 wish_coming             72.44
 healing_wish            53.95
