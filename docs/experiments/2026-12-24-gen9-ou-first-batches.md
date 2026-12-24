@@ -33,10 +33,10 @@ The bot reliably beats simple opponents, and is roughly even with this setup of 
 ## What it does not show
 
 - **Who is better.** Fifty battles leave a range from clearly worse to somewhat better.
-- **Foul Play at full strength.** It ran without its author's own set collection, because that site was blocked, which probably made it weaker. On the other hand, it got double thinking time on about a third of its choices.
+- **Foul Play's usual strength.** It ran without its author's own set collection, because that site was blocked, which probably made it weaker. On the other hand, it got double thinking time on about a third of its choices.
 - **Play against varied teams.** The random opponents' teams come from the same pool that our bot uses for its guesses, so those results look better than they are.
 - **Play against people.** None of these opponents is a person.
 
 ## Next
 
-A rematch with Foul Play's own set collection, if that site can be reached, and more battles.
+A [rematch with Foul Play's own set collection](2026-12-24-foul-play-rematch.md), played later the same day.

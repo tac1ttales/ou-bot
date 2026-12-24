@@ -43,10 +43,10 @@ needs internet. It makes no account and does not touch the ladder.
 
 ## How our test differed
 
-Those websites are blocked on the machine we tested on. We skipped the login ticket, which a
-local server doesn't need, and gave Foul Play Smogon's statistics and sets from
-[pkmn/smogon](https://github.com/pkmn/smogon). It did not have its author's own collection of
-sets from real replays. It may play better with that, so expect a somewhat harder opponent.
+We skipped the login ticket, which a local server doesn't need. Smogon's website was blocked on our
+test machine, so the usage statistics came from [pkmn/smogon](https://github.com/pkmn/smogon).
+Everything else Foul Play downloaded as usual. An earlier test ran without its author's collection
+of sets from real replays; we won 23 of 50 there and 20 of 50 with it.
 
 `--search-time-ms` is the time for each guess at our hidden sets. Foul Play looks at two guesses
 in a row while it knows little about our active Pokémon, so it

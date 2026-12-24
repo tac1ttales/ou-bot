@@ -22,7 +22,7 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 The approach here is [still open](decisions/0003-bot-approach.md).
 
 - [ ] It clearly beats Foul Play and Kakuna in local battles
-- [ ] A team builder follows the current meta and recent usage, and makes both strong meta teams and original, wacky ones
+- [x] A [team builder](meta-teams.md) follows the current meta and recent usage, and makes both strong meta teams and original, wacky ones
 
 ## 4. The public ladder
 

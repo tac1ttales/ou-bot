@@ -2,6 +2,7 @@
 
 What happened, newest first. Each entry says what was done, what was learned and what comes next. Failed attempts belong here too.
 
+- [2026-12-24: Teams of its own, and a Foul Play rematch](2026-12-24-team-builder.md)
 - [2026-12-24: The first playable bot](2026-12-24-first-playable-bot.md)
 - [2026-12-24: Project start](2026-12-24-project-start.md)
 

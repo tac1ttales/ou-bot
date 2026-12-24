@@ -78,6 +78,22 @@ echo "exports.bindaddress = '127.0.0.1';" >> config/config.js
 - The `echo` line adds one setting: only listen to this computer. Without it, others on
   your Wi-Fi might be able to connect.
 
+**For Pokémon Champions** you need a newer server than the npm download, which refuses some of the
+items that Champions teams use. Get today's version from GitHub instead, into its own folder:
+
+```
+sudo apt install -y git
+git clone --depth 1 https://github.com/smogon/pokemon-showdown.git ~/showdown-new
+cd ~/showdown-new
+npm install
+node build
+cp config/config-example.js config/config.js
+echo "exports.bindaddress = '127.0.0.1';" >> config/config.js
+```
+
+It plays Gen 9 OU too. Start it from `~/showdown-new` with the command below. Run only one server at a
+time, because both use door 8000.
+
 ### 4. Start it (every time)
 
 ```
@@ -107,7 +123,8 @@ cmake --build build -j4
 ./build/oubot arena --games 1 --ms 3000 --logs logs
 ```
 
-This plays our bot against a simple one that always picks the strongest hit. `--ms 3000`
+The bot first builds its own teams, which takes a minute or two. Then it plays against a
+simple one that always picks the strongest hit. `--ms 3000`
 gives each choice 3 seconds, which is slow enough to watch. Add `--vs search` to let our
 bot play against itself.
 

@@ -26,8 +26,15 @@ else()
   target_compile_options(oubot_core PUBLIC -Wall -Wextra)
 endif()
 
+
+# The metagame tool: usage report and team generator. See docs/meta-teams.md.
+add_library(meta_core STATIC src/meta.cpp src/teambuilder.cpp src/own_teams.cpp)
+target_link_libraries(meta_core PUBLIC oubot_core)
+
 add_executable(oubot src/main.cpp)
-target_link_libraries(oubot PRIVATE oubot_core)
+target_link_libraries(oubot PRIVATE meta_core)
+add_executable(metatool src/meta_main.cpp)
+target_link_libraries(metatool PRIVATE meta_core)
 
 enable_testing()
 foreach(name damage simulator champions)
@@ -39,3 +46,6 @@ add_test(NAME champions_damage COMMAND test_damage ${CMAKE_SOURCE_DIR} gen9champ
 add_executable(test_rules tests/test_rules.cpp)
 target_link_libraries(test_rules PRIVATE oubot_core)
 add_test(NAME rules COMMAND test_rules ${CMAKE_SOURCE_DIR}/tests/rules_fixture.txt)
+add_executable(test_meta tests/test_meta.cpp)
+target_link_libraries(test_meta PRIVATE meta_core)
+add_test(NAME meta COMMAND test_meta ${CMAKE_SOURCE_DIR})

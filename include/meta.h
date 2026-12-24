@@ -1,0 +1,66 @@
+// The metagame: which Pokemon people use, how they use them, and what beats them.
+// Loaded from data/meta/<format>/, which scripts/update_meta.js writes.
+#pragma once
+#include <map>
+#include <string>
+#include <vector>
+
+#include "set_predictor.h"
+
+// How often something is chosen, from 0 to 1, by id. {"leftovers": 0.33, ...}
+using Shares = std::map<std::string, double, std::less<>>;
+
+// What the ladder statistics say about one Pokemon.
+struct PokemonStats {
+    std::string id, name;
+    double usage = 0;             // share of teams it appears on
+    Shares abilities, items, moves, tera, teammates;
+    struct Counter { double meetings = 0, rate = 0; };
+    std::map<std::string, Counter, std::less<>> counters;   // who forced it out or knocked it out, and how often
+};
+
+// One concrete set that a team can use.
+struct Candidate {
+    FullSet set;
+    std::string label;            // "Swords Dance"
+    std::string source;           // "gen9ou", "gen9uu", "sample team", "usage"
+    std::string usageId;          // its name in the statistics; Mega Evolutions are counted separately
+};
+
+struct SampleTeam {
+    std::string name, author;
+    std::vector<FullSet> pokemon;
+};
+
+class Meta {
+public:
+    Meta(const Dex& dex, const std::string& dir);
+
+    const std::string& month() const { return month_; }                      // "2026-11"
+    const std::vector<PokemonStats>& ranking() const { return ranking_; }    // most used first
+    const PokemonStats* find(std::string_view id) const;                     // null when rarely used
+    double usage(std::string_view id) const;                                 // 0 when rarely used
+    // Usage now minus usage `months` ago.
+    double change(std::string_view id, int months) const;
+    const std::vector<std::string>& bannedSince() const { return banned_; }
+
+    const std::vector<Candidate>& candidates() const { return candidates_; }
+    const std::vector<SampleTeam>& sampleTeams() const { return sampleTeams_; }
+    // The set that looks most like what people actually bring. Null when no set is known.
+    const Candidate* typicalSet(std::string_view id) const;
+    std::string abilityName(const std::string& id) const;
+
+private:
+    double howCommon(const Candidate& c) const;
+
+    std::string month_;
+    std::vector<PokemonStats> ranking_;
+    std::vector<std::string> banned_;
+    std::vector<Shares> history_;   // one table per month, oldest first
+    std::vector<Candidate> candidates_;
+    std::vector<SampleTeam> sampleTeams_;
+    std::map<std::string, std::string> abilityNames_;
+};
+
+// A team in Showdown's export format, ready for the teambuilder or a --team file.
+std::string exportTeam(const Dex& dex, const Meta& meta, const std::vector<FullSet>& team);

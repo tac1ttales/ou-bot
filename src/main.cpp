@@ -9,9 +9,11 @@
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <random>
 #include <thread>
 
 #include "client.h"
+#include "own_teams.h"
 #include "teams.h"
 
 static const char* const kHelp = R"(usage: oubot <command> [options]
@@ -33,8 +35,11 @@ options (defaults in brackets)
   --vs-ms, --vs-explore, --vs-scale   the same settings for the arena opponent
   --worlds N        sampled opponent teams per thread [4]
   --parallel N      arena battles at the same time [1]
-  --team FILE       team file, folder of teams, or "random" [teams/balance.txt]
-  --vs-team FILE    arena opponent's team, or "random" [random]
+  --team WHAT       our team: "build" (the bot makes its own), a team file, a folder
+                    of team files, or "random" sets [build]
+  --vs-team WHAT    the same for the arena opponent [random]
+  --style NAME      what to build: strong, wacky or mix [mix]
+  --build-count N   how many teams to build; each battle uses one of them [6]
   --name NAME       account name on the local server [playboiconnie]
   --user NAME       who to play; "accept" takes anyone when left out
   --host, --port    server address [localhost, 8000]
@@ -42,7 +47,7 @@ options (defaults in brackets)
   --data DIR        game data [data/gen9 or data/champions, to match the format]
   --logs DIR        save every battle log there; arena also adds a line
                     per battle to battles.csv (result, turns, teams)
-  --seed N          seed for team choice and sampling [1]
+  --seed N          seed for teams and sampling [1; teams it builds differ every time]
 )";
 
 struct Options {
@@ -99,17 +104,39 @@ static void saveSummary(const std::string& dir, const BattleRecord& r, const std
         << r.rejected << ",\"" << team << "\",\"" << vsTeam << "\"\n";
 }
 
-// spec is a team file, a folder of team files (one is picked at random), or "random".
-static std::vector<FullSet> pickTeam(const std::string& spec, const SetPredictor& sets, Rng& rng) {
-    if (spec == "random") return sets.randomTeam(rng);
-    if (!std::filesystem::is_directory(spec)) return loadTeam(spec);
-    std::vector<std::string> files;
-    for (const auto& entry : std::filesystem::directory_iterator(spec))
-        if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
-    if (files.empty()) throw std::runtime_error("no .txt team files in " + spec);
-    std::sort(files.begin(), files.end());   // folder order differs between systems
-    return loadTeam(files[static_cast<size_t>(rng.below(static_cast<int>(files.size())))]);
-}
+// Finds a team for each battle. spec is "build" (the bot makes its own), a team file, a folder
+// of team files, or "random".
+class TeamPicker {
+public:
+    TeamPicker(const Options& o, const Simulator& sim, const SetPredictor& sets) : o_(o), sim_(sim), sets_(sets) {}
+
+    // Building takes a while, so do it before anyone is waiting for a battle.
+    void prepare(const std::string& spec) {
+        if (spec != "build" || !built_.empty()) return;
+        // Without --seed the teams are different every time.
+        const uint64_t seed = o_.values.count("seed") ? static_cast<uint64_t>(o_.number("seed", 1)) : std::random_device{}() % 1000000;
+        built_ = buildOwnTeams(sim_, o_.get("style", "mix"), std::max(1, o_.number("build-count", 6)), seed, "teams/built/" + std::string(sim_.dex().rules().format));
+    }
+
+    std::vector<FullSet> pick(const std::string& spec, Rng& rng) const {
+        auto any = [&](const auto& list) -> const auto& { return list[static_cast<size_t>(rng.below(static_cast<int>(list.size())))]; };
+        if (spec == "build") return any(built_).sets;
+        if (spec == "random") return sets_.randomTeam(rng);
+        if (!std::filesystem::is_directory(spec)) return loadTeam(spec);
+        std::vector<std::string> files;
+        for (const auto& entry : std::filesystem::directory_iterator(spec))
+            if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
+        if (files.empty()) throw std::runtime_error("no .txt team files in " + spec);
+        std::sort(files.begin(), files.end());   // folder order differs between systems
+        return loadTeam(any(files));
+    }
+
+private:
+    const Options& o_;
+    const Simulator& sim_;
+    const SetPredictor& sets_;
+    std::vector<OwnTeam> built_;
+};
 
 static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
     const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
@@ -118,9 +145,13 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
     std::mutex mutex;
     Totals total;
 
+    const std::string ourSpec = o.get("team", "build"), theirSpec = o.get("vs-team", "random");
+    TeamPicker teams(o, sim, sets);
+    teams.prepare(ourSpec);
+    teams.prepare(theirSpec);
     auto teamFor = [&](const std::string& spec, int game, int salt) {
         Rng rng(seed * 100003 + game * 17 + salt);
-        return pickTeam(spec, sets, rng);
+        return teams.pick(spec, rng);
     };
     auto worker = [&] {
         for (int game; (game = nextGame++) < games;) {
@@ -143,8 +174,8 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 a.onStart = [&](const std::string& room) { printAddress(host, port, room); };
                 a.login();
                 b.login();
-                const std::vector<FullSet> ourTeam = teamFor(o.get("team", "teams/balance.txt"), game, 1);
-                const std::vector<FullSet> theirTeam = teamFor(o.get("vs-team", "random"), game, 2);
+                const std::vector<FullSet> ourTeam = teamFor(ourSpec, game, 1);
+                const std::vector<FullSet> theirTeam = teamFor(theirSpec, game, 2);
                 a.setTeam(ourTeam);
                 b.setTeam(theirTeam);
                 BattleRecord other;
@@ -232,13 +263,16 @@ int main(int argc, char** argv) try {
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search);
         const std::string name = o.get("name", "playboiconnie"), user = o.get("user", "");
         if (command == "challenge" && user.empty()) { std::fputs("challenge needs --user NAME\n", stderr); return 2; }
+        const std::string teamSpec = o.get("team", "build");
+        TeamPicker teams(o, sim, sets);
+        teams.prepare(teamSpec);
         Client client(dex, *bot, o.get("host", "localhost"), o.number("port", 8000), name, dex.rules().format.data());
         client.onStart = [&](const std::string& room) { printAddress(o.get("host", "localhost"), o.number("port", 8000), room); };
         client.login();
         std::printf("logged in as %s\n", name.c_str());
         Rng rng(search.seed);
         for (int i = 0; i < o.number("games", 10); i++) {
-            client.setTeam(pickTeam(o.get("team", "teams/balance.txt"), sets, rng));
+            client.setTeam(teams.pick(teamSpec, rng));
             std::fflush(stdout);
             // Some bots miss a challenge that arrives while they are still leaving the last battle.
             if (command == "challenge" && i > 0) std::this_thread::sleep_for(std::chrono::seconds(3));

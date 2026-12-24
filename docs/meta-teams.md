@@ -1,0 +1,140 @@
+# Building teams around the metagame
+
+"The metagame" is what people are playing right now. `metatool` reads it from
+Smogon's monthly ladder statistics and builds teams for it, in two styles:
+
+- **strong**: popular Pokémon that are proven to work together
+- **wacky**: at least three Pokémon that are on fewer than 2% of teams, chosen
+  because they still do well against what everybody else brings
+
+## The bot builds its own team
+
+You don't have to do anything: when `oubot` starts, it builds six teams, three strong and three
+wacky, and picks one of them for each battle. They differ every time.
+
+```
+./build/oubot accept                                # half strong, half wacky
+./build/oubot accept --style wacky                  # or: strong, mix
+./build/oubot arena --vs-team build --games 10      # the opponent builds too
+./build/oubot arena --team teams/smogon             # don't build, use a folder of teams
+```
+
+It first shows what it built, and saves the teams in `teams/built/`, where the next build with
+the same star replaces them. To play with the same teams again, use `--team teams/built/gen9ou`,
+or give `--seed` a number to build the same teams again.
+
+## The separate tool
+
+`metatool` does the same with more settings, and shows what is popular.
+
+```
+./build/metatool report                                  # what is popular, rising and falling
+./build/metatool build --style strong --count 3 --out teams/meta/gen9ou/strong
+./build/metatool build --style wacky --seed 2            # another seed gives other teams
+./build/oubot arena --vs search --team teams/meta/gen9ou/wacky   # play with them
+```
+
+A build takes one to two minutes. Add `--format gen9championsou` for Champions OU.
+The files are in Showdown's export format, so you can also paste one into
+Showdown's own teambuilder and play it yourself.
+
+## Get new statistics
+
+Smogon publishes a month's statistics in the first days of the next month.
+Update your Showdown folder first (`git pull`, then `node build`), because its
+rules say what is banned today:
+
+```
+node scripts/update_meta.js ../pokemon-showdown gen9ou
+node scripts/update_meta.js ../pokemon-showdown gen9championsou
+node scripts/validate_teams.js ../pokemon-showdown gen9ou teams/meta/gen9ou/*/*.txt
+```
+
+The ban check matters. Roaring Moon was on 25% of teams in November 2026 and
+has been banned since, so the tool leaves it out.
+
+## How a team is made
+
+1. **Duels.** Every known set fights each of the 40 most used Pokémon one
+   against one, using the bot's own simulator and search. Where the ladder
+   statistics show how such a meeting usually ends, that is mixed in.
+2. **A star and five partners.** Each draft starts from one Pokémon and five
+   random partners.
+3. **Swapping.** The builder tries every set in every slot, keeps the swap that
+   raises the score most, and repeats until nothing helps. This is called hill
+   climbing. The score adds up answers to common Pokémon, basic jobs (Stealth
+   Rock, hazard removal, speed, both kinds of attacker) and shared weaknesses.
+   Strong teams also get points for popular picks and common partners.
+4. **A knockout tournament.** 32 drafts play practice battles inside the
+   simulator against Smogon's sample teams. Each round drops the worse half and
+   doubles the battles for the rest.
+
+## Files, in reading order
+
+| File | What it does |
+| --- | --- |
+| `scripts/update_meta.js` | downloads statistics, sets and sample teams, and drops what is banned |
+| `include/meta.h`, `src/meta.cpp` | loads that data; settles "Leftovers or Rocky Helmet" by what is most common |
+| `include/teambuilder.h`, `src/teambuilder.cpp` | the four steps above; the numbers to play with are at the top |
+| `src/own_teams.cpp` | what `oubot` runs when it starts: a shorter version of the four steps |
+| `src/meta_main.cpp` | the command line of `metatool` |
+| `tests/test_meta.cpp` | checks the rules every team must follow |
+| `scripts/validate_teams.js` | asks Showdown whether team files are legal |
+
+## Results
+
+Measured on 24 December 2026 on a local Showdown server. Our bot played both
+sides with 0.1 seconds per move, so only the teams differ. No choice was
+refused and no battle failed. The range in brackets is where the true win rate
+probably lies (95%).
+
+| Gen 9 OU teams | against Smogon's sample teams | against random sets |
+| --- | --- | --- |
+| strong | 230 of 400 won, 57.5% (53-62%) | 106 of 150, 71% (63-77%) |
+| wacky | 226 of 400 won, 56.5% (52-61%) | 110 of 150, 73% (66-80%) |
+| the bot's earlier three teams | 86 of 200 won and 1 tie, 43% (37-50%) | not measured |
+| Smogon's sample teams | 113 of 200 won, 56.5% (50-63%); 50% expected | 99 of 150 and 1 tie, 66% (58-73%) |
+
+The builder practises against those same sample teams, so the first column
+flatters it. The second column uses opponents it never saw. There, both styles
+are a little ahead of the sample teams, but the ranges overlap.
+
+In half of the 400 battles our teams sat on the challenging side and in half on
+the other, because the sample teams won 56.5% against themselves from the
+challenging side. That could be luck or a small advantage of that seat.
+
+Champions OU, against the sample teams: strong won 48 of 100 (38-58%), wacky 55
+of 100 (45-64%). That is about even. There are fewer written sets (182) and
+only 7 sample teams to practise against.
+
+The teams that `oubot` builds when it starts get a shorter tournament. A mix of strong and wacky
+ones won 117 of 200 battles against Smogon's sample teams, 58.5% (52-65%), with 0.1 seconds per
+move and each side challenging half the time. The same caveat applies: those are the teams it
+practised against.
+
+## What we learned
+
+- **Building beats guessing.** Before the tournament, 24 strong drafts won 53%
+  of their practice battles and 24 random teams of popular Pokémon won 43%. For
+  wacky teams it was 43% against 30%.
+- **A trend does not continue.** We tried predicting next month's usage by
+  extending the last change. Over 14 months of data that was worse than assuming
+  nothing changes, so trends are shown in the report but not used for building.
+- **Duels alone are a weak signal.** Their results barely follow the ladder's
+  own numbers (correlation 0.13), so practice battles make the final choice.
+
+## Known limits
+
+- Statistics are up to five weeks old by the time the next ones appear.
+- The bot plays both sides in every test. A team that suits our bot may not
+  suit a person, or hold up against people.
+- Practice battles let both sides see everything, which real battles do not.
+- The builder likes Choice items and strong attackers, and undervalues slow,
+  defensive teams that win over many turns.
+- Popular Pokémon without a written set get their most common moves and item.
+
+## Credits
+
+Statistics, sets and sample teams: [pkmn/smogon](https://github.com/pkmn/smogon)
+(MIT licence), from Smogon's published data. Each sample team's author is in
+`data/meta/<format>/teams.json`.

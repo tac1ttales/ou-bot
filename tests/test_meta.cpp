@@ -1,0 +1,84 @@
+// Checks the metagame data and the rules that every generated team must follow.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <set>
+
+#include "teambuilder.h"
+#include "teams.h"
+
+static int failures = 0;
+#define CHECK(cond) do { if (!(cond)) { std::printf("FAILED line %d: %s\n", __LINE__, #cond); failures++; } } while (0)
+
+static void checkFormat(const std::string& root, const rules::Rules& ruleset, const std::string& format) {
+    const Dex dex(root + "/data/" + std::string(ruleset.mod), ruleset);
+    const Meta meta(dex, root + "/data/meta/" + format);
+    const Simulator sim(dex);
+
+    // --- the statistics ---
+    CHECK(meta.ranking().size() > 100);
+    CHECK(meta.ranking()[0].usage >= meta.ranking()[1].usage);
+    CHECK(meta.usage("notapokemon") == 0);
+    // change() must agree with the usage in the newest month
+    CHECK(std::abs(meta.usage(meta.ranking()[0].id) - meta.ranking()[0].usage) < 1e-9);
+    for (const std::string& id : meta.bannedSince()) {
+        CHECK(meta.find(id) == nullptr);
+        CHECK(meta.typicalSet(id) == nullptr);
+    }
+
+    // --- the builder ---
+    const TeamBuilder builder(sim, meta, 4);
+    double weight = 0;
+    for (const Threat& t : builder.threats()) weight += t.weight;
+    CHECK(std::abs(weight - 1) < 1e-9);
+    for (size_t c = 0; c < meta.candidates().size(); c++) CHECK(builder.matchup(static_cast<int>(c), 0) >= 0 && builder.matchup(static_cast<int>(c), 0) <= 1);
+
+    for (Style style : {Style::Strong, Style::Wacky}) {
+        const std::vector<BuiltTeam> teams = builder.build(style, 8, 5);
+        CHECK(teams.size() == 8);
+        std::set<std::string> stars;
+        for (const BuiltTeam& team : teams) {
+            const std::vector<FullSet> sets = builder.sets(team);
+            CHECK(sets.size() == 6);
+            stars.insert(sets[0].species);
+            std::set<std::string> bases;
+            std::multiset<std::string> items;
+            int unexpected = 0, megas = 0;
+            for (size_t i = 0; i < sets.size(); i++) {
+                bases.insert(dex.species(dex.speciesIndex(sets[i].species)).base);
+                items.insert(sets[i].item);
+                unexpected += builder.offMeta(team.members[i]);
+                megas += dex.species(dex.speciesIndex(meta.candidates()[team.members[i]].usageId)).isMega;
+                int training = 0;
+                for (int e : sets[i].evs) { CHECK(e <= ruleset.max_training_per_stat); training += e; }
+                CHECK(training <= ruleset.max_training_total);
+                CHECK(sets[i].moves.size() == 4);
+            }
+            CHECK(bases.size() == 6);   // Species Clause
+            CHECK(megas <= 1);
+            if (ruleset.max_same_item) for (const std::string& item : items) CHECK(static_cast<int>(items.count(item)) <= ruleset.max_same_item);
+            CHECK(style == Style::Strong ? unexpected == 0 : unexpected >= 3);
+            CHECK(std::abs(team.score.total - team.score.coverage - team.score.structure - team.score.popularity) < 1e-9);
+
+            // Writing a team and reading it back must not lose anything.
+            const std::vector<FullSet> again = parseTeam(exportTeam(dex, meta, sets));
+            CHECK(again.size() == 6);
+            for (size_t i = 0; i < again.size(); i++)
+                CHECK(again[i].species == toId(dex.species(dex.speciesIndex(sets[i].species)).name) && again[i].moves == sets[i].moves && again[i].item == sets[i].item &&
+                      again[i].ability == sets[i].ability && again[i].evs == sets[i].evs && again[i].ivs == sets[i].ivs && again[i].nature == sets[i].nature && again[i].tera == sets[i].tera);
+        }
+        CHECK(stars.size() == teams.size());
+        // The same seed must give the same teams.
+        const std::vector<BuiltTeam> repeat = builder.build(style, 8, 5);
+        for (size_t i = 0; i < teams.size(); i++) CHECK(repeat[i].members == teams[i].members);
+    }
+    std::printf("%s: %zu sets, %zu threats checked\n", format.c_str(), meta.candidates().size(), builder.threats().size());
+}
+
+int main(int argc, char** argv) {
+    const std::string root = argc > 1 ? argv[1] : ".";
+    checkFormat(root, rules::kGen9OU, "gen9ou");
+    checkFormat(root, rules::kChampionsOU, "gen9championsou");
+    std::printf("%s\n", failures ? "FAILED" : "all passed");
+    return failures ? 1 : 0;
+}

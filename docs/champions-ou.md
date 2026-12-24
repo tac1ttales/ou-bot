@@ -27,7 +27,9 @@ others have different effects. That data comes from Showdown's `champions` mod.
     ./build/oubot arena --format gen9championsou --bot search --vs maxdamage --team teams/champions_latios.txt --games 20
 
 The last command needs a Pokemon Showdown server running on the same computer,
-started with `node pokemon-showdown start --no-security`.
+started with `node pokemon-showdown start --no-security`. It must be
+the current version from GitHub: the npm version 0.11.11 refuses some Champions
+items. See [local-server.md](local-server.md).
 
 ## Where the Champions parts are
 

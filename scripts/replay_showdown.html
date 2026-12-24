@@ -12,6 +12,7 @@ body { font-family: Verdana, sans-serif; font-size: 10pt; margin: 0; padding: 12
 .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
 .teams h2 { font-size: 12pt; margin: 0 0 8px; }
 .mon { border-top: 1px solid #8886; padding: 6px 0; line-height: 1.5; }
+.icon { display: inline-block; width: 40px; height: 30px; vertical-align: middle; }
 .mon small { font-size: 9pt; opacity: .8; }
 .offline { display: none; border: 1px solid #c44; padding: 10px; margin-bottom: 12px; }
 </style>
@@ -42,16 +43,23 @@ BATTLES[at].teams.forEach((team, i) => {
 	if (!team) return add(box, 'p', 'The full sets of this team were not saved.');
 	for (const m of team) {
 		const row = add(box, 'div', '', 'mon');
+		add(row, 'span', '', 'icon').dataset.species = m.species;
 		add(row, 'b', m.species); row.append(m.item ? ' @ ' + m.item : ''); add(row, 'br', '');
 		add(row, 'small', m.ability, 'ability'); if (m.tera) add(row, 'small', ', Tera ' + m.tera); add(row, 'br', '');
 		add(row, 'small', m.moves.join(', '));
 	}
 });
-// Teams from battles.csv only have ability ids. Showdown's data has the proper names.
-window.addEventListener('load', () => document.querySelectorAll('.ability').forEach(e => {
-	const known = window.BattleAbilities?.[e.textContent];
-	if (known) e.textContent = known.name;
-}));
+// This runs once Showdown's scripts are loaded, just before its player starts.
+window.addEventListener('load', () => {
+	if (!window.Dex) return;
+	// Teams from battles.csv only have ability ids. Showdown's data has the proper names.
+	document.querySelectorAll('.ability').forEach(e => { e.textContent = window.BattleAbilities?.[e.textContent]?.name || e.textContent; });
+	document.querySelectorAll('.icon').forEach(e => { e.style.cssText = Dex.getPokemonIcon(e.dataset.species); });
+	// Showdown's scripts can load in any order. In some orders the pictures of move effects
+	// are left without the address of the website, so add it here.
+	for (const effect of Object.values(window.BattleEffects || {}))
+		if (effect.url && !/^(https?:)?\/\//.test(effect.url)) effect.url = Dex.fxPrefix + effect.url;
+});
 </script>
 <script src="https://play.pokemonshowdown.com/js/replay-embed.js" onerror="document.getElementById('offline').style.display='block'"></script>
 </body>
