@@ -15,7 +15,7 @@ static const char* const kHelp = R"(usage: metatool <command> [options]
 commands
   report     the most used Pokemon, what is rising and falling, and what beats them
   build      build teams and save them as files for oubot's --team option
-  samples    save Smogon's sample teams as files, to use as opponents
+  samples    save sample and tournament teams as files, to use as opponents
 
 options (defaults in brackets)
   --format NAME     gen9ou or gen9championsou [gen9ou]
@@ -32,8 +32,10 @@ The statistics are in data/meta. scripts/update_meta.js downloads new ones.
 )";
 
 static void report(const Meta& meta, int rows) {
-    std::printf("Usage in %s, with the change since the month before and since three months before\n\n", meta.month().c_str());
-    std::printf("  #  %-22s %6s %8s %8s   most often forced out or knocked out by\n", "Pokemon", "usage", "1 month", "3 months");
+    std::printf("Usage in %s, with the change since the month before and since three months before\n", meta.month().c_str());
+    if (meta.tournamentSides()) std::printf("\"tourn.\" is the share of %d teams in the tournaments we follow\n", meta.tournamentSides());
+    std::printf("\n");
+    std::printf("  #  %-22s %6s %7s %8s %8s   most often forced out or knocked out by\n", "Pokemon", "ladder", "tourn.", "1 month", "3 months");
     int rank = 0;
     for (const PokemonStats& p : meta.ranking()) {
         if (++rank > rows) break;
@@ -41,9 +43,10 @@ static void report(const Meta& meta, int rows) {
         for (const auto& [id, c] : p.counters)
             if (const PokemonStats* other = meta.find(id); other && c.meetings >= 300) best.push_back({c.rate, other->name});
         std::sort(best.rbegin(), best.rend());
-        std::string names;
+        std::string names, tournament = "-";
+        if (meta.tournamentSides()) { char buffer[16]; std::snprintf(buffer, sizeof buffer, "%.1f%%", 100 * p.tournament); tournament = buffer; }
         for (size_t i = 0; i < best.size() && i < 3; i++) names += (i ? ", " : "") + best[i].second;
-        std::printf("%3d  %-22s %5.1f%% %+7.1f%% %+7.1f%%   %s\n", rank, p.name.c_str(), 100 * p.usage, 100 * meta.change(p.id, 1), 100 * meta.change(p.id, 3), names.c_str());
+        std::printf("%3d  %-22s %5.1f%% %6s %+7.1f%% %+7.1f%%   %s\n", rank, p.name.c_str(), 100 * p.usage, tournament.c_str(), 100 * meta.change(p.id, 1), 100 * meta.change(p.id, 3), names.c_str());
     }
     auto movers = meta.ranking();
     std::sort(movers.begin(), movers.end(), [&](const auto& a, const auto& b) { return meta.change(a.id, 1) > meta.change(b.id, 1); });
@@ -55,6 +58,15 @@ static void report(const Meta& meta, int rows) {
     line("Rising", movers.begin(), movers.begin() + few);
     line("Falling", movers.rbegin(), movers.rbegin() + few);
     std::printf("\n");
+    if (meta.tournamentSides()) {
+        auto apart = meta.ranking();
+        std::sort(apart.begin(), apart.end(), [](const auto& a, const auto& b) { return a.tournament - a.usage > b.tournament - b.usage; });
+        std::printf("\nStrong players use more:");
+        for (int i = 0; i < 6; i++) std::printf("%s %s %+.1f%%", i ? "," : "", apart[i].name.c_str(), 100 * (apart[i].tournament - apart[i].usage));
+        std::printf("\nStrong players use less:");
+        for (int i = 0; i < 6; i++) { const auto& p = apart[apart.size() - 1 - i]; std::printf("%s %s %+.1f%%", i ? "," : "", p.name.c_str(), 100 * (p.tournament - p.usage)); }
+        std::printf("\n");
+    }
     if (!meta.bannedSince().empty()) {
         std::printf("Banned since %s, so left out:", meta.month().c_str());
         for (const std::string& id : meta.bannedSince()) std::printf(" %s", id.c_str());
@@ -101,11 +113,13 @@ int main(int argc, char** argv) try {
         const std::string dir = text("out", "teams/samples");
         std::filesystem::create_directories(dir);
         int index = 0;
-        for (const SampleTeam& t : meta.sampleTeams()) {
+        std::vector<SampleTeam> all = meta.sampleTeams();
+        all.insert(all.end(), meta.tournamentTeams().begin(), meta.tournamentTeams().end());
+        for (const SampleTeam& t : all) {
             index++;
             const std::string path = dir + "/" + format + (index < 10 ? "_0" : "_") + std::to_string(index) + ".txt";
             std::ofstream(path) << exportTeam(dex, meta, t.pokemon);
-            std::printf("%s  %s, by %s\n", path.c_str(), t.name.c_str(), t.author.c_str());
+            std::printf("%s  %s, by %s%s\n", path.c_str(), t.name.c_str(), t.author.c_str(), t.exact ? "" : " (partly guessed)");
         }
         return 0;
     }

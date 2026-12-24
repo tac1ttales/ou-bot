@@ -130,6 +130,7 @@ Built with help from Claude, Anthropic's AI assistant. The bots and papers this 
 
 - Species, moves, items and Gen 9 sets are exported from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT).
 - Damage is tested against [Smogon's damage calculator](https://github.com/smogon/damage-calc) (MIT).
+- The tournament teams come from public Showdown replays and Smogon's forums.
 - The usage statistics, the Champions sets and Smogon's sample teams come from [pkmn/smogon](https://github.com/pkmn/smogon) (MIT). So does the sample Champions team, "AoA Mega Latios Offense" by clt125 and ultraman1.
 
 This is an unofficial fan project. It is not affiliated with Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown.

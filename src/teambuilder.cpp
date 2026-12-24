@@ -107,14 +107,24 @@ double TeamBuilder::withEvidence(double duelResult, const Candidate& c, const Th
 
 TeamBuilder::TeamBuilder(const Simulator& sim, const Meta& meta, int threads) : sim_(sim), meta_(meta), threads_(std::max(1, threads)) {
     double total = 0;
-    for (const PokemonStats& p : meta.ranking()) {
+    std::vector<const PokemonStats*> ranking;
+    for (const PokemonStats& p : meta.ranking()) ranking.push_back(&p);
+    std::stable_sort(ranking.begin(), ranking.end(), [](auto* a, auto* b) { return a->weight > b->weight; });
+    for (const PokemonStats* each : ranking) {
+        const PokemonStats& p = *each;
         if (threats_.size() >= kThreats) break;
         const Candidate* set = meta.typicalSet(p.id);
         if (!set) continue;
-        threats_.push_back({&p, set->set, p.usage});
-        total += p.usage;
+        threats_.push_back({&p, set->set, p.weight});
+        total += p.weight;
     }
     for (Threat& t : threats_) t.weight /= total;
+
+    for (const SampleTeam& t : meta.sampleTeams()) opponents_.push_back(&t);
+    for (const SampleTeam& t : meta.tournamentTeams()) opponents_.push_back(&t);
+    // Shuffled, so that the short early rounds also meet a fair mix. Always the same order.
+    Rng order(1);
+    for (size_t i = opponents_.size(); i > 1; i--) std::swap(opponents_[i - 1], opponents_[order.below(static_cast<int>(i))]);
 
     for (const Candidate& c : meta.candidates()) traits_.push_back(describe(c));
     const int perCandidate = static_cast<int>(threats_.size());
@@ -133,7 +143,7 @@ TeamBuilder::Traits TeamBuilder::describe(const Candidate& c) const {
     const SpeciesData& species = dex.species(dex.speciesIndex(c.set.species));
     Traits t;
     t.base = species.base;
-    t.usage = meta_.usage(c.usageId);
+    if (const PokemonStats* p = meta_.find(c.usageId)) { t.weight = p->weight; t.popularity = std::max(p->usage, p->tournament); }
     t.mega = c.usageId != c.set.species;
     const ItemData* item = dex.item(c.set.item);
     t.choice = item && item->choice;
@@ -159,7 +169,7 @@ TeamBuilder::Traits TeamBuilder::describe(const Candidate& c) const {
     return t;
 }
 
-bool TeamBuilder::offMeta(int candidate) const { return traits_[candidate].usage < kOffMeta; }
+bool TeamBuilder::offMeta(int candidate) const { return traits_[candidate].popularity < kOffMeta; }
 
 double TeamBuilder::answer(const std::vector<int>& members, int t) const {
     double best = 0, second = 0;
@@ -174,9 +184,10 @@ double TeamBuilder::answer(const std::vector<int>& members, int t) const {
 double TeamBuilder::partnership(int a, int b) const {
     const std::string& other = meta_.candidates()[b].usageId;
     const PokemonStats* p = meta_.find(meta_.candidates()[a].usageId);
-    if (!p || traits_[b].usage <= 0) return 1;
+    const double usage = meta_.usage(other);
+    if (!p || usage <= 0) return 1;
     auto together = p->teammates.find(other);
-    return together == p->teammates.end() ? 0 : std::min(3.0, together->second / traits_[b].usage);
+    return together == p->teammates.end() ? 0 : std::min(3.0, together->second / usage);
 }
 
 TeamScore TeamBuilder::score(const std::vector<int>& members, Style style, bool explain) const {
@@ -213,7 +224,7 @@ TeamScore TeamBuilder::score(const std::vector<int>& members, Style style, bool 
     if (style == Style::Strong) {
         double proven = 0, partners = 0;
         for (size_t i = 0; i < members.size(); i++) {
-            proven += std::min(1.0, traits_[members[i]].usage / 0.10) / members.size();
+            proven += std::min(1.0, traits_[members[i]].weight / 0.10) / members.size();
             for (size_t j = 0; j < i; j++) partners += partnership(members[i], members[j]) / (members.size() * (members.size() - 1) / 2.0);
         }
         out.popularity = 0.06 * proven + 0.04 * partners;
@@ -276,7 +287,7 @@ std::vector<BuiltTeam> TeamBuilder::build(Style style, int count, uint64_t seed)
     for (int c = 0; c < n; c++) {
         double value = 0;
         for (size_t t = 0; t < threats_.size(); t++) value += threats_[t].weight * matchup(c, static_cast<int>(t));
-        if (style == Style::Strong && !offMeta(c)) chance[c] = traits_[c].usage;
+        if (style == Style::Strong && !offMeta(c)) chance[c] = traits_[c].weight;
         if (style == Style::Wacky && offMeta(c)) chance[c] = std::pow(value, 6);
     }
 
@@ -316,13 +327,12 @@ std::vector<FullSet> TeamBuilder::sets(const BuiltTeam& team) const {
 }
 
 void TeamBuilder::practice(std::vector<BuiltTeam>& teams, int games, uint64_t seed) const {
-    const auto& opponents = meta_.sampleTeams();
-    if (teams.empty() || opponents.empty() || games <= 0) return;
+    if (teams.empty() || opponents_.empty() || games <= 0) return;
     std::vector<double> results(teams.size() * games);
     parallelFor(static_cast<int>(results.size()), threads_, [&](int job) {
         const int team = job / games, game = job % games;
         // Every team meets the same opponents, which makes the comparison fair.
-        results[job] = practiceBattle(sim_, sets(teams[team]), opponents[game % opponents.size()].pokemon, kPracticeThinking, seed * 1000003 + job);
+        results[job] = practiceBattle(sim_, sets(teams[team]), opponents_[game % opponents_.size()]->pokemon, kPracticeThinking, seed * 1000003 + job);
     });
     for (size_t i = 0; i < results.size(); i++) teams[i / games].practiceWins += results[i];
     for (BuiltTeam& t : teams) t.practiceGames += games;

@@ -2,9 +2,11 @@
 // Loaded from data/meta/<format>/, which scripts/update_meta.js writes.
 #pragma once
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "json.h"
 #include "set_predictor.h"
 
 // How often something is chosen, from 0 to 1, by id. {"leftovers": 0.33, ...}
@@ -13,7 +15,9 @@ using Shares = std::map<std::string, double, std::less<>>;
 // What the ladder statistics say about one Pokemon.
 struct PokemonStats {
     std::string id, name;
-    double usage = 0;             // share of teams it appears on
+    double usage = 0;             // share of teams it appears on, on the ladder
+    double tournament = 0;        // the same, in the tournaments we follow
+    double weight = 0;            // both together: how much to prepare for it
     Shares abilities, items, moves, tera, teammates;
     struct Counter { double meetings = 0, rate = 0; };
     std::map<std::string, Counter, std::less<>> counters;   // who forced it out or knocked it out, and how often
@@ -29,6 +33,7 @@ struct Candidate {
 
 struct SampleTeam {
     std::string name, author;
+    bool exact = true;            // false: read from a replay, with the hidden parts guessed
     std::vector<FullSet> pokemon;
 };
 
@@ -46,11 +51,16 @@ public:
 
     const std::vector<Candidate>& candidates() const { return candidates_; }
     const std::vector<SampleTeam>& sampleTeams() const { return sampleTeams_; }
+    // Teams from tournaments; empty until scripts/update_tournaments.js has run.
+    const std::vector<SampleTeam>& tournamentTeams() const { return tournamentTeams_; }
+    int tournamentSides() const { return tournamentSides_; }   // how many teams the tournament numbers count
     // The set that looks most like what people actually bring. Null when no set is known.
     const Candidate* typicalSet(std::string_view id) const;
     std::string abilityName(const std::string& id) const;
 
 private:
+    void addCandidate(const Dex& dex, const std::string& id, const Json& set);
+    void loadTournaments(const Dex& dex, const std::string& path);
     double howCommon(const Candidate& c) const;
 
     std::string month_;
@@ -58,7 +68,9 @@ private:
     std::vector<std::string> banned_;
     std::vector<Shares> history_;   // one table per month, oldest first
     std::vector<Candidate> candidates_;
-    std::vector<SampleTeam> sampleTeams_;
+    std::vector<SampleTeam> sampleTeams_, tournamentTeams_;
+    std::set<std::string> knownSets_;   // to skip sets we already have
+    int tournamentSides_ = 0;
     std::map<std::string, std::string> abilityNames_;
 };
 

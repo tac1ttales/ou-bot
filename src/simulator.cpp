@@ -459,7 +459,7 @@ void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) cons
         return;
     }
     if (c.code == Choice::kStruggle) {
-        static const int struggle = dex_.moveIndex("struggle");
+        const int struggle = dex_.moveIndex("struggle");
         useMove(s, side, struggle, movesLast, rng);
         me.movedThisTurn = true;
         return;
@@ -994,7 +994,7 @@ void Simulator::endOfTurn(State& s, Rng& rng) const {
         Mon& mon = me.mon();
         // Future Sight lands on whoever is there now.
         if (me.futureTurns && --me.futureTurns == 0 && mon.alive() && me.futureSource >= 0) {
-            static const int futureSight = dex_.moveIndex("futuresight");
+            const int futureSight = dex_.moveIndex("futuresight");
             State view = s;   // attack from the user's stats even if it has left
             view.sides[1 - side].active = me.futureSource;
             view.sides[1 - side].boosts = {};

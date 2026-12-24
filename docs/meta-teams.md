@@ -53,6 +53,37 @@ node scripts/validate_teams.js ../pokemon-showdown gen9ou teams/meta/gen9ou/*/*.
 The ban check matters. Roaring Moon was on 25% of teams in November 2026 and
 has been banned since, so the tool leaves it out.
 
+## Tournaments and top players
+
+`scripts/update_tournaments.js` adds a second source: what strong players bring when it counts.
+
+```
+node scripts/update_tournaments.js ../pokemon-showdown gen9ou        # the last 90 days
+node scripts/update_tournaments.js ../pokemon-showdown gen9ou 30     # or the last 30
+./build/metatool report                                              # now has a "tourn." column
+./build/metatool samples --out teams/samples                         # all collected teams as files
+```
+
+It starts from the battles, team links and forum threads in `data/meta/tournaments.json`, which come
+from Smogon Champions League VI. Everyone who played there counts as a strong player, and so do the
+people they met in other tournaments. The script looks up the public replays of up to 120 of them
+and keeps the newest 500 battles that were played on Smogon's tournament server or rated 1800 and
+higher on the ladder. To follow another tournament, add links to that file.
+
+What the builder does with it:
+
+- **Which Pokémon to prepare for:** ladder and tournament usage each count for half, once at least
+  100 tournament teams are known.
+- **Which sets to use:** sets from teams that players published whole are added to the choices.
+- **Who to practise against:** tournament teams join Smogon's sample teams.
+
+**Certain or guessed?** A replay always shows all six Pokémon, but only the moves, items and
+abilities that were used. `scripts/replay_teams.js` fills the rest with the known set that fits best
+and lists it under `guessed` in `tournament.json`. EVs and natures are always guesses. We checked
+the reader on 400 of our own battles, where the real teams are known: all 13,282 moves, items,
+abilities and Tera types it read were right. Of its guesses, 72% of the moves and 67% of the items
+were right. Expect less for real players, because those test teams used sets that it knows.
+
 ## How a team is made
 
 1. **Duels.** Every known set fights each of the 40 most used Pokémon one
@@ -66,7 +97,7 @@ has been banned since, so the tool leaves it out.
    Rock, hazard removal, speed, both kinds of attacker) and shared weaknesses.
    Strong teams also get points for popular picks and common partners.
 4. **A knockout tournament.** 32 drafts play practice battles inside the
-   simulator against Smogon's sample teams. Each round drops the worse half and
+   simulator against Smogon's sample teams and the tournament teams. Each round drops the worse half and
    doubles the battles for the rest.
 
 ## Files, in reading order
@@ -74,6 +105,8 @@ has been banned since, so the tool leaves it out.
 | File | What it does |
 | --- | --- |
 | `scripts/update_meta.js` | downloads statistics, sets and sample teams, and drops what is banned |
+| `scripts/replay_teams.js` | reads both teams from the log of a battle, and marks what is a guess |
+| `scripts/update_tournaments.js` | finds and downloads tournament battles and published teams |
 | `include/meta.h`, `src/meta.cpp` | loads that data; settles "Leftovers or Rocky Helmet" by what is most common |
 | `include/teambuilder.h`, `src/teambuilder.cpp` | the four steps above; the numbers to play with are at the top |
 | `src/own_teams.cpp` | what `oubot` runs when it starts: a shorter version of the four steps |
@@ -111,6 +144,18 @@ The teams that `oubot` builds when it starts get a shorter tournament. A mix of 
 ones won 117 of 200 battles against Smogon's sample teams, 58.5% (52-65%), with 0.1 seconds per
 move and each side challenging half the time. The same caveat applies: those are the teams it
 practised against.
+
+**Does the tournament data make better teams?** Not measurably, so far. We built teams with and
+without it, using only battles from before December, and played both against 129 tournament teams
+from December, 200 battles per row (24 December 2026, 0.1 seconds per move):
+
+| Teams | without tournament data | with it |
+| --- | --- | --- |
+| strong | 141 of 200 won, 70.5% (64-76%) | 135 won, 67.5% (61-74%) |
+| wacky | 125 won, 62.5% (56-69%) | 119 won, 59.5% (53-66%) |
+
+The differences are within luck. These win rates say little about the players: our bot played
+their teams, mostly with guessed sets.
 
 ## What we learned
 

@@ -1,10 +1,8 @@
 #include "meta.h"
 
 #include <algorithm>
-#include <set>
+#include <filesystem>
 #include <stdexcept>
-
-#include "json.h"
 
 static double shareOf(const Shares& shares, std::string_view id) {
     auto it = shares.find(id);
@@ -31,6 +29,7 @@ static std::string mostUsed(const Json& options, const Shares& shares, const std
 
 // Smogon writes sets with choices in them ("Leftovers or Rocky Helmet").
 // This settles each choice by what is most common on the ladder.
+static const PokemonStats noStats;
 static FullSet settle(const Dex& dex, const std::string& species, const Json& j, const PokemonStats& stats) {
     FullSet s;
     s.species = species;
@@ -74,36 +73,60 @@ Meta::Meta(const Dex& dex, const std::string& dir) {
     const Json usage = Json::parseFile(dir + "/usage.json");
     for (const auto& [month, table] : usage.fields()) history_.push_back(readShares(table));
 
-    static const PokemonStats noStats;
-    std::set<std::string> seen;   // different write-ups often settle on the same set
+    loadTournaments(dex, dir + "/tournament.json");
     const Json sets = Json::parseFile(dir + "/sets.json");
-    for (const auto& [id, list] : sets.fields()) {
-        const int index = dex.speciesIndex(id);
-        if (index < 0) continue;
-        // The statistics list "Golisopod-Mega", but a team holds a Golisopod with the right stone.
-        const std::string species = dex.species(index).isMega ? dex.species(index).megaFrom : id;
-        for (const Json& j : list.items()) {
-            Candidate c;
-            c.usageId = id;
-            if (const ItemData* item = dex.item(toId(j["items"][size_t{0}].asString())))
-                for (const auto& [from, to] : item->megas) if (from == species) c.usageId = to;
-            const PokemonStats* stats = find(c.usageId);
-            c.set = settle(dex, species, j, stats ? *stats : noStats);
-            c.label = j["label"].asString();
-            c.source = j["source"].asString();
-            std::vector<std::string> moves = c.set.moves;
-            std::sort(moves.begin(), moves.end());
-            std::string key = species + c.set.item + c.set.ability + c.set.nature;
-            for (const std::string& m : moves) key += "," + m;
-            if (c.set.moves.size() == 4 && seen.insert(key).second) candidates_.push_back(std::move(c));
-        }
-    }
+    for (const auto& [id, list] : sets.fields())
+        for (const Json& j : list.items()) addCandidate(dex, id, j);
 
     const Json teams = Json::parseFile(dir + "/teams.json");
     for (const Json& t : teams.items()) {
-        SampleTeam team{t["name"].asString(), t["author"].asString(), {}};
+        SampleTeam team{t["name"].asString(), t["author"].asString(), true, {}};
         for (const Json& p : t["pokemon"].items()) team.pokemon.push_back(settle(dex, p["species"].asString(), p, noStats));
         sampleTeams_.push_back(std::move(team));
+    }
+}
+
+void Meta::addCandidate(const Dex& dex, const std::string& id, const Json& j) {
+    const int index = dex.speciesIndex(id);
+    if (index < 0) return;
+    // The statistics list "Golisopod-Mega", but a team holds a Golisopod with the right stone.
+    const std::string species = dex.species(index).isMega ? dex.species(index).megaFrom : id;
+    Candidate c;
+    c.usageId = id;
+    if (const ItemData* item = dex.item(toId(j["items"][size_t{0}].asString())))
+        for (const auto& [from, to] : item->megas) if (from == species) c.usageId = to;
+    const PokemonStats* stats = find(c.usageId);
+    c.set = settle(dex, species, j, stats ? *stats : noStats);
+    c.label = j["label"].asString();
+    if (c.label.empty()) c.label = "from a tournament player";
+    c.source = j["source"].asString();
+    std::vector<std::string> moves = c.set.moves;
+    std::sort(moves.begin(), moves.end());
+    std::string key = species + c.set.item + c.set.ability + c.set.nature;
+    for (const std::string& m : moves) key += "," + m;
+    // Different write-ups often settle on the same set; one copy is enough.
+    if (c.set.moves.size() == 4 && knownSets_.insert(key).second) candidates_.push_back(std::move(c));
+}
+
+// Tournament battles are few but well played, ladder battles are many but mixed.
+// Each source gets half the say, once there are enough tournament teams to trust.
+void Meta::loadTournaments(const Dex& dex, const std::string& path) {
+    for (PokemonStats& p : ranking_) p.weight = p.usage;
+    if (!std::filesystem::exists(path)) return;
+    const Json json = Json::parseFile(path);
+    tournamentSides_ = json["sides"].asInt();
+    for (PokemonStats& p : ranking_) {
+        p.tournament = tournamentSides_ ? json["usage"][p.id]["teams"].asNumber() / tournamentSides_ : 0;
+        if (tournamentSides_ >= 100) p.weight = (p.usage + p.tournament) / 2;
+    }
+    for (const Json& t : json["teams"].items()) {
+        SampleTeam team{t["event"].asString(), t["player"].asString(), t["exact"].asBool(), {}};
+        for (const Json& p : t["pokemon"].items()) {
+            team.pokemon.push_back(settle(dex, p["species"].asString(), p, noStats));
+            // Only sets that players published whole are good enough to copy.
+            if (team.exact) addCandidate(dex, p["species"].asString(), p);
+        }
+        tournamentTeams_.push_back(std::move(team));
     }
 }
 

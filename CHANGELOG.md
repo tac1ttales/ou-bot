@@ -14,4 +14,5 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - Replay pages made from saved battles.
 - Tests for damage, rules, the simulator and Champions.
 - A team builder that reads Smogon's usage statistics and makes strong or wacky teams. The bot uses it by default, and `metatool` runs it separately.
+- Tournament teams as a second source for the team builder. This has shown no measurable gain so far.
 - Sample teams, and guides for the local server and for playing Foul Play.

@@ -1,0 +1,34 @@
+{
+  "gen9ou": {
+    "about": "Replays and teams linked from Smogon Champions League VI threads, autumn 2026",
+    "threads": [
+      "https://www.smogon.com/forums/threads/scl-vi-replays.3787640/",
+      "https://www.smogon.com/forums/threads/the-scl-vi-ou-discussion-thread.3787522/"],
+    "minRating": 1800,
+    "replays": [
+      "smogtours-gen9ou-961595", "smogtours-gen9ou-968794", "smogtours-gen9ou-969336", "smogtours-gen9ou-969562",
+      "smogtours-gen9ou-971120", "smogtours-gen9ou-971276", "smogtours-gen9ou-971523", "smogtours-gen9ou-971580",
+      "smogtours-gen9ou-972745", "smogtours-gen9ou-972934", "smogtours-gen9ou-973165", "smogtours-gen9ou-973633",
+      "smogtours-gen9ou-974626", "smogtours-gen9ou-974776", "smogtours-gen9ou-974971", "smogtours-gen9ou-975026",
+      "smogtours-gen9ou-976246", "smogtours-gen9ou-976416", "smogtours-gen9ou-976772", "smogtours-gen9ou-976910",
+      "smogtours-gen9ou-978163", "smogtours-gen9ou-978483", "smogtours-gen9ou-981204", "smogtours-gen9ou-981887",
+      "smogtours-gen9ou-982210", "smogtours-gen9ou-983191", "smogtours-gen9ou-983553", "smogtours-gen9ou-984866",
+      "smogtours-gen9ou-984898", "smogtours-gen9ou-987236", "smogtours-gen9ou-987483", "smogtours-gen9ou-988684",
+      "smogtours-gen9ou-990055", "smogtours-gen9ou-992829", "smogtours-gen9ou-995253"],
+    "pastes": [
+      "c2bda83c31b1eb21", "4963345c261e458b", "6bfb4b78d1c65d9a", "d69e71070044ba96",
+      "8fac48252c1663da", "502fee3aaa2ea00e", "1ea9bdf493d43801", "06a3d46b6a6d3367",
+      "d1d56e38e260cc92", "546074cdd5593230", "efb520d215f32a2a", "33596d7c071ffb74",
+      "fc0380fc0f29c4ab", "35ff185c36d35d95", "cf46886c0bc6e0a9", "e838403c58f4af52",
+      "74b949393f21f67e", "2ad7f063d47839fa", "8d9af7224eca3764", "6d9f5ef78b038725",
+      "413689691ce7beb4", "85f516fb20187ae1", "6e1fb805e9bf3764", "49865a3df9616f52",
+      "9d8709c541b66f4c", "993c24f7e40c15bf", "91472e76b8ea0da0"]
+  },
+  "gen9championsou": {
+    "about": "No tournament replays found yet, so only highly rated ladder battles",
+    "threads": [],
+    "minRating": 1600,
+    "replays": [],
+    "pastes": []
+  }
+}

@@ -4,7 +4,8 @@
 //   1. Duel every known set against the most common Pokemon, one against one.
 //   2. Start from one Pokemon (the "star") and five random partners.
 //   3. Keep swapping partners for whatever raises the team's score the most.
-//   4. Play practice battles against Smogon's sample teams; keep the winners.
+//   4. Play practice battles against real teams (Smogon's samples and
+//      tournament teams) and keep the winners.
 #pragma once
 #include <functional>
 #include <string>
@@ -48,7 +49,7 @@ public:
     // Up to `count` teams, best first. No two are built around the same star.
     std::vector<BuiltTeam> build(Style style, int count, uint64_t seed) const;
     TeamScore score(const std::vector<int>& members, Style style, bool explain) const;
-    // Plays `games` battles against the sample teams and records the wins.
+    // Plays `games` battles against the opponents and records the wins.
     void practice(std::vector<BuiltTeam>& teams, int games, uint64_t seed) const;
     // All of the above: drafts teams, then a knockout tournament where each round drops the
     // worse half and doubles the battles, so most of the time goes into the teams that matter.
@@ -70,7 +71,8 @@ private:
         bool stealthRock = false, hazardRemoval = false, physical = false, special = false, choice = false, mega = false;
         double outspeeds = 0;     // share of the threats it is faster than
         std::array<int8_t, kTypeCount> weakness{};   // +1 weak, -1 resists, per attacking type
-        double usage = 0;
+        double weight = 0;        // see PokemonStats
+        double popularity = 0;    // the higher of ladder and tournament usage
     };
     Traits describe(const Candidate& c) const;
     double duel(const FullSet& ours, const FullSet& theirs, uint64_t seed) const;
@@ -82,6 +84,7 @@ private:
     const Simulator& sim_;
     const Meta& meta_;
     int threads_;
+    std::vector<const SampleTeam*> opponents_;   // for practice battles
     std::vector<Threat> threats_;
     std::vector<Traits> traits_;
     std::vector<double> matchups_;
