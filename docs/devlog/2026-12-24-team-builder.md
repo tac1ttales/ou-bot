@@ -13,6 +13,7 @@
 - The npm version of the Showdown server (0.11.11) refuses some items that Champions teams use. The [server guide](../local-server.md) now explains how to get a newer version.
 
 - The simulator remembered the numbers of two moves from the first format it loaded, so a program that used both formats could use the wrong move. Fixed.
+- In the first live battle on the project owner's computer, pressing Ctrl+C to copy the battle's address stopped the bots. The program and the [server guide](../local-server.md) now say how to open it safely.
 
 ## Learned
 

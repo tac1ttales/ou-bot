@@ -135,7 +135,10 @@ address that ends in `psim.us`. That is Showdown's normal website, talking to *y
 server, so you need internet for the page itself. If Chrome asks whether the site may reach
 devices on your local network, allow it: the "device" is your own server. When a battle
 starts, the bot prints its address, such as `watch: http://localhost:8000/battle-gen9ou-1`.
-Open that address to see the battle with Showdown's normal pictures and animations. If you
+Open that address to see the battle with Showdown's normal pictures and animations.
+In the Ubuntu window, hold Ctrl and click the address, or copy it with `Ctrl+Shift+C`. Don't copy
+with plain `Ctrl+C`: there it means "stop this program", so the bots leave in the middle of the
+battle. If you
 arrive late, it plays the turns you missed first.
 
 **Play against the bot.** Start it with `./build/oubot accept`. In the browser choose any

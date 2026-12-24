@@ -83,6 +83,11 @@ struct Totals {
 // Prints the address where a browser can watch the battle.
 static void printAddress(const std::string& host, int port, const std::string& room) {
     std::printf("watch: http://%s:%d/%s\n", host.c_str(), port, room.c_str());
+    static std::once_flag once;   // battles can start at the same time, but one hint is enough
+    std::call_once(once, [] {
+        std::printf("       Hold Ctrl and click the address to open it, or copy it with Ctrl+Shift+C.\n"
+                    "       Don't press plain Ctrl+C: that stops the bots in the middle of the battle.\n");
+    });
     std::fflush(stdout);
 }
 
