@@ -1,0 +1,265 @@
+#include "game_plan.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+// A move's usual damage per turn, as a share of the target's full HP. The roll is a little above
+// average (92.5) to make up for critical hits. The numbers in this file were chosen because they
+// predict the winners of practice battles best.
+static float usualDamage(const Dex& dex, const State& s, int attacker, const MoveData& move) {
+    if (move.selfdestruct || move.special == Special::finalgambit) return 0;   // no way to win a duel
+    double damage = calcDamage(dex, s, attacker, move).at(96) * (move.accuracy ? move.accuracy / 100.0 : 1.0);
+    if (move.maxHits > 1) damage *= (move.minHits + move.maxHits) / 2.0;
+    // Moves that only work now and then.
+    if (move.special == Special::fakeout || move.special == Special::firstimpression) damage *= 0.1;
+    else if (move.special == Special::focuspunch || move.has(F_FUTURE)) damage *= 0.33;
+    else if (move.has(F_CHARGE) || move.has(F_CANTUSETWICE) || move.selfVol == Vol::MustRecharge) damage *= 0.5;
+    else if (move.special == Special::suckerpunch || move.special == Special::thunderclap) damage *= 0.75;
+    return static_cast<float>(damage / s.sides[1 - attacker].mon().maxhp);
+}
+
+GamePlan::GamePlan(const Dex& dex, const State& start) : dex_(dex) {
+    // The same Pokemon on an empty field, without boosts and status: look() adds those.
+    State field;
+    field.weather = start.weather;
+    field.terrain = start.terrain;
+    std::array<std::array<std::array<Mon, 2>, 6>, 2> forms;   // now, and after using the gimmick
+    std::array<std::array<int, 6>, 2> formCount{};
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < 6; i++) {
+            Mon m = start.sides[side].mons[i];
+            if (m.species < 0 || !m.alive()) continue;
+            Fighter& f = fighters_[side][i];
+            f.species = m.species;
+            f.terastallized = m.terastallized;
+            f.status = m.status;
+            f.burnHurts = m.ability != Ability::guts && m.ability != Ability::magicguard;
+            f.poisonHurts = m.ability != Ability::poisonheal && m.ability != Ability::magicguard;
+            if (m.item == Item::leftovers || (m.item == Item::blacksludge && (m.types[0] == Type::Poison || m.types[1] == Type::Poison))) f.recovery += 1 / 16.0f;
+            m.status = Status::None;
+            forms[side][i] = {m, m};
+            formCount[side][i] = 1;
+            if (!start.sides[side].gimmickUsed) {
+                Mon& changed = forms[side][i][1];
+                if (dex.rules().gimmick == rules::Gimmick::Terastallize) changed.terastallized = changed.teraType != Type::None;
+                else if (changed.altSpecies >= 0 && dex.species(m.species).id.rfind("aegislash", 0) != 0) changeForme(dex, changed);
+                if (changed.terastallized != m.terastallized || changed.species != m.species) formCount[side][i] = 2;
+            }
+            field.sides[side].active = static_cast<int8_t>(i);
+            field.sides[side].mons[i] = m;
+            f.speed = static_cast<float>(effectiveSpeed(field, side));
+
+            for (const MoveSlot& slot : m.moves) {
+                if (slot.id < 0 || slot.pp <= 0) continue;
+                const MoveData& move = dex.move(slot.id);
+                if (move.damaging()) continue;
+                // Swords Dance and similar. Belly Drum costs too much to count on.
+                const Boosts& up = move.hasSelfBoosts ? move.selfBoosts : move.boosts;
+                if (!(move.hasSelfBoosts || (move.hasBoosts && move.targetsSelf))) continue;
+                if (up[ATK] <= 0 && up[SPA] <= 0 && up[SPE] <= 0) continue;
+                auto factor = [](int stages) { return stages > 0 ? 1 + 0.5f * stages : 1.0f; };
+                f.canSetUp = true;
+                f.setupAttack = {std::max(f.setupAttack[0], factor(up[ATK])), std::max(f.setupAttack[1], factor(up[SPA]))};
+                f.setupSpeed = std::max(f.setupSpeed, factor(up[SPE]));
+            }
+        }
+    }
+    for (int side = 0; side < 2; side++)
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < 6; j++)
+                for (int mine = 0; mine < formCount[side][i]; mine++)
+                    for (int theirs = 0; theirs < formCount[1 - side][j]; theirs++) {
+                        field.sides[side].active = static_cast<int8_t>(i);
+                        field.sides[1 - side].active = static_cast<int8_t>(j);
+                        field.sides[side].mons[i] = forms[side][i][mine];
+                        field.sides[1 - side].mons[j] = forms[1 - side][j][theirs];
+                        for (const MoveSlot& slot : forms[side][i][mine].moves) {
+                            if (slot.id < 0 || slot.pp <= 0) continue;
+                            const MoveData& move = dex.move(slot.id);
+                            if (!move.damaging()) continue;
+                            float& best = damage_[side][i][mine][theirs][move.category == Category::Physical ? kPhysical : kSpecial][j];
+                            best = std::max(best, usualDamage(dex, field, side, move));
+                        }
+                    }
+
+    State calm = start;
+    for (Side& side : calm.sides) side.boosts = {};
+    const std::array<Shape, 2> shapes{shapeOf(calm, 0), shapeOf(calm, 1)};
+    for (int side = 0; side < 2; side++)
+        for (int i = 0; i < 6; i++) {
+            prepared_[side][i] = damagePerTurn(side, i, shapes[side], shapes[1 - side], {1, 1});
+            preparedSetup_[side][i] = damagePerTurn(side, i, shapes[side], shapes[1 - side], fighters_[side][i].setupAttack);
+        }
+}
+
+static float boostFactor(int stage) { return stage >= 0 ? (2 + stage) / 2.0f : 2.0f / (2 - stage); }
+
+GamePlan::Shape GamePlan::shapeOf(const State& s, int side) const {
+    const Side& team = s.sides[side];
+    Shape shape;
+    for (int i = 0; i < 6; i++) {
+        const Mon& m = team.mons[i];
+        const Fighter& f = fighters_[side][i];
+        if (!m.alive() || f.species < 0) continue;
+        shape.count++;
+        shape.alive[i] = 1;
+        shape.hp[i] = static_cast<float>(m.hp) / m.maxhp;
+        shape.speed[i] = f.speed;
+        shape.wear[i] = -f.recovery;
+        const bool megaEvolved = m.species != f.species && team.gimmickUsed;   // Aegislash changes without it
+        shape.form[i] = m.terastallized != f.terastallized || megaEvolved;
+        shape.changed[i] = shape.form[i] || m.status != f.status;
+        float attack[2] = {1, 1};
+        switch (m.status) {
+            case Status::Burn: if (f.burnHurts) { attack[kPhysical] = 0.5f; shape.wear[i] += 1 / 16.0f; } break;
+            case Status::Paralysis: shape.speed[i] *= 0.5f; attack[0] = attack[1] = 0.75f; break;
+            case Status::Poison: if (f.poisonHurts) shape.wear[i] += 1 / 8.0f; break;
+            case Status::Toxic: if (f.poisonHurts) shape.wear[i] += 3 / 16.0f; break;
+            case Status::Sleep: case Status::Freeze: attack[0] = attack[1] = 0.6f; break;
+            case Status::None: break;
+        }
+        shape.attack[kPhysical][i] = attack[kPhysical];
+        shape.attack[kSpecial][i] = attack[kSpecial];
+        shape.defense[kPhysical][i] = shape.defense[kSpecial][i] = 1;
+    }
+    const auto& up = team.boosts;
+    if (const int a = team.active; a >= 0 && shape.alive[a] > 0 && (up[ATK] | up[DEF] | up[SPA] | up[SPD] | up[SPE])) {
+        shape.changed[a] = true;
+        shape.attack[kPhysical][a] *= boostFactor(team.boosts[ATK]);
+        shape.attack[kSpecial][a] *= boostFactor(team.boosts[SPA]);
+        shape.defense[kPhysical][a] = 1 / boostFactor(team.boosts[DEF]);
+        shape.defense[kSpecial][a] = 1 / boostFactor(team.boosts[SPD]);
+        shape.speed[a] *= boostFactor(team.boosts[SPE]);
+    }
+    for (const bool changed : shape.changed) shape.anyChanged |= changed;
+    return shape;
+}
+
+// std::max gives back a reference, which keeps the compiler from calculating with several at once.
+static inline float larger(float a, float b) { return a > b ? a : b; }
+
+GamePlan::Six GamePlan::damagePerTurn(int side, int slot, const Shape& me, const Shape& them, const std::array<float, 2>& boost) const {
+    const auto& forms = damage_[side][slot][me.form[slot]];
+    std::array<Six, 2> base = forms[0];
+    for (int j = 0; j < 6; j++) if (them.form[j]) for (int kind = 0; kind < 2; kind++) base[kind][j] = forms[1][kind][j];
+    const float physical = me.attack[kPhysical][slot] * boost[kPhysical], special = me.attack[kSpecial][slot] * boost[kSpecial];
+    Six out;
+    for (int j = 0; j < 6; j++) {
+        const float hit = larger(base[kPhysical][j] * physical * them.defense[kPhysical][j], base[kSpecial][j] * special * them.defense[kSpecial][j]);
+        out[j] = larger(hit + them.wear[j], 0.08f);   // nothing holds out forever
+    }
+    return out;
+}
+
+void GamePlan::damageTable(int side, const Shape& me, const Shape& them, std::array<Six, 6>& out) const {
+    out = prepared_[side];
+    if (!me.anyChanged && !them.anyChanged) return;
+    for (int i = 0; i < 6; i++)
+        if (me.alive[i] > 0 && (me.changed[i] || them.anyChanged)) out[i] = damagePerTurn(side, i, me, them, {1, 1});
+}
+
+GamePlan::Six GamePlan::afterSetup(int side, int slot, const Shape& me, const Shape& them) const {
+    if (!me.changed[slot] && !them.anyChanged) return preparedSetup_[side][slot];
+    return damagePerTurn(side, slot, me, them, fighters_[side][slot].setupAttack);
+}
+
+// Whole turns needed to take this much HP.
+static inline float hitsFor(float hp, float perTurn) { return static_cast<float>(static_cast<int>(hp / perTurn + 0.99f)); }
+
+// 1 for a lead, 0 when behind, and half of each for a tie.
+static inline float oneIfAhead(float lead) { return (lead > 0 ? 0.5f : 0.0f) + (lead >= 0 ? 0.5f : 0.0f); }
+
+// This runs for every position the search judges. The loops over j go over all six foes, dead
+// ones too, and calculate with 0 and 1 instead of branching. That suits the processor best.
+std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
+    const std::array<Shape, 2> shapes{shapeOf(s, 0), shapeOf(s, 1)};
+    std::array<Facts, 2> facts;
+    if (!shapes[0].count || !shapes[1].count) return facts;
+    std::array<std::array<Six, 6>, 2> damage;   // [side][ours][theirs]: dealt per turn
+    std::array<std::array<Six, 6>, 2> taken;    // the same numbers, but [side][ours][theirs]: received
+    for (int side = 0; side < 2; side++)
+        damageTable(side, shapes[side], shapes[1 - side], damage[side]);
+    for (int side = 0; side < 2; side++)
+        for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) taken[1 - side][j][i] = damage[side][i][j];
+
+    const float direction = s.trickRoom ? -1.0f : 1.0f;
+    const Shape &a = shapes[0], &b = shapes[1];
+    Six ourBest{}, duels[2]{};                  // ourBest: the most HP one of ours keeps after beating each foe
+    float theirAnswers = 0;
+    for (int i = 0; i < 6; i++) {
+        if (a.alive[i] == 0) continue;
+        Six ourLeft, theirLeft;
+        for (int j = 0; j < 6; j++) {
+            const float ours = damage[0][i][j], theirs = taken[0][i][j];
+            const float weNeed = hitsFor(b.hp[j], ours), theyNeed = hitsFor(a.hp[i], theirs);
+            const float first = oneIfAhead((a.speed[i] - b.speed[j]) * direction);
+            // Moving first decides a race of equal length.
+            const float win = oneIfAhead(theyNeed - weNeed + first - 0.5f);
+            ourLeft[j] = b.alive[j] * win * larger(0.05f, a.hp[i] - theirs * (weNeed - first));
+            theirLeft[j] = b.alive[j] * (1 - win) * larger(0.05f, b.hp[j] - ours * (theyNeed - (1 - first)));
+        }
+        float theirBest = 0;
+        for (int j = 0; j < 6; j++) {
+            duels[0][j] += ourLeft[j];
+            duels[1][j] += theirLeft[j];
+            ourBest[j] = larger(ourBest[j], ourLeft[j]);
+        }
+        for (int j = 0; j < 6; j++) theirBest = larger(theirBest, theirLeft[j]);
+        theirAnswers += theirBest;
+        if (i == s.sides[0].active && s.sides[1].active >= 0) {
+            facts[0].activeDuel = ourLeft[static_cast<size_t>(s.sides[1].active)];
+            facts[1].activeDuel = theirLeft[static_cast<size_t>(s.sides[1].active)];
+        }
+    }
+    auto sum = [](const Six& x) { return x[0] + x[1] + x[2] + x[3] + x[4] + x[5]; };
+    const float pairs = static_cast<float>(a.count * b.count);
+    facts[0].duels = sum(duels[0]) / pairs;
+    facts[1].duels = sum(duels[1]) / pairs;
+    facts[0].answers = sum(ourBest) / b.count;
+    facts[1].answers = theirAnswers / a.count;
+
+    for (int side = 0; side < 2; side++) {
+        const Shape &mine = shapes[side], &theirs = shapes[1 - side];
+        Facts& f = facts[side];
+        for (int i = 0; i < 6; i++) {
+            if (mine.alive[i] == 0) continue;
+            const Fighter& fighter = fighters_[side][i];
+            for (int setup = 0; setup <= fighter.canSetUp; setup++) {
+                // The HP it costs to beat them all in a row. A boost costs one turn first; take their
+                // average hit for it.
+                const Six dealt = setup ? afterSetup(side, i, mine, theirs) : damage[side][i];
+                const float speed = mine.speed[i] * (setup ? fighter.setupSpeed : 1), extra = setup ? 1.0f / theirs.count : 0;
+                Six costs;
+                for (int j = 0; j < 6; j++) {
+                    const float first = oneIfAhead((speed - theirs.speed[j]) * direction);
+                    costs[j] = theirs.alive[j] * (hitsFor(theirs.hp[j], dealt[j]) - first + extra) * taken[side][i][j];
+                }
+                const float cost = sum(costs);
+                const double sweep = cost < mine.hp[i] ? 1 : mine.hp[i] / cost;
+                if (f.sweeper < 0 || sweep > f.sweep) { f.sweep = sweep; f.sweeper = i; }
+            }
+        }
+    }
+    return facts;
+}
+
+std::string GamePlan::describe(const State& s, int side) const {
+    const Facts facts = look(s)[side];
+    if (facts.sweeper < 0) return "";
+    auto name = [&](int team, int slot) { return dex_.species(s.sides[team].mons[slot].species).name; };
+    std::string text = name(side, facts.sweeper) + " could win this late";
+    // Take each foe away in turn: the one whose absence helps most is in the way.
+    if (facts.sweep >= 1) return text;
+    int blocker = -1;
+    double most = facts.sweep;
+    for (int j = 0; j < 6; j++) {
+        State without = s;
+        if (!without.sides[1 - side].mons[j].alive()) continue;
+        without.sides[1 - side].mons[j].hp = 0;
+        const Facts then = look(without)[side];
+        if (then.sweeper == facts.sweeper && then.sweep > most) { most = then.sweep; blocker = j; }
+    }
+    if (blocker >= 0) text += ", " + name(1 - side, blocker) + " is most in the way";
+    return text;
+}

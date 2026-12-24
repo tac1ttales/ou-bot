@@ -16,6 +16,7 @@
 #endif
 
 #include "advisor.h"
+#include "settings.h"
 
 static const char* const kHelp = R"(usage: advisor [options]
 
@@ -152,6 +153,11 @@ int main(int argc, char** argv) try {
     SearchOptions search;
     search.milliseconds = std::max(100, std::stoi(get("ms", "3000")));
     search.threads = std::max(1, std::stoi(get("threads", "4")));
+    search.weights = chooseWeights("learned", std::string(dex.rules().format));
+    HumanModel people;
+    useHumanGuide(search, sim, people, data);
+    search.exploration = kExplorePercent / 100.0;
+    search.scout = kScoutTeams;
     search.seed = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
 
     const std::filesystem::path saved = "teams/advisor/last-team.txt";   // stays on this computer

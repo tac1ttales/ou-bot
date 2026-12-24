@@ -32,3 +32,15 @@ A separate idea was to vary the bot's moves so that it is harder to predict. The
 - **What happens when opponents change teams.** These opponents always brought the same team again.
 
 [How the memory works](../memory.md) also has the tests of how well it guesses sets.
+
+## Follow-up the same day
+
+A second test used 200 pairings and 0.06 seconds per choice. A tie counts as half a win.
+
+| What the opponent brought | With memory | Without memory |
+| --- | --- | --- |
+| The same team again | 116.5 of 200 | 102 of 200 |
+| The same six Pokémon, two with another set | 115.5 of 200 | 109 of 200 |
+| Together | 232 of 400 | 211 of 400 |
+
+This time memory pointed the right way, but it could still be luck. Choosing a team for the opponent as well won 113.5 of 200, no more than memory alone, so the 91 of 150 above was probably luck. Memory stays on.

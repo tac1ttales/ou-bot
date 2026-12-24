@@ -4,8 +4,15 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-24 | [Is the bot ahead of Foul Play now?](2026-12-24-foul-play-final.md) | Yes: 67 won, 33 lost |
+| 2026-12-24 | [Which new features did not prove themselves?](2026-12-24-features-left-off.md) | Extra time, mastered teams, hiding surprises and, so far, the neural network. They are off |
+| 2026-12-24 | [Can it play five long games without losing on time?](2026-12-24-battle-clock.md) | One was lost at turn 222. Fixed, but not yet tested in a game that long |
+| 2026-12-24 | [Which new parts help when the sets are hidden?](2026-12-24-hidden-sets.md) | Scouting, human replays and the long-term plan. Together 133 won, 77 lost against the version before |
+| 2026-12-24 | [Do replays of battles between people make the bot stronger?](2026-12-24-human-replays.md) | A little, as a guide for the search: about 54% of 1,900 |
+| 2026-12-24 | [Does thinking about the whole battle make the bot stronger?](2026-12-24-game-plan.md) | Yes: 505 won, 394 lost, 1 tied |
+| 2026-12-24 | [Can the bot learn to judge positions from its own games?](2026-12-24-self-play-learning.md) | Yes. It went from probably behind Foul Play to about even: 76 won, 74 lost |
 | 2026-12-24 | [Does the advisor read a battle correctly?](2026-12-24-advisor.md) | Mostly: HP within 2 points in 97% of checks. Whether its advice helps was not measured |
-| 2026-12-24 | [Does remembering opponents win more games?](2026-12-24-opponent-memory.md) | Not by itself after one game. Choosing a team for the opponent looks useful: 91 of 150 |
+| 2026-12-24 | [Does remembering opponents win more games?](2026-12-24-opponent-memory.md) | Not clearly. Choosing a team for the opponent looked useful at first, but a second test did not confirm it |
 | 2026-12-24 | [Do better guesses and a later Terastallization help?](2026-12-24-guessing-and-tera.md) | Terastallizing later probably helps a little. Still 20 to 30 against Foul Play |
 | 2026-12-24 | [Does tournament data make better teams?](2026-12-24-tournament-data.md) | No measurable gain: 254 of 400 with it, 266 of 400 without |
 | 2026-12-24 | [Do the teams the bot builds for itself help?](2026-12-24-built-teams.md) | Somewhat: 117 of 200 against Smogon's sample teams, which it also practises against |

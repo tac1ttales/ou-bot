@@ -2,7 +2,7 @@
 
 ou-bot is a Pokémon bot, written in C++, that plays Gen 9 OU singles battles on Pokémon Showdown. It also plays Champions OU. The long-term goal is the top of the OU ladder.
 
-It searches ahead with Monte Carlo tree search, guesses what it can't see about the other team, and builds its own teams from what people are playing. On each turn it picks the choice that wins most often in its own simulations. Local play needs no third-party libraries, and the public server only needs OpenSSL, for encryption. The JSON reader, the WebSocket connection, the damage maths and the battle simulator are all in `src/`.
+It searches ahead with Monte Carlo tree search, guesses what it can't see about the other team, and builds its own teams from what people are playing. On each turn it picks the choice that wins most often in its own simulations. It judges positions with numbers it learned from its own games, follows a long-term plan, first tries what strong players would do, and looks for moves that reveal the opponent's sets. Local play needs no third-party libraries, and the public server only needs OpenSSL, for encryption. The JSON reader, the WebSocket connection, the damage maths and the battle simulator are all in `src/`.
 
 Every decision and result is recorded, including the ones that don't work out.
 
@@ -15,7 +15,10 @@ Every decision and result is recorded, including the ones that don't work out.
 | Research on existing bots | First pass done, see [existing bots](docs/research/existing-bots.md) |
 | C++ bot that finishes local OU battles | Done |
 | Win rates against simple bots | Done |
-| Battles against Foul Play, a strong open bot | Behind so far: 20 won and 30 lost against its usual setup |
+| Battles against Foul Play, a strong open bot | Ahead: 67 won and 33 lost with the newest version tested |
+| Learns from its own games | Done, see [training](docs/training.md) |
+| Learns from battles between people | Done, see [human replays](docs/human-replays.md) |
+| Small neural network | Built, off until it proves itself, see [the network](docs/network.md) |
 | Builds its own strong and wacky teams | Done, see [team building](docs/meta-teams.md) |
 | Remembers opponents between games | Done, see [opponent memory](docs/memory.md) |
 | Suggests moves for a game you play yourself | Done, not tried on public Showdown, see [the advisor](docs/advisor.md) |
@@ -30,9 +33,10 @@ All battles were on a local server, and no choice was refused.
 
 | Format | Opponent | Won | Lost | Measured in |
 | --- | --- | --- | --- | --- |
-| Gen 9 OU | Foul Play, a strong search bot | 20 | 30 | [Rematch](docs/experiments/2026-12-24-foul-play-rematch.md) |
-| Gen 9 OU | Foul Play again, after improving the guesses and Terastallizing later | 20 | 30 | [Two changes](docs/experiments/2026-12-24-guessing-and-tera.md) |
-| Gen 9 OU | Foul Play without its own set collection | 23 | 27 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
+| Gen 9 OU | **Foul Play, a strong search bot** | **67** | **33** | [Final match](docs/experiments/2026-12-24-foul-play-final.md) |
+| Gen 9 OU | Foul Play, with the first learned numbers | 76 | 74 | [Learning from its own games](docs/experiments/2026-12-24-self-play-learning.md) |
+| Gen 9 OU | Foul Play, before learning, two matches | 40 | 60 | [Rematch](docs/experiments/2026-12-24-foul-play-rematch.md), [two changes](docs/experiments/2026-12-24-guessing-and-tera.md) |
+| Gen 9 OU | Foul Play without its own set collection, before learning | 23 | 27 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
 | Gen 9 OU | SimpleHeuristicsPlayer from poke-env | 38 | 2 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
 | Gen 9 OU | Always the strongest hit | 40 | 0 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
 | Gen 9 OU | Random choices | 40 | 0 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
@@ -40,7 +44,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-Foul Play is probably ahead, but matches of 50 battles can't settle it. The other opponents are weak. None of this shows how the bot does against people.
+The newest version is ahead of Foul Play: it won 67%, with a likely range (95%) of 57% to 75%. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. The results against the weaker bots, and all the Champions ones, come from versions before learning. None of this shows how the bot does against people.
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -60,17 +64,22 @@ cd build && ctest && cd ..                                # tests, a few seconds
 ./build/oubot arena --vs search --games 100 --parallel 5 --threads 1 --ms 300 --logs data1
 ./build/oubot accept                                      # play it yourself in a browser
 ./build/oubot accept --style wacky                        # with odd teams: strong, wacky or mix
+./build/oubot train                                       # play nonstop and improve, see docs/training.md
+./build/advisor                                           # move advice for a battle you play yourself
 ./build/oubot ladder --games 3                             # rated games, local unless you say otherwise
-./build/advisor                                           # move advice from pasted battle text
 ./build/metatool report                                   # what people play right now
 node scripts/make_replay.js replay.html logs/*.log        # watch saved battles
 ```
 
-ou-bot builds its own teams from recent Smogon statistics when it starts, which can take a
-minute or two. Add `--team teams/balance.txt` to skip that and use a fixed team.
+ou-bot builds its own teams from last month's Smogon statistics when it starts, which
+can take a minute or two. [docs/meta-teams.md](docs/meta-teams.md) explains how.
+Add `--team teams/balance.txt` to skip that and use a fixed team.
 
 `./build/oubot` without a command lists every option. The code also builds for Windows
 with MinGW, but that version has not been run yet.
+
+Against people and other bots it thinks 3 seconds per choice, or 8 on the ladder with one game at a
+time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The battle clock always comes first.
 
 ## How one decision is made
 
@@ -91,7 +100,12 @@ with MinGW, but that version has not been run yet.
 | `include/rules.h` | what differs between formats |
 | `src/damage.cpp` | how much a move does |
 | `src/simulator.cpp` | plays one turn |
-| `src/search.cpp` | looks ahead and compares choices |
+| `src/evaluation.cpp` | judges a position: who is ahead, and by how much |
+| `src/game_plan.cpp` | the long-term plan: who can win late, and what is in the way; see [docs/game-plan.md](docs/game-plan.md) |
+| `src/replay_reader.cpp`, `src/human_model.cpp`, `src/learn.cpp`, `src/mistakes.cpp` | learn from battles between people; see [docs/human-replays.md](docs/human-replays.md) |
+| `src/search.cpp` | looks ahead and compares choices; see [docs/secrets.md](docs/secrets.md) for scouting |
+| `include/settings.h` | the settings it plays with |
+| `src/pace.cpp` | thinking time and the battle clock |
 | `src/set_predictor.cpp` | guesses hidden sets, makes random teams |
 | `src/battle_view.cpp` | follows a real battle from its log |
 | `src/bots.cpp` | the three players: search, maxdamage, random |
@@ -100,10 +114,16 @@ with MinGW, but that version has not been run yet.
 | `src/client.cpp` | logs in, handles challenges, searches the ladder |
 | `src/login.cpp` | signs in to the public server |
 | `src/game_data.cpp` | saves finished battles as data |
-| `src/meta.cpp`, `src/teambuilder.cpp`, `src/own_teams.cpp` | read what people play and build teams for it |
-| `src/opponent_memory.cpp` | remembers opponents and recognizes teams |
-| `src/log_reader.cpp`, `src/advisor.cpp` | suggests moves for a battle you play yourself |
+| `src/play_reader.cpp`, `src/skill.cpp` | judges how well the opponent plays; see [docs/skill.md](docs/skill.md) |
+| `src/opponent_memory.cpp` | remembers opponents and recognizes teams; see [docs/memory.md](docs/memory.md) |
+| `src/meta.cpp`, `src/teambuilder.cpp`, `src/own_teams.cpp` | reads what people play and builds teams for it |
+| `src/log_reader.cpp`, `src/advisor.cpp` | suggests moves for a battle you play yourself; see [docs/advisor.md](docs/advisor.md) |
+| `src/trainer.cpp` | plays nonstop to find better numbers for `evaluation.cpp`; see [docs/training.md](docs/training.md) |
+| `src/network.cpp`, `src/network_trainer.cpp` | a small neural network that can judge positions instead; off, see [docs/network.md](docs/network.md) |
+| `src/mastery.cpp`, `src/lessons.cpp` | extra knowledge about practiced teams, and lessons from losses; off, see [docs/mastery.md](docs/mastery.md) |
 | `src/teams.cpp`, `src/main.cpp` | team files and the command line |
+
+[docs/design.md](docs/design.md) shows how the parts fit together, and which ones are switched on and why.
 
 ## Known limits
 
@@ -114,10 +134,8 @@ with MinGW, but that version has not been run yet.
 - Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
 - The simulator is simplified. Rare abilities and moves are missing or approximate.
 - Damage taken is not yet used to narrow down the opponent's set.
-- In the lost battles against Foul Play it often terastallized in the first turns for little gain.
-  Saving it now counts for more in the formula, and that version won 113 of 200 games against
-  the old one (56.5%, likely range 50 to 63%).
-- How good a position is comes from a hand-made formula, not from learning.
+- How good a position is comes from a formula with about 50 numbers. The numbers are learned from
+  self-play, but a person chose what the formula looks at.
 
 ## Finding your way around
 
@@ -130,6 +148,8 @@ with MinGW, but that version has not been run yet.
 | [Research](docs/research/existing-bots.md) | How do other bots do it? |
 | [Local server](docs/local-server.md) | How do I run it on my own computer and watch it? |
 | [Rated games](docs/ladder.md) | How do I register the bot and play on the ladder? |
+| [Design](docs/design.md) | How do the parts fit together, and which are on? |
+| [Training](docs/training.md) | How do I let it play nonstop and improve? |
 | [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
 | [Opponent memory](docs/memory.md) | What does it remember about players, and does that help? |
@@ -150,6 +170,7 @@ Built with help from Claude, Anthropic's AI assistant. The bots and papers this 
 
 - Species, moves, items and Gen 9 sets are exported from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT).
 - Damage is tested against [Smogon's damage calculator](https://github.com/smogon/damage-calc) (MIT).
+- The model of what people do was learned from public Showdown replays. The replays themselves are not in this repository.
 - The tournament teams come from public Showdown replays and Smogon's forums.
 - The usage statistics, the Champions sets and Smogon's sample teams come from [pkmn/smogon](https://github.com/pkmn/smogon) (MIT). So does the sample Champions team, "AoA Mega Latios Offense" by clt125 and ultraman1.
 

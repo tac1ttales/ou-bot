@@ -55,6 +55,16 @@ static std::string toJson(const Dex& dex, const BattleRecord& r, const GameInfo&
         << ",\"opponent\":" << quoted(r.opponent) << ",\"opponent_rating\":" << numberOrNull(r.opponentRating) << ",\"team\":" << quoted(r.ourTeam);
     if (!info.opponentTeam.empty()) out << ",\"opponent_team\":" << quoted(info.opponentTeam);
 
+    // How carefully the opponent chose; see skill.h.
+    out << ",\"opponent_skill\":{\"temperature\":" << round3(r.skill.temperature()) << ",\"loss\":" << round3(r.skill.averageLoss()) << ",\"choices\":" << r.skill.choices() << ",\"bold\":" << round3(r.skill.bold()) << ",\"evidence\":[";
+    for (size_t i = 0; i < r.skill.evidence().size(); i++) out << (i ? "," : "") << round3(r.skill.evidence()[i]);
+    out << "]";
+    for (const auto& [name, counts] : {std::pair{"did", r.skill.habits().did}, std::pair{"expected", r.skill.habits().expected}}) {
+        out << ",\"" << name << "\":[";       // switches, attacks, status moves, terastallizing
+        for (size_t k = 0; k < counts.size(); k++) out << (k ? "," : "") << round3(counts[k]);
+        out << "]";
+    }
+    out << "}";
     // Only what the battle showed. An empty item or ability means it was never seen.
     out << ",\"opponent_seen\":[";
     for (size_t i = 0; i < r.theirs.size(); i++) {

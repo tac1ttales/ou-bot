@@ -22,4 +22,19 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - The bot saves its Terastallization longer.
 - Memory of opponents between games, and a team choice that takes it into account.
 - `advisor`, a separate program that suggests moves from pasted battle text.
+- `oubot train` plays nonstop and learns how to judge positions. Every third round, a hunter looks for the bot's weaknesses.
+- A long-term plan: who can win this battle late, and what stands in the way ([game-plan.md](docs/game-plan.md)).
+- A model of what people do, learned from replays, that tells the search what to look at first (`--guide`).
+- Scouting: the search values moves that reveal the opponent's sets (`--scout`).
+- Off by default: mastered teams and lessons from losses, a profile of the opponent, hiding surprises, extra time on close turns, and a small neural network ([why](docs/experiments/2026-12-24-features-left-off.md)).
 - Sample teams, and guides for the local server and for playing Foul Play.
+
+### Changed
+
+- Games against people and other bots now use 3 seconds per choice and half of the processor, instead of half a second and 2 threads. On the ladder it is 8 seconds when it plays one game at a time. Thinking twice as long wins about 60% of games between equal bots.
+- The search is faster.
+
+### Fixed
+
+- On a busy computer, a guess at the opponent's team could get no thinking time at all. If that happened to every guess, the bot picked its first legal choice.
+- With five ladder games at once, a very long game could lose on time while the others were still thinking. Now all games hurry when one is short of time.

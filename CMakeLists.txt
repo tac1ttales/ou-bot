@@ -12,10 +12,12 @@ endif()
 find_package(Threads REQUIRED)
 
 add_library(oubot_core STATIC
-  src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp src/search.cpp
-  src/set_predictor.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
+  src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp
+  src/evaluation.cpp src/network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
+  src/set_predictor.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/battle_room.cpp
   src/client.cpp src/game_data.cpp src/opponent_memory.cpp
+  src/play_reader.cpp src/skill.cpp
   src/log_reader.cpp src/advisor.cpp)
 target_include_directories(oubot_core PUBLIC include)
 target_link_libraries(oubot_core PUBLIC Threads::Threads)
@@ -38,7 +40,7 @@ endif()
 
 
 # The metagame tool: usage report and team generator. See docs/meta-teams.md.
-add_library(meta_core STATIC src/meta.cpp src/teambuilder.cpp src/own_teams.cpp)
+add_library(meta_core STATIC src/meta.cpp src/teambuilder.cpp src/own_teams.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/mistakes.cpp)
 target_link_libraries(meta_core PUBLIC oubot_core)
 
 add_executable(oubot src/main.cpp)
@@ -49,8 +51,12 @@ target_link_libraries(advisor PRIVATE oubot_core)
 add_executable(metatool src/meta_main.cpp)
 target_link_libraries(metatool PRIVATE meta_core)
 
+# Trains and tests the neural network. See docs/network.md.
+add_executable(nettool src/network_main.cpp)
+target_link_libraries(nettool PRIVATE meta_core)
+
 enable_testing()
-foreach(name damage simulator champions battle_room memory advisor)
+foreach(name damage simulator game_plan champions battle_room memory skill secrets advisor)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE oubot_core)
   add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
@@ -62,3 +68,18 @@ add_test(NAME rules COMMAND test_rules ${CMAKE_SOURCE_DIR}/tests/rules_fixture.t
 add_executable(test_meta tests/test_meta.cpp)
 target_link_libraries(test_meta PRIVATE meta_core)
 add_test(NAME meta COMMAND test_meta ${CMAKE_SOURCE_DIR})
+add_executable(test_replays tests/test_replays.cpp)
+target_link_libraries(test_replays PRIVATE meta_core)
+add_test(NAME replays COMMAND test_replays ${CMAKE_SOURCE_DIR})
+add_executable(test_trainer tests/test_trainer.cpp)
+target_link_libraries(test_trainer PRIVATE meta_core)
+add_test(NAME trainer COMMAND test_trainer ${CMAKE_SOURCE_DIR})
+add_executable(test_pace tests/test_pace.cpp)
+target_link_libraries(test_pace PRIVATE oubot_core)
+add_test(NAME pace COMMAND test_pace ${CMAKE_SOURCE_DIR})
+add_executable(test_mastery tests/test_mastery.cpp)
+target_link_libraries(test_mastery PRIVATE oubot_core)
+add_test(NAME mastery COMMAND test_mastery ${CMAKE_SOURCE_DIR})
+add_executable(test_network tests/test_network.cpp)
+target_link_libraries(test_network PRIVATE meta_core)
+add_test(NAME network COMMAND test_network ${CMAKE_SOURCE_DIR})

@@ -10,18 +10,7 @@
 #include <vector>
 
 #include "battle_view.h"
-
-// The first thing a player did in a turn, read from a battle log.
-struct SeenAction {
-    std::string ours, theirs;          // species on the field when they decided
-    std::string action;                // a move id, or "switch"
-};
-struct SeenPlay {
-    std::string lead;                  // species they sent out first
-    std::vector<SeenAction> actions;
-};
-// side: which player to watch, 0 for p1 or 1 for p2.
-SeenPlay readPlay(const std::string& log, int side);
+#include "skill.h"
 
 class OpponentMemory {
 public:
@@ -30,6 +19,9 @@ public:
         std::string ourTeam;           // packed
         std::vector<Evidence> team;    // what each Pokemon showed
         SeenPlay play;
+        SkillEstimate::Evidence skill{};   // see skill.h
+        Habits habits{};
+        int choices = 0;               // how many choices that is based on
     };
 
     explicit OpponentMemory(const Dex& dex) : dex_(dex) {}

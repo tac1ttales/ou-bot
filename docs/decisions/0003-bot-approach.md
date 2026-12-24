@@ -1,7 +1,7 @@
 # 0003. Which approach the strong bot uses
 
 - **Date:** 2026-12-24
-- **Status:** Proposed
+- **Status:** Replaced by [0006](0006-learn-to-judge-positions.md)
 
 ## Situation
 

@@ -32,12 +32,15 @@ public:
 
     void login();                                    // waits until the name is accepted
     void setTeam(std::vector<FullSet> team);
+    void setBot(Bot* bot) { bot_ = bot; }            // who plays the next battle
     // Each plays exactly one battle.
     BattleRecord challenge(const std::string& opponent);
     BattleRecord accept(const std::string& opponent);   // "" accepts anyone
     // Searches for rated games until the plan is done, reconnecting when needed.
     void ladder(const LadderPlan& plan);
 
+    int patience = 0;   // give up when no battle begins within this many seconds; 0 = never
+    bool quiet = false;  // don't print who challenged us
     void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // what earlier battles taught us
     // Picks the team for a challenger, now that we know who it is. Used by accept.
     std::function<std::vector<FullSet>(const std::string& opponent)> teamFor;

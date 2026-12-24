@@ -74,7 +74,7 @@ void Client::answerChallenge(const std::string& from, const std::string& challen
     else if (busy) problem = "I am still in a battle. Challenge me again when it is over.";
     else if (toId(format) != format_) problem = "I only play " + std::string(dex_.rules().title) + ". Pick that format and a team for it, then challenge me again.";
     if (problem.empty()) {
-        std::printf("%s challenged us. Accepting.\n", who.c_str());
+        if (!quiet) std::printf("%s challenged us. Accepting.\n", who.c_str());
         if (teamFor) setTeam(teamFor(who));
         send("|/utm " + packedTeam_);
         send("|/accept " + toId(from));
@@ -93,8 +93,11 @@ BattleRecord Client::play(const std::string& target, bool sendsChallenge) {
     auto sendChallenge = [&] { send("|/challenge " + target + ", " + format_); };
     if (sendsChallenge) sendChallenge();
     std::unique_ptr<BattleRoom> battle;
+    const auto giveUp = Clock::now() + seconds(patience);
     bool timerOn = false;
     while (true) {
+        while (patience && !battle && !socket_->ready(200))
+            if (Clock::now() > giveUp) throw std::runtime_error((target.empty() ? "nobody" : target) + " did not start a battle");
         const auto lines = splitString(next(), '\n');
         const std::string room = battleRoomOf(lines);
         if (!room.empty()) {
@@ -109,7 +112,7 @@ BattleRecord Client::play(const std::string& target, bool sendsChallenge) {
             // A person who closes the browser would leave us waiting forever, so start the clock.
             for (const std::string& line : lines) {
                 const auto p = splitString(line, '|');
-                if (sendsChallenge || battle->finished() || p.size() < 3 || toId(p[2]) != toId(battle->record().opponent)) continue;
+                if ((sendsChallenge && !patience) || battle->finished() || p.size() < 3 || toId(p[2]) != toId(battle->record().opponent)) continue;
                 if (p[1] == "l" || p[1] == "L") { send(room + "|/timer on"); timerOn = true; }
                 if ((p[1] == "j" || p[1] == "J") && timerOn) { send(room + "|/timer off"); timerOn = false; }
             }
@@ -126,6 +129,7 @@ BattleRecord Client::play(const std::string& target, bool sendsChallenge) {
                 const std::string text = line.substr(7);
                 // The opponent may still be logging in or finishing the previous battle.
                 if (sendsChallenge && !battle && (text.find("not found") != std::string::npos || text.find("offline") != std::string::npos || text.find("wait") != std::string::npos)) {
+                    if (patience && Clock::now() > giveUp) throw std::runtime_error(target + " is not on the server");
                     std::this_thread::sleep_for(std::chrono::milliseconds(300));
                     sendChallenge();
                 } else if (!sendsChallenge) {   // such as a challenge that was cancelled just before we accepted

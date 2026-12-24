@@ -17,6 +17,7 @@ compile_commands.json
 logs*/
 /data[0-9]*/
 models/
+/training/
 
 # Local Showdown server
 node_modules/

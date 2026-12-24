@@ -1,0 +1,61 @@
+Ogerpon-Wellspring @ Wellspring Mask
+Ability: Water Absorb
+Tera Type: Water
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Ivy Cudgel
+- Swords Dance
+- Play Rough
+- Knock Off
+
+Cinderace @ Heavy-Duty Boots
+Ability: Blaze
+Tera Type: Fire
+EVs: 224 HP / 32 Atk / 252 Spe
+Jolly Nature
+- Pyro Ball
+- U-turn
+- Court Change
+- Will-O-Wisp
+
+Pecharunt @ Rocky Helmet
+Ability: Poison Puppeteer
+Tera Type: Ghost
+EVs: 252 HP / 228 Def / 28 Spe
+Bold Nature
+IVs: 0 Atk
+- Shadow Ball
+- Parting Shot
+- Recover
+- Malignant Chain
+
+Tornadus-Therian @ Assault Vest
+Ability: Regenerator
+Tera Type: Steel
+EVs: 252 HP / 4 SpD / 252 Spe
+Timid Nature
+- U-turn
+- Bleakwind Storm
+- Knock Off
+- Heat Wave
+
+Great Tusk @ Heavy-Duty Boots
+Ability: Protosynthesis
+Tera Type: Steel
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Headlong Rush
+- Ice Spinner
+- Rapid Spin
+- Stealth Rock
+
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Dark
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+- Ice Beam
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+

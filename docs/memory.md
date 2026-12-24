@@ -12,6 +12,8 @@ they start. For each player the bot then knows:
 - **their leads:** which Pokémon they sent out first
 - **how they act:** what they did when the same two Pokémon faced each other before, and how
   often they switch at all
+- **how carefully they play**, and what they do too often or too rarely, with any team:
+  [skill.md](skill.md)
 
 It also knows about 900 teams that people have published: Smogon's sample teams and teams from
 tournament replays. It recognizes those no matter who plays them.
@@ -58,18 +60,22 @@ So recognizing the same team helps a lot, and a similar team only a little.
 
 ## Does it win more games?
 
-We played the same 150 pairings of teams four times: search bot against itself, 0.1 s per choice.
+We played the same 200 pairings of teams several times: search bot against itself, 0.06 s per choice.
+The bot knew one earlier game against each opponent.
 
-| What the bot had | Won |
-| --- | --- |
-| no memory | 82 of 150 (55%) |
-| the opponent's team recognized as somebody else's | 76 of 150 (51%) |
-| one earlier game against this opponent | 72 of 150 (48%) |
-| the same, and choosing its own team for this opponent | 91 of 150 (61%) |
+| What the opponent brought | With memory | Without memory |
+| --- | --- | --- |
+| the same team again | 116.5 of 200 | 102 of 200 |
+| the same six Pokémon, two of them with another set | 115.5 of 200 | 109 of 200 |
+| **together** | **232 of 400 (58%)** | **211 of 400 (53%)** |
 
-With 150 games each number can be off by about 8 points either way. So remembering sets after a
-single game shows no gain yet. Choosing the team for the opponent looks useful: about 9 points
-better than the average of the two runs without it, but that could still be anything from -1 to 19.
+A tie counts as half. The difference points the right way, but with 400 games it could still be luck.
+An earlier test with 150 pairings went the other way: 72 with memory and 82 without. Memory stays
+on, because it never clearly hurt and should help more after several games.
+
+Choosing its own team for this opponent as well won 113.5 of 200, no more than memory alone. The
+first test had looked better (91 of 150).
+
 Nobody has tested it after many games against the same person. The arena opponents
 always bring the same team again, which people don't.
 

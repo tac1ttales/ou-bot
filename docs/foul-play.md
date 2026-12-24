@@ -38,6 +38,8 @@ And in our bot's folder, in another:
 ./build/oubot challenge --user FoulPlay-1 --team teams/smogon --ms 300 --threads 1 --games 10 --logs logs-foulplay
 ```
 
+To let it play against our bot nonstop while the bot learns, see [training](training.md#play-other-bots-at-the-same-time).
+
 Foul Play asks Showdown's website for a login ticket and for statistics on popular sets, so it
 needs internet. It makes no account and does not touch the ladder.
 

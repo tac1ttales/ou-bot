@@ -1,0 +1,61 @@
+Gliscor @ Toxic Orb
+Ability: Poison Heal
+Tera Type: Normal
+EVs: 244 HP / 36 Def / 228 SpD
+Careful Nature
+- Knock Off
+- Protect
+- Swords Dance
+- Facade
+
+Blissey @ Heavy-Duty Boots
+Ability: Natural Cure
+Tera Type: Dark
+EVs: 4 HP / 252 Def / 252 SpD
+Calm Nature
+IVs: 0 Atk
+- Seismic Toss
+- Stealth Rock
+- Soft-Boiled
+- Calm Mind
+
+Clodsire @ Heavy-Duty Boots
+Ability: Unaware
+Tera Type: Steel
+EVs: 248 HP / 8 Def / 252 SpD
+Careful Nature
+- Recover
+- Earthquake
+- Poison Jab
+- Spikes
+
+Corviknight @ Rocky Helmet
+Ability: Pressure
+Tera Type: Dragon
+EVs: 248 HP / 252 Def / 8 SpD
+Impish Nature
+- Body Press
+- Defog
+- U-turn
+- Roost
+
+Dondozo @ Leftovers
+Ability: Unaware
+Tera Type: Fighting
+EVs: 252 HP / 252 Def / 4 SpD
+Impish Nature
+- Waterfall
+- Rest
+- Curse
+- Sleep Talk
+
+Toxapex @ Leftovers
+Ability: Regenerator
+Tera Type: Grass
+EVs: 248 HP / 252 Def / 8 SpD
+Bold Nature
+- Toxic Spikes
+- Haze
+- Recover
+- Toxic
+

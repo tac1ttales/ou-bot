@@ -24,6 +24,7 @@ struct BattleRecord {
     int rejected = 0;              // choices the server refused as illegal
     int decisions = 0;
     double totalMs = 0, slowestMs = 0;
+    double lowestClock = -1;        // the least time we had left on the battle clock, in seconds; -1 = it was off
     int me = -1;                   // 0 for p1, 1 for p2
     int opponentRating = 0;        // ladder ratings, 0 = not told
     int ratingBefore = 0, ratingAfter = 0;
@@ -31,6 +32,7 @@ struct BattleRecord {
     std::vector<Decision> choices;
     std::string ourTeam;           // packed, as sent to the server
     std::vector<SeenMon> theirs;   // what the opponent showed
+    SkillEstimate skill;           // how carefully they played
     std::string recognized;        // what we remembered about them, for people
 };
 

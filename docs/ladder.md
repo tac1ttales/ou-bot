@@ -62,12 +62,15 @@ The bot then builds its teams, searches, and prints an address where you can wat
 | `--games N` | games to play | 1 |
 | `--parallel N` | games at the same time, 1 to 5 (Showdown's own limit is 5) | 1 |
 | `--pause N` | seconds between two searches; at least 15, as Showdown allows 12 in 3 minutes | 20 |
-| `--ms N` | thinking time per choice, in milliseconds | 500 |
+| `--ms N` | thinking time per choice, in milliseconds. It thinks shorter when the battle clock runs low | 8000 for one game at a time, 4000 each for two, 3000 each for more |
 | `--logs DIR` | where the games are saved | `logs/ladder` |
 | `--memory DIR` | where it remembers opponents from; see [memory.md](memory.md) | `logs` |
 
 Start with one game at a time. Games at the same time share the processor and wait for each
 other's thinking, so five games take longer per turn, but each choice still gets its full time.
+When one game runs short of time, all of them think shorter until it has caught up. We found out why
+that is needed on 2026-12-24: with five games between stall teams, one lost on time at turn 222,
+because it waited for four games that still had plenty.
 
 ## The data it saves
 
@@ -88,6 +91,7 @@ Each object in `games.jsonl` has:
 - **`team`:** our team. `opponent_team` is only there in local arena games, where we know it.
 - **`opponent_seen`:** what each opposing Pokémon showed: moves, item, ability, Tera type and
   limits on its speed. Empty means it was never seen. Useful for predicting sets.
+- **`opponent_skill`:** how carefully they chose; see [skill.md](skill.md).
 - **`decisions`:** for every choice: the turn, what was `chosen`, and the `ideas` it compared, each
   as `[name, share of the search, estimated win chance]`. With `result`, this is what a neural
   network needs to learn which positions are good and which moves are worth a look.

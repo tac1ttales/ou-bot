@@ -1,7 +1,12 @@
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <stdexcept>
 
 #include "bot.h"
+#include "game_plan.h"
+#include "human_model.h"
+#include "mastery.h"
 
 namespace {
 
@@ -47,7 +52,8 @@ private:
 
 class SearchBot : public Bot {
 public:
-    SearchBot(const Simulator& sim, const SetPredictor& sets, const SearchOptions& options) : sim_(sim), sets_(sets), options_(options), rng_(options.seed) {}
+    SearchBot(const Simulator& sim, const SetPredictor& sets, const SearchOptions& options, const PaceOptions& pace, std::vector<std::shared_ptr<Influence>> influences)
+        : sim_(sim), sets_(sets), options_(options), pace_(pace), influences_(std::move(influences)), rng_(options.seed) {}
     std::string name() const override { return "search"; }
     size_t choose(BattleView& view, const std::vector<BattleView::Option>& options) override {
         SearchOptions o = options_;
@@ -55,8 +61,28 @@ public:
         o.rootChoices.clear();
         for (const auto& option : options) o.rootChoices.push_back(option.choice);
         o.expected = [&](const State& world, const ChoiceList& legal, Rng& rng) { return view.expected(world, legal, rng); };
-        const SearchResult result = search(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o);
-        view.rememberSpeeds(view.sampleWorld(sets_, rng_));
+        if (o.disguises > 0) o.disguise = [&](const State& world, Rng& rng) { return view.disguise(world, sets_, rng); };
+        if (o.masteries && !view.ownTeam().empty()) o.team = practiced(view.ownTeam());
+        SkillEstimate& skill = view.skill();
+        skill.update(view.theirPlay());
+        view.followClues = options_.followClues;
+        o.askTheirs = true;      // judge their choices even when we don't act on it, for the records
+        if (options_.theirCareless > 0) {
+            // The less we have seen, the more we expect a strong opponent: hoping for a mistake
+            // that doesn't come is worse than missing a chance.
+            o.theirCareless = options_.theirCareless * skill.mistakes();
+            o.theirTemperature = skill.temperature();
+            o.theirLean = skill.lean();
+            o.theirRating = skill.rating();
+            if (o.people) o.theirTemperature = usualTemperature(o.theirRating) * skill.comparedToRating();
+        }
+        // Bold predictions are expected as often as this player makes them, and not every turn.
+        o.theirBold = options_.theirBold * skill.trust() * skill.bold();
+        double stakes = 1;
+        for (const auto& influence : influences_) stakes = std::max(stakes, influence->stakes(view));
+        const SearchResult result = pace_.think(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o, stakes, fewLeft(view), pace_.limitFor(view.timer));
+        const State guess = view.sampleWorld(sets_, rng_);
+        view.rememberSpeeds(guess);
 
         lastThought = "searched " + std::to_string(result.iterations) + " positions:";
         for (size_t i = 0; i < result.actions.size(); i++) {
@@ -70,7 +96,13 @@ public:
                 break;
             }
         }
-        const ActionResult picked = vary(result.actions);
+        if (!o.judgeFor && o.weights.usesPlan()) {
+            const GamePlan plan(sim_.dex(), guess);
+            lastThought += " | Plan: " + plan.describe(guess, 0) + ". Theirs: " + plan.describe(guess, 1) + ".";
+        }
+        if (!view.preview()) skill.expect(view.turn(), theirOptions(view, result));
+        const ActionResult picked = options_.ownPerson ? likeAPerson(result) : options_.ownBold > 0 && rng_.unit() < options_.ownBold ? predict(result) : options_.ownTemperature > 0 ? careless(result.actions) : vary(wishes(view, result));
+        for (const auto& influence : influences_) influence->decided(view, result, picked);
         for (size_t i = 0; i < options.size(); i++)
             if (options[i].choice == picked.choice) return i;
         for (const ActionResult& action : result.actions)
@@ -79,7 +111,115 @@ public:
         return 0;
     }
 
+    void finished(double result) override { for (const auto& influence : influences_) influence->finished(result); }
+
 private:
+    // What the bot learned about the team it plays now; null for a team it has not practiced.
+    std::shared_ptr<const TeamJudge> practiced(const std::vector<FullSet>& team) {
+        std::vector<std::string> species = speciesOf(sim_.dex(), team);
+        if (species != judgedTeam_) {
+            teamJudge_ = nullptr;
+            for (const Mastery& m : *options_.masteries) if (m.species == species) teamJudge_ = m.judge(sim_.dex(), options_.weights);
+            judgedTeam_ = std::move(species);
+        }
+        return teamJudge_;
+    }
+
+    // At most five Pokemon left in total, and we have seen all of theirs.
+    static bool fewLeft(const BattleView& view) {
+        if (view.preview() || view.me() < 0) return false;
+        int left = 0;
+        for (int side = 0; side < 2; side++) {
+            const auto& mons = view.side(side).mons;
+            left += 6 - static_cast<int>(mons.size());                     // not even seen at team preview
+            for (const SeenMon& m : mons) {
+                left += !m.fainted;
+                if (side != view.me() && !m.fainted && !m.revealed) return false;
+            }
+        }
+        return left <= 5;
+    }
+
+    // The choices with the influences' wishes added. The best choice stays first unless another
+    // one is about as good and somebody wishes for it.
+    std::vector<ActionResult> wishes(const BattleView& view, const SearchResult& result) const {
+        std::vector<ActionResult> actions = result.actions;
+        if (influences_.empty() || actions.empty()) return actions;
+        size_t best = 0;
+        double bestScore = -1;
+        for (size_t i = 0; i < actions.size(); i++) {
+            // A choice that was hardly searched has an unreliable win chance.
+            if (actions[i].share < 0.3 * actions[0].share || actions[i].value < actions[0].value - kMostNudge) continue;
+            double nudge = 0;
+            for (const auto& influence : influences_) nudge += influence->nudge(view, result, actions[i]);
+            nudge = std::clamp(nudge, -kMostNudge, kMostNudge);
+            const double score = (i == 0 ? actions[0].value : std::min(actions[i].value, actions[0].value)) + nudge;
+            if (score > bestScore + 1e-9) { bestScore = score; best = i; }
+        }
+        std::rotate(actions.begin(), actions.begin() + static_cast<long>(best), actions.begin() + static_cast<long>(best) + 1);
+        return actions;
+    }
+
+    std::vector<SkillEstimate::World> theirOptions(const BattleView& view, const SearchResult& result) const {
+        const Dex& dex = sim_.dex();
+        std::vector<SkillEstimate::World> out;
+        for (const WorldResult& w : result.theirs) {
+            const Side& side = w.world.sides[1];
+            if (side.active < 0) continue;
+            SkillEstimate::World& options = out.emplace_back();
+            std::vector<size_t> likely;              // our replies that they could expect
+            double total = 0;
+            for (size_t r = 0; r < w.ours.size(); r++) if (w.ours[r].share >= kPlausible) { likely.push_back(r); total += w.ours[r].share; }
+            options.guesses = view.guessesFor(side.mon());
+            for (size_t r : likely) options.replies.push_back(w.ours[r].share / total);
+            for (size_t i = 0; i < w.actions.size(); i++) {
+                const ActionResult& a = w.actions[i];
+                if (a.choice.isSwitch()) options.options.push_back({"switch", dex.species(side.mons[a.choice.slot()].species).id, false, a.value, Kind::Switch});
+                else if (a.choice.isMove() && a.choice.code != Choice::kStruggle) options.options.push_back({dex.move(side.mon().moves[a.choice.slot()].id).id, "", a.choice.gimmick(), a.value, kindOf(dex, side, a.choice)});
+                else continue;
+                for (size_t r : likely) options.options.back().against.push_back(w.against[i][r]);
+            }
+        }
+        return out;
+    }
+
+    // What a person might choose here, to have somebody like that to test against.
+    ActionResult likeAPerson(const SearchResult& result) {
+        const State& world = result.theirs[0].world;
+        ChoiceList choices;
+        std::vector<double> values;
+        for (const ActionResult& a : result.actions) if (choices.count < 14) { choices.add(a.choice); values.push_back(a.value); }
+        const std::vector<double> chances = personChances(options_.people(world, 0, choices, options_.ownPerson), values, usualTemperature(options_.ownPerson));
+        double left = rng_.unit();
+        for (size_t i = 0; i < chances.size(); i++) if ((left -= chances[i]) < 0) return result.actions[i];
+        return result.actions[0];
+    }
+
+    // Our best choice against one that they are likely to make.
+    ActionResult predict(const SearchResult& result) {
+        const WorldResult& w = result.theirs[static_cast<size_t>(rng_.below(static_cast<int>(result.theirs.size())))];
+        double total = 0;
+        for (const ActionResult& a : w.actions) if (a.share >= kPlausible) total += a.share;
+        double left = rng_.unit() * total;
+        size_t expected = 0;
+        for (size_t i = 0; i < w.actions.size(); i++) {
+            if (w.actions[i].share < kPlausible) continue;
+            expected = i;
+            if ((left -= w.actions[i].share) < 0) break;
+        }
+        const auto& theirs = w.against[expected];
+        return w.ours[static_cast<size_t>(std::min_element(theirs.begin(), theirs.end()) - theirs.begin())];
+    }
+
+    ActionResult careless(const std::vector<ActionResult>& actions) {
+        double best = 0, total = 0;
+        for (const ActionResult& a : actions) best = std::max(best, a.value);
+        for (const ActionResult& a : actions) total += std::exp((a.value - best) / options_.ownTemperature);
+        double left = rng_.unit() * total;
+        for (const ActionResult& a : actions) if ((left -= std::exp((a.value - best) / options_.ownTemperature)) < 0) return a;
+        return actions.empty() ? ActionResult{} : actions[0];
+    }
+
     // One of the choices that are about as good as the best one, each as often as it was searched.
     ActionResult vary(const std::vector<ActionResult>& actions) {
         std::vector<ActionResult> close;
@@ -98,13 +238,18 @@ private:
     const Simulator& sim_;
     const SetPredictor& sets_;
     SearchOptions options_;
+    Pace pace_;
+    std::vector<std::string> judgedTeam_;
+    std::shared_ptr<const TeamJudge> teamJudge_;
+    std::vector<std::shared_ptr<Influence>> influences_;
     Rng rng_;
 };
 
 }  // namespace
 
-std::unique_ptr<Bot> makeBot(const std::string& kind, const Simulator& sim, const SetPredictor& sets, const SearchOptions& options) {
-    if (kind == "search") return std::make_unique<SearchBot>(sim, sets, options);
+std::unique_ptr<Bot> makeBot(const std::string& kind, const Simulator& sim, const SetPredictor& sets, const SearchOptions& options,
+                             const PaceOptions& pace, std::vector<std::shared_ptr<Influence>> influences) {
+    if (kind == "search") return std::make_unique<SearchBot>(sim, sets, options, pace, std::move(influences));
     if (kind == "maxdamage") return std::make_unique<MaxDamageBot>(sim, sets, options.seed);
     if (kind == "random") return std::make_unique<RandomBot>(options.seed);
     throw std::runtime_error("unknown bot: " + kind);

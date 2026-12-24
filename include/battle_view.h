@@ -1,12 +1,15 @@
 // Follows one battle from Showdown's log and turns it into States for the search.
 #pragma once
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
 
 #include "json.h"
+#include "play_reader.h"
 #include "set_predictor.h"
 #include "simulator.h"
+#include "skill.h"
 
 std::vector<std::string> splitString(const std::string& text, char sep);
 
@@ -43,6 +46,7 @@ public:
     // The team we brought. The server never repeats our natures and training,
     // and without them the stats after a Mega Evolution could only be guessed.
     void setOwnTeam(std::vector<FullSet> team) { ownTeam_ = std::move(team); }
+    const std::vector<FullSet>& ownTeam() const { return ownTeam_; }
 
     // What earlier battles taught us about this player and this team; see opponent_memory.h.
     // Species are written without their forme.
@@ -56,13 +60,25 @@ public:
         std::map<std::string, double> leads;                     // chance to start with it
         std::map<std::pair<std::string, std::string>, std::map<std::string, int>> actions;   // {ours, theirs}: move id or "switch"
         int games = 0, turns = 0, switches = 0;                  // of this player
+        SkillEstimate::Evidence skill{};                         // how carefully they chose, see skill.h
+        int choices = 0;
+        Habits habits{};                          // what they lean toward, with any team
     };
     void setRecall(Recall recall) { recall_ = std::move(recall); }
+    SkillEstimate& skill() { return skill_; }
+    const SkillEstimate& skill() const { return skill_; }
+    const SeenPlay& theirPlay() const { return readers_[1 - std::max(0, me_)].play(); }   // their choices so far
     std::vector<std::string> theirSpecies() const;
+    // Our guesses about one Pokemon, by name, to see which ones their choices support.
+    std::vector<std::string> guessesFor(const Mon& mon) const;
+    double followClues = 0;                          // how much sampleWorld listens to SkillEstimate::clues
 
     const Json& request() const { return request_; }
     int me() const { return me_; }                   // 0 for p1, 1 for p2, -1 unknown
     int turn() const { return turn_; }
+    // The battle clock, which only runs when somebody turned it on. Seconds; see pace.h.
+    struct Timer { bool running = false; double turn = 0, total = 0; };
+    Timer timer;
     const SideView& side(int i) const { return sides_[i]; }
     bool preview() const { return request_["teamPreview"].asBool(); }
 
@@ -72,6 +88,14 @@ public:
 
     // One complete battle that fits everything seen so far; we are side 0.
     State sampleWorld(const SetPredictor& sets, Rng& rng) const;
+
+    // The same position, but with sets for our team that the opponent could just as well expect
+    // after what they have seen of it. Everything that they can see stays as it is.
+    State disguise(const State& world, const SetPredictor& sets, Rng& rng) const;
+
+    // The same for a battle between two others, such as a replay. known(side, i) says what to
+    // assume about the set of that side's Pokemon i. Side 0 is p1.
+    State sampleWatched(const SetPredictor& sets, Rng& rng, const std::function<Evidence(int, size_t)>& known) const;
 
     // Which of the opponent's choices to expect now, going by how this player acted before.
     // Drawn anew for each world, and often empty, which means "anything".
@@ -95,18 +119,24 @@ private:
     Mon myMon(size_t index) const;
     std::string baseOf(const std::string& species) const;
     Evidence withRecall(const Evidence& seen, Rng& rng) const;
+    Mon withClues(const Mon& first, const std::function<Mon()>& another, Rng& rng) const;
+    void fillHidden(Side& side, const SideView& view, const SetPredictor& sets, Rng& rng, const std::function<Evidence(size_t)>& known) const;
+    void nameSlots(Side& side, const SideView& view) const;
+    void setField(State& s) const;
     int newRocksUser(const SetPredictor& sets, Rng& rng) const;
 
     const Dex& dex_;
     Json request_;
     std::vector<FullSet> ownTeam_;
     Recall recall_;
+    SkillEstimate skill_;
+    std::array<PlayReader, 2> readers_{PlayReader(0), PlayReader(1)};
     int me_ = -1, turn_ = 0;
     std::array<SideView, 2> sides_;
     Weather weather_ = Weather::None;
     Terrain terrain_ = Terrain::None;
     int weatherTurns_ = 0, terrainTurns_ = 0, trickRoom_ = 0;
-    int rockCheck_ = -1;          // opposing slot that should take Stealth Rock damage
+    std::array<int, 2> rockCheck_{-1, -1};   // slot of each side that should take Stealth Rock damage
 
     struct SpeedNote { bool valid = false; int mine = 0; double theirFactor = 1; std::string myMon, theirMon; } note_;
     struct FirstMove { int side = -1, priority = 0; } firstMove_;

@@ -1,0 +1,60 @@
+Excadrill @ Life Orb
+Ability: Sand Rush
+Tera Type: Ground
+EVs: 252 Atk / 4 Def / 252 Spe
+Adamant Nature
+- Swords Dance
+- Rock Slide
+- Iron Head
+- Earthquake
+
+Tyranitar @ Smooth Rock
+Ability: Sand Stream
+Tera Type: Flying
+EVs: 252 HP / 16 Def / 240 SpD
+Sassy Nature
+- Stealth Rock
+- Ice Punch
+- Knock Off
+- Ice Beam
+
+Weezing-Galar @ Heavy-Duty Boots
+Ability: Neutralizing Gas
+Tera Type: Grass
+EVs: 252 HP / 252 Def / 4 SpD
+Bold Nature
+- Defog
+- Pain Split
+- Will-O-Wisp
+- Sludge Bomb
+
+Garganacl @ Leftovers
+Ability: Purifying Salt
+Tera Type: Water
+EVs: 252 HP / 52 Def / 204 SpD
+Careful Nature
+- Salt Cure
+- Curse
+- Recover
+- Earthquake
+
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+EVs: 248 HP / 248 Def / 12 Spe
+Bold Nature
+- Flamethrower
+- U-turn
+- Roost
+- Roar
+
+Dragapult @ Heavy-Duty Boots
+Ability: Infiltrator
+Tera Type: Ghost
+EVs: 4 Atk / 252 SpA / 252 Spe
+Naive Nature
+- Will-O-Wisp
+- U-turn
+- Draco Meteor
+- Hex
+

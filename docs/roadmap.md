@@ -19,9 +19,13 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 
 ## 3. A bot that is strong
 
-The approach here is [still open](decisions/0003-bot-approach.md).
+The approach: [keep the search, and learn how it judges positions](decisions/0006-learn-to-judge-positions.md).
 
-- [ ] It clearly beats Foul Play and Kakuna in local battles
+- [x] It is ahead of Foul Play in local battles ([67 to 33](experiments/2026-12-24-foul-play-final.md))
+- [ ] It is ahead of Kakuna in local battles
+- [x] It [learns from its own games](training.md)
+- [x] It learns from [battles between people](human-replays.md)
+- [ ] The [small neural network](network.md) beats the learned formula, and is switched on
 - [x] It [remembers opponents](memory.md) between games
 - [x] A [team builder](meta-teams.md) follows the current meta and recent usage, and makes both strong meta teams and original, wacky ones
 

@@ -1,0 +1,80 @@
+# How the parts of the bot fit together
+
+ou-bot has many features that could pull in different directions. This page says which part
+each one belongs to, who decides when two disagree, and how a new one is allowed in.
+
+## One decision, step by step
+
+| Step | Question | Decided by | Features that take part |
+| --- | --- | --- | --- |
+| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses |
+| 2. Their play | What will they choose? | `SearchOptions::expected`, `theirCareless`, `guide` | human move model, opponent profile, skill estimate |
+| 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
+| 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |
+| 5. Search | Which choice wins most often? | `search()` | the search guide, scouting, hiding surprises |
+| 6. Final pick | Which of the equally good choices? | `SearchBot`, with the influences' wishes | varied play, and anything else that only has a wish |
+
+Information only flows down this table. A later step never changes an earlier one.
+
+## Who wins when two features disagree
+
+1. **A legal move in time comes first.** The battle clock (`longestThink`) limits everything else.
+2. **What was seen beats what was guessed.** A revealed move beats memory, memory of this opponent
+   beats memory of other people, and that beats statistics.
+3. **This opponent beats the average person.** The human model says what people usually do. The
+   opponent profile adjusts that when it has enough evidence, and otherwise leaves it alone. They
+   give one combined prediction, not two.
+4. **Exactly one judge.** Weights and neural network never add up. If the network is on, it replaces
+   the weights. A plan or anything else that changes what a position is worth has two options:
+   become a weight in `evaluation.h`, so that training finds its size next to all the others, or an
+   input of the network. A fixed bonus on top would count the same thing twice.
+5. **Mastered teams** add points on top of the general weights, only with a practiced team, and are off
+   while the network judges. Lessons from losses correct those points and nothing else.
+6. **The search beats the wishes.** Varied play and other wishes can only choose between
+   moves whose win chance is within 2 points of the best. All wishes together are limited to 2
+   points (`kMostNudge`), so they can cancel out but never pile up.
+7. **Nobody takes extra time.** A feature may say that a turn matters (`Influence::stakes`). `Pace`
+   decides, and can only spend what easier turns saved.
+
+## What is switched on
+
+| Feature | Switch | Default | Why |
+| --- | --- | --- | --- |
+| Learned weights with the long-term plan | `--weights`, `--plan` | on | 505 won, 394 lost, 1 tied on the server |
+| Human replays guide the search | `--guide` | 30 | about 54% of 1,900 games |
+| Scouting | `--scout` | 8 | 755 to 612 and 4 ties on the server (55%), listed first in about half of the games |
+| Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
+| Hiding our surprises | `--hide` | off | 113 to 102, too close to call |
+| Extra time on close turns, deeper endgames | `--pace`, `--endgame` | off | 84 to 89 |
+| Mastered teams, lessons from losses | `--mastery`, `--lessons` | off | 206 to 194, then 314 to 286 with new practice |
+| Neural network instead of the weights | `--network` | off | 1,496 to 1,311 with hidden sets (53%). Not yet tested against Foul Play or at 3 seconds. While it is on, the weights that `train` improves are not used |
+| Expecting careless mistakes | `--careless` | off | no gain in three matches |
+| Expecting bold predictions | `--bold` | off | helps only against somebody who predicts a lot |
+
+The first three were also tested together, see [the experiment](experiments/2026-12-24-hidden-sets.md).
+
+## How to add a feature
+
+- **Final pick or key turns:** write a class that inherits from `Influence` (`influence.h`), with
+  `nudge` or `stakes`. Pass it to `makeBot`. Don't edit the pick in `bots.cpp`.
+- **Judging:** a new entry at the **end** of the list in `evaluation.h` that starts at 0, or set
+  `SearchOptions::judge`.
+- **Their play:** return the choices they are likely to make through `SearchOptions::expected`.
+- **New files** for the feature itself. In shared files, only the lines that connect it.
+- **A switch** in `main.cpp`, off by default, with a `--vs-` twin for the arena, so it can play
+  against the version without it.
+
+## How it gets switched on
+
+1. **Alone:** it plays the current default version at equal thinking time, on the local server, with
+   `--memory off --known-teams off` unless it is about those.
+2. **Together:** the whole bot with it plays the whole bot without it. Only a win here switches it on.
+
+A feature that doesn't win stays in the code with its switch off, and its result is written down.
+
+```
+./build/oubot arena --vs search --team teams/smogon --vs-team teams/smogon --games 300 --parallel 2 --threads 1 --ms 200 --vs-NEWSWITCH off-value --NEWSWITCH on-value
+```
+
+Use half as many parallel battles as you have processor threads, because both bots think at once.
+Tests with few search steps mislead: gains at 256 steps shrank a lot at real thinking times.

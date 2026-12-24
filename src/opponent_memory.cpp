@@ -30,40 +30,6 @@ static BattleView::Recall::Keep keepFor(int shared, bool samePlayer) {
 constexpr int kSimilar = 4;            // fewer shared Pokemon than this say too little about a stranger
 constexpr double kRocksMove = 0.4;     // when the Stealth Rock user was replaced, a teammate took over in 12 of 30 pairs
 
-// ---------------------------------------------------------------- reading a log
-
-SeenPlay readPlay(const std::string& log, int side) {
-    SeenPlay out;
-    std::string active[2];
-    SeenAction now;
-    bool waiting = false;              // they haven't acted in this turn yet
-    std::istringstream in(log);
-    for (std::string line; std::getline(in, line);) {
-        const auto p = splitString(line, '|');
-        if (p.size() < 3) continue;
-        const std::string& cmd = p[1];
-        if (cmd == "turn") {
-            now = {active[1 - side], active[side], ""};
-            waiting = true;
-            continue;
-        }
-        if (p[2].size() < 3 || p[2][0] != 'p' || (p[2][1] != '1' && p[2][1] != '2')) continue;
-        const int who = p[2][1] - '1';
-        const bool enters = cmd == "switch" || cmd == "drag";
-        if (enters && p.size() > 3) active[who] = toId(splitString(p[3], ',')[0]);
-        if (who != side) continue;
-        if (cmd == "switch" && out.lead.empty()) out.lead = active[side];
-        if (!waiting) continue;
-        // Being dragged out, fainting or being unable to move hides what they wanted to do.
-        if (cmd == "drag" || cmd == "faint" || cmd == "cant") waiting = false;
-        if (cmd != "switch" && (cmd != "move" || p.size() < 4)) continue;
-        now.action = cmd == "switch" ? "switch" : toId(p[3]);
-        if (line.find("|[from]") == std::string::npos) out.actions.push_back(now);
-        waiting = false;
-    }
-    return out;
-}
-
 // ---------------------------------------------------------------- loading
 
 std::string OpponentMemory::baseOf(const std::string& species) const {
@@ -97,6 +63,12 @@ int OpponentMemory::load(const std::string& folder) {
             std::stringstream log;     // the log lies next to it and shows how they played
             log << std::ifstream(entry.path().parent_path() / (j["battle"].asString() + ".log")).rdbuf();
             game.play = readPlay(log.str(), j["side"].asString() == "p1" ? 1 : 0);
+            for (size_t i = 0; i < SkillEstimate::kModels; i++) game.skill[i] = j["opponent_skill"]["evidence"][i].asNumber();
+            for (size_t k = 0; k < kKinds; k++) {
+                game.habits.did[k] = j["opponent_skill"]["did"][k].asNumber();
+                game.habits.expected[k] = j["opponent_skill"]["expected"][k].asNumber();
+            }
+            game.choices = j["opponent_skill"]["choices"].asInt();
             add(j["opponent"].asString(), std::move(game));
             count++;
         }
@@ -173,6 +145,14 @@ BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std
     const std::vector<Game> played = games(opponent);
     out.games = static_cast<int>(played.size());
     for (auto game = played.rbegin(); game != played.rend(); ++game) {
+        if (game - played.rbegin() < 5) {      // how somebody played long ago says little
+            for (size_t i = 0; i < out.skill.size(); i++) out.skill[i] += game->skill[i];
+            out.choices += game->choices;
+            for (size_t k = 0; k < kKinds; k++) {
+                out.habits.did[k] += game->habits.did[k];
+                out.habits.expected[k] += game->habits.expected[k];
+            }
+        }
         const int shared = sharedWith(game->team);
         if (shared > out.shared) {
             out.shared = shared;

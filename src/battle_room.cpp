@@ -68,6 +68,9 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
         readRating(line.substr(5));
         return;
     }
+    // "|inactive|Time left: 150 sec this turn | 140 sec total", said to us alone at the start of our turn
+    if (cmd == "inactive" && p.size() > 3 && p[2].rfind("Time left: ", 0) == 0) view_->timer = {true, std::atof(p[2].c_str() + 11), std::atof(p[3].c_str())};
+    if (cmd == "inactiveoff") view_->timer.running = false;
     // Chat, people coming and going, and clocks are not part of the battle.
     for (const char* skip : {"c", "c:", "j", "J", "l", "L", "n", "N", "join", "leave", "name", "chat", "t:", "title", "html", "uhtml", "uhtmlchange", "inactive", "inactiveoff", "deinit"})
         if (cmd == skip) return;
@@ -91,6 +94,7 @@ void BattleRoom::finish(const std::string& winner) {
     // Not view_->me(): after a reconnection to a battle that ended, no request tells it.
     if (record_.me >= 0) record_.theirs = view_->side(1 - record_.me).mons;
     finished_ = true;
+    bot_.finished(record_.result);
 }
 
 // "playboiconnie's rating: 1000 &rarr; <strong>1023</strong>..."
@@ -107,8 +111,9 @@ void BattleRoom::readRating(const std::string& html) {
 // then do we know both the team and which side we are.
 void BattleRoom::remember() {
     remembered_ = true;
-    if (!memory_) return;
-    auto recall = memory_->recall(record_.opponent, view_->theirSpecies());
+    BattleView::Recall recall;
+    if (memory_) recall = memory_->recall(record_.opponent, view_->theirSpecies());
+    view_->skill().begin(record_.opponentRating, recall.skill, recall.choices, recall.habits);
     if (record_.recognized.empty() && !recall.sets.empty()) {
         record_.recognized = "team recognized: " + std::to_string(recall.shared) + " of 6 Pokemon as in " + recall.source;
         if (recall.games) record_.recognized += "; " + std::to_string(recall.games) + " earlier games against this player";
@@ -127,9 +132,14 @@ void BattleRoom::decide(const Send& send) {
         bot_.lastIdeas.clear();
         const size_t pick = options.size() > 1 ? bot_.choose(*view_, options) : 0;
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        // The next "Time left" may arrive after we started to think, so keep count ourselves too.
+        view_->timer.total -= ms / 1000;
+        if (view_->timer.running && (record_.lowestClock < 0 || view_->timer.total < record_.lowestClock)) record_.lowestClock = view_->timer.total;
         record_.decisions++;
         record_.totalMs += ms;
         record_.slowestMs = std::max(record_.slowestMs, ms);
+        if (view_->skill().choices() > record_.skill.choices()) record_.log += "## " + view_->skill().describe() + "\n";
+        if (view_->skill().choices() >= record_.skill.choices()) record_.skill = view_->skill();
         record_.log += "## " + bot_.name() + " chose " + options[pick].label + (bot_.lastThought.empty() ? "" : "; " + bot_.lastThought) + "\n";
         if (options.size() > 1) record_.choices.push_back({view_->turn(), options[pick].label, ms, bot_.lastIdeas});
         command = options[pick].command;
