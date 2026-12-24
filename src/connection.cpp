@@ -141,10 +141,9 @@ bool Connection::ready(int milliseconds) {
     return waitSocket(socket_, milliseconds) > 0;
 }
 
-std::string httpsPost(const std::string& host, int port, const std::string& path, const std::string& form) {
+static std::string httpsAsk(const std::string& host, int port, const std::string& request) {
     Connection connection(host, port, true);
-    connection.write("POST " + path + " HTTP/1.0\r\nHost: " + host + "\r\nUser-Agent: oubot\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: " +
-                     std::to_string(form.size()) + "\r\nConnection: close\r\n\r\n" + form);
+    connection.write(request);
     std::string answer;
     for (char c; answer.size() < (1u << 20) && connection.readExact(&c, 1);) answer += c;
     const size_t body = answer.find("\r\n\r\n");
@@ -153,3 +152,11 @@ std::string httpsPost(const std::string& host, int port, const std::string& path
     if (status.find(" 200") == std::string::npos) throw std::runtime_error(host + " answered: " + status);
     return answer.substr(body + 4);
 }
+
+static std::string headers(const std::string& host) { return " HTTP/1.0\r\nHost: " + host + "\r\nUser-Agent: oubot\r\nConnection: close\r\n"; }
+
+std::string httpsPost(const std::string& host, int port, const std::string& path, const std::string& form) {
+    return httpsAsk(host, port, "POST " + path + headers(host) + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: " + std::to_string(form.size()) + "\r\n\r\n" + form);
+}
+
+std::string httpsGet(const std::string& host, int port, const std::string& path) { return httpsAsk(host, port, "GET " + path + headers(host) + "\r\n"); }

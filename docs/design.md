@@ -44,6 +44,7 @@ Information only flows down this table. A later step never changes an earlier on
 | Human replays guide the search | `--guide` | 30 | about 54% of 1,900 games |
 | Scouting | `--scout` | 8 | 755 to 612 and 4 ties on the server (55%), listed first in about half of the games |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
+| Strong teams, a wacky one only when exceptional | `--style` | best | 293 of 500 against half strong, half wacky ([experiment](experiments/2026-12-24-strong-teams.md)) |
 | Hiding our surprises | `--hide` | off | no gain: 253 to 257 with sample teams, 250 to 282 with wacky teams |
 | Extra time on close turns, deeper endgames | `--pace`, `--endgame` | off | 84 to 89 |
 | Mastered teams, lessons from losses | `--mastery`, `--lessons` | off | 206 to 194, then 314 to 286 after practice with hidden sets: too close to call |

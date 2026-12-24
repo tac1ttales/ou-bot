@@ -4,6 +4,7 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-24 | [Should the bot rely on strong teams?](2026-12-24-strong-teams.md) | Yes: 293 of 500 against the old mix with wacky teams. No wacky team was good enough in five builds |
 | 2026-12-24 | [How does the bot do against Metamon's Kakuna?](2026-12-24-kakuna.md) | Ahead: 69 won, 31 lost |
 | 2026-12-24 | [Can the bot learn by itself which moves to think about first?](2026-12-24-move-network.md) | About as well as from people: 1,521 won, 1,471 lost |
 | 2026-12-24 | [Does searching with hidden sets make the bot stronger?](2026-12-24-scouting.md) | Scouting yes: 755 won, 612 lost, 4 tied. Hiding no |

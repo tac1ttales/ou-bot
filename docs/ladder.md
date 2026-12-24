@@ -88,6 +88,10 @@ Each object in `games.jsonl` has:
 - **The game:** `date`, `format`, `source` (such as `public ladder`), `side`, `result` (1 win,
   0 loss, 0.5 tie), `ending` (`played`, `forfeit` or `timeout`), `turns`.
 - **Ratings:** `rating_before`, `rating_after`, `opponent_rating`. `null` means the server didn't say.
+- **`opponent_bot`:** `true` for a registered bot, `false` for any other account, `null` when we
+  couldn't find out. The bot asks Showdown's public user page in the background when a battle starts,
+  so a slow page costs no thinking time. The star next to a name in a battle doesn't help here:
+  both players have it. For older games: `node scripts/label_bots.js logs/ladder/games.jsonl`.
 - **`team`:** our team. `opponent_team` is only there in local arena games, where we know it.
 - **`opponent_seen`:** what each opposing Pokémon showed: moves, item, ability, Tera type and
   limits on its speed. Empty means it was never seen. Useful for predicting sets.

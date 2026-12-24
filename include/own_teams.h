@@ -10,6 +10,7 @@ struct OwnTeam {
     std::vector<FullSet> sets;
 };
 
-// style: "strong", "wacky" or "mix" (half of each). Reads data/meta/<format>, takes about a
+// style: "best" (strong teams, plus a wacky one only when it clearly beats them all), "strong",
+// "wacky" or "mix" (half of each). Reads data/meta/<format>, takes about a
 // minute, and also saves the teams to `dir` so that you can look at them or use them again.
 std::vector<OwnTeam> buildOwnTeams(const Simulator& sim, const std::string& style, int count, uint64_t seed, const std::string& dir);

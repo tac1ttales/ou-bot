@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 #include <functional>
+#include <set>
 #include <thread>
 
 // ---------------------------------------------------------------- settings
@@ -341,6 +342,13 @@ void TeamBuilder::practice(std::vector<BuiltTeam>& teams, int games, uint64_t se
 
 std::vector<BuiltTeam> TeamBuilder::buildBest(Style style, int count, int drafts, int games, uint64_t seed, const std::function<void(int, int, int)>& onRound) const {
     std::vector<BuiltTeam> teams = build(style, std::max(count, drafts), seed);
+    // Two stars can end up with the same six Pokemon. Keep the better draft of the two.
+    std::set<std::set<std::string>> seen;
+    std::erase_if(teams, [&](const BuiltTeam& team) {
+        std::set<std::string> six;
+        for (int c : team.members) six.insert(traits_[c].base);
+        return !seen.insert(six).second;
+    });
     for (int round = 1; games > 0; round++, games *= 2) {
         if (onRound) onRound(round, static_cast<int>(teams.size()), games);
         practice(teams, games, seed * 100 + round);

@@ -78,6 +78,7 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
 
     if (cmd == "player" && p.size() > 3 && !p[3].empty() && toId(p[3]) != toId(username_)) {
         record_.opponent = p[3];
+        botCheck_.start(askIfBot_, record_.opponent);
         if (p.size() > 5 && !p[5].empty()) record_.opponentRating = std::atoi(p[5].c_str());   // not repeated after a reconnection
     }
     if (cmd == "-message") {
@@ -93,6 +94,7 @@ void BattleRoom::finish(const std::string& winner) {
     record_.turns = view_->turn();
     // Not view_->me(): after a reconnection to a battle that ended, no request tells it.
     if (record_.me >= 0) record_.theirs = view_->side(1 - record_.me).mons;
+    record_.opponentIsBot = botCheck_.answer(1000);    // it had the whole battle to find out
     finished_ = true;
     bot_.finished(record_.result);
 }

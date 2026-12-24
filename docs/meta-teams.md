@@ -9,12 +9,17 @@ Smogon's monthly ladder statistics and builds teams for it, in two styles:
 
 ## The bot builds its own team
 
-You don't have to do anything: when `oubot` starts, it builds six teams, three strong and three
-wacky, and picks one of them for each battle. They differ every time.
+You don't have to do anything: when `oubot` starts, it builds six teams and picks one of them for
+each battle. They differ every time.
+
+It relies on strong teams. It also builds its best wacky team and gives it one chance: that team and
+every strong one play 400 new practice battles each. The wacky team joins only if it wins clearly
+more often than the best strong team, by more than luck explains (two standard errors, about 7
+points). Then it replaces the weakest strong team. This should be rare.
 
 ```
-./build/oubot accept                                # half strong, half wacky
-./build/oubot accept --style wacky                  # or: strong, mix
+./build/oubot accept                                # strong teams, and a wacky one if it is exceptional
+./build/oubot accept --style wacky                  # only wacky; or: strong, mix (half and half)
 ./build/oubot arena --vs-team build --games 10      # the opponent builds too
 ./build/oubot arena --team teams/smogon             # don't build, use a folder of teams
 ```
@@ -26,6 +31,7 @@ or give `--seed` a number to build the same teams again.
 ## The separate tool
 
 `metatool` does the same with more settings, and shows what is popular.
+
 
 ```
 ./build/metatool report                                  # what is popular, rising and falling
@@ -96,7 +102,7 @@ were right. Expect less for real players, because those test teams used sets tha
    climbing. The score adds up answers to common Pokémon, basic jobs (Stealth
    Rock, hazard removal, speed, both kinds of attacker) and shared weaknesses.
    Strong teams also get points for popular picks and common partners.
-4. **A knockout tournament.** 32 drafts play practice battles inside the
+4. **A knockout tournament.** 32 drafts (48 when `oubot` builds its own teams) play practice battles inside the
    simulator against Smogon's sample teams and the tournament teams. Each round drops the worse half and
    doubles the battles for the rest.
 
@@ -109,7 +115,7 @@ were right. Expect less for real players, because those test teams used sets tha
 | `scripts/update_tournaments.js` | finds and downloads tournament battles and published teams |
 | `include/meta.h`, `src/meta.cpp` | loads that data; settles "Leftovers or Rocky Helmet" by what is most common |
 | `include/teambuilder.h`, `src/teambuilder.cpp` | the four steps above; the numbers to play with are at the top |
-| `src/own_teams.cpp` | what `oubot` runs when it starts: a shorter version of the four steps |
+| `src/own_teams.cpp` | what `oubot` runs when it starts: a shorter version of the four steps, then the test for the wacky team |
 | `src/meta_main.cpp` | the command line of `metatool` |
 | `tests/test_meta.cpp` | checks the rules every team must follow |
 | `scripts/validate_teams.js` | asks Showdown whether team files are legal |
@@ -156,6 +162,11 @@ from December, 200 battles per row (24 December 2026, 0.1 seconds per move):
 
 The differences are within luck. These win rates say little about the players: our bot played
 their teams, mostly with guessed sets.
+
+**Strong or wacky?** With hidden sets on the server, strong teams beat the old mix 293 to 207. They won
+65% against its wacky teams and 52% against its strong ones. In five builds, the best wacky team was
+4 to 13 points behind the best strong team, so none joined
+([details](experiments/2026-12-24-strong-teams.md)).
 
 ## What we learned
 

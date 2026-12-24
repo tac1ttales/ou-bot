@@ -95,7 +95,8 @@ options (defaults in brackets)
   --team WHAT       our team: "build" (the bot makes its own), a team file, a folder
                     of team files, or "random" sets [build]
   --vs-team WHAT    the same for the arena opponent [random]
-  --style NAME      what to build: strong, wacky or mix [mix]
+  --style NAME      what to build: best (strong teams, plus a wacky one only when it clearly
+                    beats them all), strong, wacky or mix (half of each) [best]
   --build-count N   how many teams to build; each battle uses one of them [6]
   --name NAME       account name on the local server [playboiconnie]
   --user NAME       who to play; "accept" takes anyone when left out
@@ -226,7 +227,7 @@ public:
         if (spec != "build" || !built_.empty()) return;
         // Without --seed the teams are different every time.
         const uint64_t seed = o_.values.count("seed") ? static_cast<uint64_t>(o_.number("seed", 1)) : std::random_device{}() % 1000000;
-        built_ = buildOwnTeams(sim_, o_.get("style", "mix"), std::max(1, o_.number("build-count", 6)), seed, "teams/built/" + std::string(sim_.dex().rules().format));
+        built_ = buildOwnTeams(sim_, o_.get("style", "best"), std::max(1, o_.number("build-count", 6)), seed, "teams/built/" + std::string(sim_.dex().rules().format));
     }
 
     std::vector<FullSet> pick(const std::string& spec, Rng& rng) const {
@@ -485,9 +486,11 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     // These two are only for testing the login against a stand-in on this machine.
     ServerAddress loginServer{o.get("login-host", ""), o.number("login-port", 443), true};
     if (!loginServer.host.empty()) server.tls = true;
+    ServerAddress website = loginServer;                // where the accounts' public pages are
     if (isPublic) {
         server = {"sim3.psim.us", 443, true};
         loginServer = {"play.pokemonshowdown.com", 443, true};
+        website = {"pokemonshowdown.com", 443, true};
     } else if (!isLocal(server.host) || (!loginServer.host.empty() && !isLocal(loginServer.host))) {
         throw std::runtime_error("only --public yes may leave this machine");
     }
@@ -503,6 +506,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     const auto memory = loadMemory(o, dex, "logs");
     Client client(dex, nullptr, server, name, format, prove);
     client.useMemory(memory.get());
+    if (!website.host.empty()) client.askIfBot = [website](const std::string& account) { return askIfBot(website.host, website.port, account); };
     client.login();
     std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
     std::signal(SIGINT, onInterrupt);
@@ -532,6 +536,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         std::printf("game %d: %s in %d turns (%s)", played, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.ending.c_str());
         if (r.ratingAfter) std::printf(", rating %d, was %d", r.ratingAfter, r.ratingBefore);
         if (r.lowestClock >= 0) std::printf(", never below %.0f s on the clock", r.lowestClock);
+        if (r.opponentIsBot) std::printf(", opponent: %s", *r.opponentIsBot ? "registered bot" : "no registered bot");
         std::printf(". %d of %d won. Saved in %s\n", wins, played, logs.c_str());
         std::fflush(stdout);
     };

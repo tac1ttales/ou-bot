@@ -105,6 +105,7 @@ BattleRecord Client::play(const std::string& target, bool sendsChallenge) {
             if (!battle && lines.size() > 1 && lines[1].rfind("|init|", 0) == 0) {
                 battle = std::make_unique<BattleRoom>(dex_, *bot_, room, username_, team_);
                 battle->useMemory(memory_);
+                battle->useBotCheck(askIfBot);
                 if (onStart) onStart(room);
             }
             if (!battle || battle->record().room != room) continue;
@@ -172,6 +173,7 @@ void Client::ladder(const LadderPlan& plan) {
                 game.bot = plan.nextBot();
                 game.room = std::make_unique<BattleRoom>(dex_, *game.bot, room, username_, searchTeam, true);
                 game.room->useMemory(memory_);
+                game.room->useBotCheck(askIfBot);
                 it = games.emplace(room, std::move(game)).first;
                 set(Search::None);
                 started++;

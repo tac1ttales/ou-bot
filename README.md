@@ -65,7 +65,7 @@ cd build && ctest && cd ..                                # tests, a few seconds
 ./build/oubot arena --games 10 --logs logs                # against a simple bot
 ./build/oubot arena --vs search --games 100 --parallel 5 --threads 1 --ms 300 --logs data1
 ./build/oubot accept                                      # play it yourself in a browser
-./build/oubot accept --style wacky                        # with odd teams: strong, wacky or mix
+./build/oubot accept --style wacky                        # with odd teams; normally it relies on strong ones
 ./build/oubot train                                       # play nonstop and improve, see docs/training.md
 ./build/advisor                                           # move advice for a battle you play yourself
 ./build/oubot ladder --games 3                             # rated games, local unless you say otherwise

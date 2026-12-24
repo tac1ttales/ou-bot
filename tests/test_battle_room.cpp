@@ -1,6 +1,9 @@
 // Plays a tiny made-up battle through BattleRoom, with a connection loss in the middle,
 // and checks the record and the saved data.
+#include <chrono>
 #include <cstdio>
+#include <stdexcept>
+#include <thread>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -84,6 +87,20 @@ int main(int argc, char** argv) {
     check(game["opponent_seen"][0]["moves"][0].asString() == "earthquake", "seen moves are saved");
     check(game["decisions"][0]["ideas"][0][2].asNumber() == 0.25, "win estimates are saved");
     std::filesystem::remove_all(dir);
+    // Registered bots, as Showdown's user page shows them.
+    check(botFromUserPage(R"({"username":"A Bot","userid":"abot","group":10,"ratings":{}})") == true, "group 10 is a registered bot");
+    check(botFromUserPage(R"({"username":"Someone","userid":"someone","group":1,"ratings":{}})") == false, "anybody else is not");
+    check(!botFromUserPage("null") && !botFromUserPage(R"({"userid":"guest1","group":0})"), "an account that doesn't exist is unknown");
+    {
+        BotCheck quick, broken, hanging, none;
+        quick.start([](const std::string& name) { return std::optional<bool>(name == "abot"); }, "abot");
+        broken.start([](const std::string&) -> std::optional<bool> { throw std::runtime_error("offline"); }, "abot");
+        hanging.start([](const std::string&) { std::this_thread::sleep_for(std::chrono::seconds(2)); return std::optional<bool>(true); }, "abot");
+        check(quick.answer(2000) == true, "the answer arrives");
+        check(!broken.answer(2000) && !none.answer(2000), "no answer means unknown");
+        const auto start = std::chrono::steady_clock::now();
+        check(!hanging.answer(50) && std::chrono::steady_clock::now() - start < std::chrono::seconds(1), "a slow website doesn't hold the battle up");
+    }
     if (!failures) std::printf("battle room: all checks passed\n");
     return failures ? 1 : 0;
 }

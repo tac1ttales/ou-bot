@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "account.h"
 #include "bot.h"
 #include "opponent_memory.h"
 #include "teams.h"
@@ -26,6 +27,7 @@ struct BattleRecord {
     double totalMs = 0, slowestMs = 0;
     double lowestClock = -1;        // the least time we had left on the battle clock, in seconds; -1 = it was off
     int me = -1;                   // 0 for p1, 1 for p2
+    std::optional<bool> opponentIsBot;   // a registered bot? empty = unknown
     int opponentRating = 0;        // ladder ratings, 0 = not told
     int ratingBefore = 0, ratingAfter = 0;
     std::string log;               // battle log plus the bot's thoughts
@@ -44,6 +46,7 @@ public:
     BattleRoom(const Dex& dex, Bot& bot, std::string room, std::string username, std::vector<FullSet> team, bool keepGoing = false);
 
     void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // may be null
+    void useBotCheck(BotCheck::Ask ask) { askIfBot_ = std::move(ask); }  // may be empty
     void handle(const std::vector<std::string>& lines, const Send& send);
     bool finished() const { return finished_; }
     BattleRecord& record() { return record_; }
@@ -63,6 +66,8 @@ private:
     std::optional<BattleView> view_;  // optional, so it can be started afresh
     BattleRecord record_;
     const OpponentMemory* memory_ = nullptr;
+    BotCheck::Ask askIfBot_;
+    BotCheck botCheck_;
     bool remembered_ = false, finished_ = false, answered_ = true, usedDefault_ = false;
     size_t logged_ = 0, alreadyLogged_ = 0;   // to skip repeated lines after a reconnection
 };
