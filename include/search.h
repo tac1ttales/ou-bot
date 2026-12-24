@@ -30,6 +30,9 @@ struct SearchOptions {
     double exploration = 0.3;  // UCB constant
     double evalScale = 90;      // see evaluate()
     Weights weights;            // how positions are judged, see evaluation.h
+    // Other weights for the end of a battle, when few Pokemon are left. What matters then is different:
+    // for example, a living Pokemon is worth more and its item less. Not used when empty.
+    std::shared_ptr<const Weights> lateWeights;
     // Judges positions instead of the weights, for example with a neural network. Asked once for
     // every sampled world, it returns a function that gives the chance that side 0 wins.
     // One or the other, never both, so that nothing counts twice.
@@ -80,6 +83,12 @@ struct SearchOptions {
     // guideWeight says how strongly, 0 = off.
     std::function<std::vector<double>(const State&, int side, const ChoiceList&)> guide;
     double guideWeight = 0;
+    // Endgames. With at most this many Pokemon left in total, a position is judged half by the weights
+    // and half by playing on quickly from it, for playTurns turns or until the battle is over. 0 = off.
+    int playOut = 0;
+    int playTurns = 10;
+    bool planPriority = true;          // whether the long-term plan knows about priority moves
+    double playShare = 0.5;            // how much the quick battle counts
     std::vector<Choice> rootChoices;   // what the server allows us now; empty = ask the simulator
 };
 

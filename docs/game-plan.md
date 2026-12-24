@@ -7,8 +7,8 @@ healthy, because once Great Tusk is gone nothing they have can stop it". The gam
 ## What it does
 
 **Before each search**, for each guess at the opponent's team, it compares every Pokémon of one side
-with every Pokémon of the other: how much damage does the best move do per turn, who is faster, what
-does Leftovers give back? It does this before and after Terastallizing, for both. That is several
+with every Pokémon of the other: how much damage does the best move do per turn, who is faster, who
+has a move that goes first, what does Leftovers give back? It does this before and after Terastallizing, for both. That is several
 hundred damage calculations and takes about 0.03 milliseconds.
 
 **In every position the search reaches**, it combines those numbers with the current HP, boosts and
@@ -44,5 +44,7 @@ the bot plays exactly as before.
 
 - One-on-one fights use the usual damage of the best move. Healing moves, status moves and
   switching are left to the search.
+- A priority move, such as Sucker Punch, can finish a foe that is faster. It counts as if it always works,
+  a little weaker for moves that can fail, and Psychic Terrain and abilities such as Armor Tail stop it.
 - A sweeper has to beat everyone in a row, and each foe comes in unhurt by hazards.
 - It judges the opponent's guessed sets, so it is only as good as the guess.

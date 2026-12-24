@@ -6,7 +6,7 @@
 - Added a command that [challenges one account](../ladder.md#challenge-one-account) for unrated games, for example against the author of another bot. It has not been used in public yet.
 - Saved games now say whether the opponent was a registered bot or not.
 - Finished [damage clues](../damage-clues.md): the bot learns about hidden sets from how hard hits land.
-- Finished a team builder that [knows playstyles](../experiments/2026-12-24-playstyles.md). It comes with the next version.
+- Finished a team builder that [knows playstyles](../experiments/2026-12-24-playstyles.md).
 - Wrote a page with [every idea and how it did](../ideas.md).
 - Looked into [why seven ladder games were lost](../experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost). The clearest pattern: the bot is too sure of winning near the end.
 

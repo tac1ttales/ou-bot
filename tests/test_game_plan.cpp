@@ -46,6 +46,26 @@ int main(int argc, char** argv) {
     CHECK(later[0].sweep > start[0].sweep + 0.2);
     CHECK(plan.describe(s, 0) == "Kingambit could win this late, Great Tusk is most in the way");
 
+    // A slower Pokemon wins the duel when a priority move finishes it, unless that is blocked.
+    {
+        State duel;
+        duel.sides[0].mons[0] = buildMon(dex, makeSet("scizor", "technician", "leftovers", "adamant", {248, 252, 0, 0, 8, 0}, {"bulletpunch", "uturn"}));
+        duel.sides[1].mons[0] = buildMon(dex, makeSet("ironvaliant", "quarkdrive", "lifeorb", "jolly", {0, 252, 0, 0, 4, 252}, {"closecombat", "knockoff"}));
+        duel.sides[0].active = duel.sides[1].active = 0;
+        duel.sides[0].mons[0].hp /= 5;
+        duel.sides[1].mons[0].hp /= 5;
+        const auto quick = GamePlan(dex, duel).look(duel), slow = GamePlan(dex, duel, false).look(duel);
+        CHECK(quick[0].activeDuel > 0.05 && quick[1].activeDuel == 0);
+        CHECK(slow[0].activeDuel == 0 && slow[1].activeDuel > 0.05);
+        CHECK(quick[0].sweep == 1);
+        duel.terrain = Terrain::Psychic;
+        CHECK(GamePlan(dex, duel).look(duel)[0].activeDuel == 0);
+        // Against someone who has one, moving first costs a last hit.
+        duel.terrain = Terrain::None;
+        duel.sides[1].mons[0].hp = duel.sides[1].mons[0].maxhp;
+        CHECK(GamePlan(dex, duel).look(duel)[1].duels < GamePlan(dex, duel, false).look(duel)[1].duels);
+    }
+
     // The two sides are described the same way.
     State turned = s;
     std::swap(turned.sides[0], turned.sides[1]);

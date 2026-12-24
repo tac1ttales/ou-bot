@@ -1,0 +1,61 @@
+Ceruledge @ Life Orb
+Ability: Weak Armor
+Tera Type: Fighting
+EVs: 48 HP / 208 Atk / 252 Spe
+Adamant Nature
+- Poltergeist
+- Bitter Blade
+- Swords Dance
+- Close Combat
+
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+- Ice Beam
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Zamazenta @ Leftovers
+Ability: Dauntless Shield
+Tera Type: Steel
+EVs: 252 HP / 88 Def / 168 Spe
+Jolly Nature
+- Iron Defense
+- Body Press
+- Crunch
+- Heavy Slam
+
+Iron Treads @ Air Balloon
+Ability: Quark Drive
+Tera Type: Ghost
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Stealth Rock
+- Earthquake
+- Ice Spinner
+- Rapid Spin
+

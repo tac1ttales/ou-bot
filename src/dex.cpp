@@ -1,5 +1,6 @@
 #include "dex.h"
 
+#include <algorithm>
 #include <cctype>
 
 #include "json.h"
@@ -162,10 +163,16 @@ static MoveData readMove(const Json& j, const rules::Rules& ruleset) {
     m.crash = j["crash"].asBool();
     m.mindBlown = j["mindBlown"].asBool();
     m.sheerForce = j["sheerForce"].asBool();
+    m.thaws = j["thaws"].asBool();
     m.bodyPress = j["offStat"].asString() == "def";
     m.foulPlay = j["offMon"].asString() == "target";
     m.hitsDefense = j["defStat"].asString() == "def" && m.category == Category::Special;
     m.selfdestruct = j["selfdestruct"].isString();
+    auto oneOf = [&](std::initializer_list<std::string_view> ids) { return std::find(ids.begin(), ids.end(), m.id) != ids.end(); };
+    m.sureInRain = oneOf({"thunder", "hurricane", "bleakwindstorm", "wildboltstorm", "sandsearstorm"});
+    m.hidesIn = oneOf({"fly", "bounce"}) ? 1 : m.id == "dig" ? 2 : m.id == "dive" ? 4 : oneOf({"phantomforce", "shadowforce"}) ? 8 : 0;
+    m.reaches = oneOf({"thunder", "hurricane", "gust", "twister", "skyuppercut", "smackdown", "thousandarrows"}) ? 1 :
+                oneOf({"earthquake", "magnitude"}) ? 2 : oneOf({"surf", "whirlpool"}) ? 4 : 0;
     m.multiAccuracy = j["multiacc"].asBool();
     if (j["damage"].asString() == "level") m.levelDamage = 1;
     if (j["selfSwitch"].asBool()) m.pivot = 1;

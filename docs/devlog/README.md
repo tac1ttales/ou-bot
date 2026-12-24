@@ -2,6 +2,7 @@
 
 What happened, newest first. Each entry says what was done, what was learned and what comes next. Failed attempts belong here too.
 
+- [2026-12-24: Better rules, and teams of its own](2026-12-24-rules-and-its-own-teams.md)
 - [2026-12-24: The first public games](2026-12-24-first-public-games.md)
 - [2026-12-24: Ahead of Kakuna](2026-12-24-kakuna.md)
 - [2026-12-24: Learning, and ahead of Foul Play](2026-12-24-ahead-of-foul-play.md)

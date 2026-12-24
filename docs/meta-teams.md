@@ -12,6 +12,8 @@ Smogon's monthly ladder statistics and builds teams for it, in two styles:
 You don't have to do anything: when `oubot` starts, it builds six teams and picks one of them for
 each battle. They differ every time.
 
+For each team it also shows the playstyle, and which playstyles that team does best and worst against.
+
 It relies on strong teams. It also builds its best wacky team and gives it one chance: that team and
 every strong one play 400 new practice battles each. The wacky team joins only if it wins clearly
 more often than the best strong team, by more than luck explains (two standard errors, about 7
@@ -27,6 +29,123 @@ points). Then it replaces the weakest strong team. This should be rare.
 It first shows what it built, and saves the teams in `teams/built/`, where the next build with
 the same star replaces them. To play with the same teams again, use `--team teams/built/gen9ou`,
 or give `--seed` a number to build the same teams again.
+
+## Teams that get better: the pool
+
+Building starts from zero every time. The pool does not: it keeps the bot's own teams and improves
+them for as long as you let it.
+
+```
+./build/oubot grow                       # until you press Ctrl+C; it saves after every round
+./build/oubot grow --rounds 10 --cores 4
+```
+
+The teams are in `teams/pool/gen9ou`. When that folder has teams, the bot plays with them, and
+doesn't need to build anything when it starts. Use `--team build` to get fresh ones anyway.
+
+A new pool starts with a knockout between 48 built teams and the ones that good players published.
+The best eight stay. Then every round has four steps:
+
+1. **Change.** Copy a team and swap one set or one Pokémon. Sometimes the new set is made up. Half of the
+   new Pokémon are ideas from other good teams. A quarter of the entrants are completely new teams.
+2. **Practice.** 16 changed teams play the same opponents as the teams they come from. The worse half
+   drops out, the rest plays twice as many battles, and so on.
+3. **Exam.** The best one plays 1,000 new battles, and so does the team whose place it wants. The opponents
+   are teams that are never used for practice. It must win more often by two standard errors, about
+   4 points. Otherwise nothing changes.
+4. **Clean up.** A team 8 points behind the best one leaves. Its file moves to `retired/`.
+
+**Original teams.** Small changes to a good team rarely lead to a really new idea, because the first
+steps away from it lose games. So every fourth round invents instead (`--invent yes` makes that every
+round):
+
+1. Start 32 teams around rare Pokémon that do well in the duels.
+2. Let them practice. The best eight stay and get changed copies, also with sets that nobody wrote down:
+   another item, move or Tera type that a few players do use.
+3. Repeat for six generations. The originals only compete with each other here.
+4. The best one takes the same exam as every other team. It gets no bonus for being original.
+
+"Original" means that it shares at most three Pokémon with every one of the roughly 800 teams that we
+know from tournaments and Smogon's samples, and with every team in the pool. So once an idea has joined
+the pool, the next search looks for another one. The best eight stay in `teams/pool/gen9ou/ideas`, and
+the next search goes on from there.
+
+**Real games count too**, on the ladder or against people. If both ratings are known, they say how
+often a team should win. Otherwise it is compared with the whole pool. Few games say little: four
+unexpected wins in four games add only 2 points, and it takes 100 games before half of the
+difference counts.
+
+**Isn't a fixed pool easier to predict?** It would be with one team. So:
+
+- Two teams share at most three Pokémon, and no Pokémon is on more than four teams.
+- The bot rotates. A team it has just shown is less likely to come again, and it remembers what
+  each opponent has seen.
+- When another set for one Pokémon turns out about as strong, the bot keeps both versions and
+  switches between them. Those are the files that end in `_b` and `_c`.
+- `grow` keeps changing the teams, and the metagame changes them too: after new statistics, every
+  team takes a new exam.
+
+**Why hidden sets?** The builder's own practice battles let both sides see everything. We compared 60
+teams, each with 240 practice battles, against how the same teams did in 3,100 battles on the server.
+Practice with open teams did not predict those results at all. Practice where both sides guess the hidden
+sets did, though weakly. So the pool only uses the second kind.
+
+## Playstyles
+
+Players sort teams by how they want to win. The bot does too:
+
+| Style | How the bot recognizes it |
+| --- | --- |
+| sun, rain, snow | somebody brings that weather when entering the battle, such as Pelipper with Drizzle |
+| sand | the same, and somebody profits from it, such as Excadrill with Sand Rush. Tyranitar alone is not a sand team |
+| Trick Room | two or more Pokémon know Trick Room |
+| hyper offense | at most one sturdy Pokémon |
+| bulky offense | two sturdy Pokémon |
+| balance | three or four |
+| stall | five or six |
+
+"Sturdy" means that a Pokémon puts more training (EVs) into HP and defenses than into attacking and
+speed.
+
+At team preview the sets are hidden. `StyleReader` then goes by how people usually play each
+Pokémon and gives a chance for every style. We checked it on 47 teams whose real sets are known. Its most
+likely style was the right one for 31. For most of the others it was one step away, such as bulky
+offense instead of balance. With the real sets, all sample teams whose names end in "HO", "BO", "Sun"
+or "Sand" come out as their authors call them.
+
+```
+./build/metatool styles                                      # what was measured last time
+./build/metatool styles --replays build/replays/gen9ou       # measure again
+```
+
+This is what 23,330 public battles from 14 November to 24 December 2026 say:
+
+| Style | Everyone | Strong players | Extra wins in 100 battles | Luck alone |
+| --- | --- | --- | --- | --- |
+| bulky offense | 25.3% | 31.8% | -0.5 | 0.8 |
+| balance | 29.2% | 27.0% | -1.4 | 0.8 |
+| hyper offense | 24.7% | 24.1% | +1.6 | 0.8 |
+| stall | 5.3% | 10.1% | -5.2 | 1.7 |
+| sun | 6.2% | 3.8% | +0.7 | 1.4 |
+| snow | 3.9% | 0.9% | +2.9 | 1.8 |
+| rain | 3.4% | 0.8% | +1.9 | 1.7 |
+| sand | 2.0% | 1.4% | +3.4 | 2.4 |
+
+- **Strong players** are rated 1700 or higher, or played in a tournament.
+- **Extra wins** are compared with what the two ratings predict. Without that, a style that good
+  players like would look strong by itself.
+- **Luck alone** is how far that number usually moves by chance. Only stall's is clearly more than
+  luck. It loses most to hyper offense.
+- **One player counts for at most 5 battles per style.** At first snow looked very strong (+8.9 in the
+  newest 30 days), but a third of its battles came from four people.
+- These are battles that somebody saved, so they are not a perfect sample of the ladder.
+
+The builder uses the numbers twice. Every style gets at least three drafts, and the common and
+winning ones get more. The practice battles meet each style as often as people bring it. The more a style is
+expected, the more it counts, so a team that only beats rare styles drops out.
+
+`bash scripts/weekly.sh` refreshes all of this. Champions OU has no saved battles yet, so there the
+builder works without playstyles.
 
 ## The separate tool
 
@@ -95,8 +214,9 @@ were right. Expect less for real players, because those test teams used sets tha
 1. **Duels.** Every known set fights each of the 40 most used Pokémon one
    against one, using the bot's own simulator and search. Where the ladder
    statistics show how such a meeting usually ends, that is mixed in.
-2. **A star and five partners.** Each draft starts from one Pokémon and five
-   random partners.
+2. **A playstyle, a star and partners.** Each strong draft aims for a playstyle. It starts from one
+   Pokémon, the star, and random partners. Weather teams also start with the Pokémon that brings the
+   weather, and prefer the partners people put next to it.
 3. **Swapping.** The builder tries every set in every slot, keeps the swap that
    raises the score most, and repeats until nothing helps. This is called hill
    climbing. The score adds up answers to common Pokémon, basic jobs (Stealth
@@ -114,7 +234,10 @@ were right. Expect less for real players, because those test teams used sets tha
 | `scripts/replay_teams.js` | reads both teams from the log of a battle, and marks what is a guess |
 | `scripts/update_tournaments.js` | finds and downloads tournament battles and published teams |
 | `include/meta.h`, `src/meta.cpp` | loads that data; settles "Leftovers or Rocky Helmet" by what is most common |
+| `include/playstyle.h`, `src/playstyle.cpp` | names the playstyle of a team, with known or hidden sets |
+| `include/style_stats.h`, `src/style_stats.cpp` | counts playstyles in saved battles, and which of them win |
 | `include/teambuilder.h`, `src/teambuilder.cpp` | the four steps above; the numbers to play with are at the top |
+| `include/team_pool.h`, `src/team_pool.cpp` | the pool that `oubot grow` improves |
 | `src/own_teams.cpp` | what `oubot` runs when it starts: a shorter version of the four steps, then the test for the wacky team |
 | `src/meta_main.cpp` | the command line of `metatool` |
 | `tests/test_meta.cpp` | checks the rules every team must follow |
@@ -167,6 +290,17 @@ their teams, mostly with guessed sets.
 65% against its wacky teams and 52% against its strong ones. In five builds, the best wacky team was
 4 to 13 points behind the best strong team, so none joined
 ([details](experiments/2026-12-24-strong-teams.md)).
+
+**Do playstyles help?** Probably a little. Teams from the builder that knows about them won 538 of 1,000
+against the teams from the version before ([details](experiments/2026-12-24-playstyles.md)).
+
+**Is the pool better than building from zero?** Yes, on average: its teams won 557 of 1,000 against 30
+freshly built ones ([details](experiments/2026-12-24-team-pool.md)).
+
+**Can it invent strong teams?** Yes, two so far. Together they won 550 of 1,000 against the same 30 built teams
+([details](experiments/2026-12-24-original-teams.md)). One is in the pool: `zamazenta`. The other
+is `ideas/idea_1.txt`. The simulator's exam wanted it in place of `greattusk_3`, but that team did better on
+the server (64%), so it stayed.
 
 ## What we learned
 

@@ -7,6 +7,20 @@
 
 #include "dex.h"
 
+#ifdef OUBOT_FIXED_DICE
+// Loaded dice, only for tests/test_turns.cpp: scripts/make_turn_cases.js loads Showdown's dice in
+// the same way, so both must reach exactly the same position.
+class Rng {
+public:
+    enum class Way { Quiet, Wild, Unlucky };
+    explicit Rng(uint64_t) {}
+    static inline Way way = Way::Quiet;
+    uint64_t next() { return 0; }
+    int below(int n) { return way == Way::Wild ? 0 : n - 1; }
+    bool chance(int percent) { return percent >= 100 || (way == Way::Wild ? percent > 0 : way == Way::Quiet && percent >= 90); }
+    double unit() { return way == Way::Wild ? 0 : way == Way::Quiet ? 0.5 : 0.9999; }
+};
+#else
 // xorshift: tiny and fast; quality is ample for sampling dice rolls.
 class Rng {
 public:
@@ -24,6 +38,7 @@ public:
 private:
     uint64_t state_;
 };
+#endif
 
 struct MoveSlot {
     int16_t id = -1;          // index into Dex moves, -1 = empty or unknown
@@ -42,6 +57,7 @@ struct Mon {
     int16_t hp = 0, maxhp = 1;
     std::array<int16_t, 5> stats{};   // unboosted, indexed by ATK..SPE
     Ability ability = Ability::None;
+    Ability ownAbility = Ability::None;   // the one it gets back when it leaves, after Skill Swap or Trace
     Item item = Item::None;
     bool berry = false;
     Status status = Status::None;
@@ -89,6 +105,8 @@ struct Side {
     bool gimmickUsed = false;
     bool needSwitch = false;      // must pick a replacement now
     bool movedThisTurn = false, wasHitThisTurn = false, lastMoveFailed = false;
+    bool statDropped = false;     // Eject Pack is about to react
+    bool statRaised = false;      // this turn; Alluring Voice and Burning Jealousy punish it
     int16_t damageTaken = 0;      // for Counter and Mirror Coat
     Category damageTakenKind = Category::Status;
 

@@ -25,6 +25,7 @@
 #include "mistakes.h"
 #include "own_teams.h"
 #include "settings.h"
+#include "team_pool.h"
 #include "teams.h"
 #include "trainer.h"
 
@@ -32,10 +33,12 @@ static const char* const kHelp = R"(usage: oubot <command> [options]
 
 commands
   arena       play two bots against each other on a local server
-  accept      log in and accept challenges, so you can play the bot in a browser
+  accept      log in and accept challenges, so you can play the bot in a browser; to let
+              anyone on Showdown challenge it see docs/ladder.md
   challenge   log in and challenge --user; for a public bot see docs/ladder.md
   train       play nonstop to improve how the bot judges positions; see docs/training.md
   master      practice a lot with single teams, to play them better; see docs/mastery.md
+  grow        improve the bot's own pool of teams, for as long as you let it; see docs/meta-teams.md
   ladder      search for rated games; see docs/ladder.md
   learn       learn from replays of battles between people; see docs/human-replays.md
   mistakes    measure which mistakes people make at each rating, from the same replays
@@ -76,6 +79,10 @@ options (defaults in brackets)
   --weights WHAT    how the bot judges positions: "learned", "hand" (picked by hand) or a
                     file. "learned" is your own result of oubot train if there is one, and
                     otherwise what came with the code [learned]
+  --late no         judge endgames with the same weights as the rest of the battle [yes, when
+                    --weights is "learned" and the format has late weights]
+  --playout N       with at most N Pokemon left in total, also play positions on quickly to judge
+                    them; 0 = off [0]
   --plan no         forget the long-term plan (see docs/game-plan.md) even when the weights use it [yes]
   --guide N         try what people would do first, learned from replays, with strength N/100;
                     see docs/human-replays.md [30, 0 = off]
@@ -85,7 +92,7 @@ options (defaults in brackets)
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
   --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
-  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-guess, --vs-weights, --vs-plan
+  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-guess, --vs-weights, --vs-plan, --vs-late, --vs-playout
                     the same settings for the arena opponent
   --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off" [off]
   --lessons FILE    study every lost battle, keep the lessons in this file, and use those about
@@ -93,9 +100,13 @@ options (defaults in brackets)
   --vs-mastery, --vs-lessons   the same for the arena opponent [as ours]
   --worlds N        sampled opponent teams per thread [4]
   --parallel N      arena battles at the same time [1]
-  --team WHAT       our team: "build" (the bot makes its own), a team file, a folder
-                    of team files, or "random" sets [build]
+  --team WHAT       our team: "build" (the bot makes new ones), a team file, a folder
+                    of team files, or "random" sets [the bot's pool in teams/pool, or build]
   --vs-team WHAT    the same for the arena opponent [random]
+  --pool DIR        grow: where the bot's own teams are kept [teams/pool/<format>]
+  --size N          grow: teams in the pool [8]
+  --changes N       grow: changed or new teams to try per round [16]
+  --invent yes      grow: only look for original teams [no: every fourth round]
   --style NAME      what to build: best (strong teams, plus a wacky one only when it clearly
                     beats them all), strong, wacky or mix (half of each) [best]
   --build-count N   how many teams to build; each battle uses one of them [6]
@@ -143,12 +154,15 @@ master options
   --cores N         as for train
 
 ladder options
-  --games N         rated games to play [1]
-  --parallel N      games at the same time, at most 5 [1]
+  --games N         rated games to play, 0 = until Ctrl+C [1]
+  --parallel N      games at the same time, at most 5 [1; accept: 3]
+  --challenges yes  also accept unrated games from anyone who challenges the bot. They go before
+                    searches, and --games doesn't count them [no]
   --pause N         seconds between two searches [20 in public, 0 locally]
   --status N        seconds without news before it says that it is still running [300]
   --public yes      play on the public server instead of a local one [no]. Also works for
-                    challenge, which then uses the ladder's defaults and options
+                    challenge and accept, which then use the ladder's defaults and options.
+                    accept takes challenges from anyone until Ctrl+C, unless --games says otherwise
   --registered yes  confirms that Showdown's staff registered --name as a bot;
                     --public refuses to run without it
 )";
@@ -189,8 +203,16 @@ static std::vector<std::shared_ptr<Influence>> influencesFrom(const Options& o, 
     return out;
 }
 
+// The late weights were learned together with the ones that came with the code, so they only join those.
+// prefix: "" for our own options, "vs-" for the arena opponent's.
+static std::shared_ptr<const Weights> chooseLateWeights(const Options& o, const std::string& prefix, std::shared_ptr<const Weights> usual, const std::string& format) {
+    if (o.get(prefix + "late", "yes") == "no") return nullptr;
+    if (o.values.count(prefix + "weights")) return o.get(prefix + "weights", "") == "learned" ? loadLateWeights(format) : nullptr;
+    return prefix.empty() || o.get("late", "yes") == "no" ? loadLateWeights(format) : usual;
+}
+
 // Showdown requires bots to be registered before they play on the public server, so
-// everything except "--public yes" (ladder and challenge) only talks to this machine or network.
+// everything except "--public yes" (ladder, challenge and accept) only talks to this machine or network.
 static bool isLocal(const std::string& host) {
     return host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0 || host.rfind("192.168.", 0) == 0 || host.rfind("10.", 0) == 0;
 }
@@ -219,6 +241,13 @@ static void printAddress(const std::string& host, int port, const std::string& r
     std::fflush(stdout);
 }
 
+// Where our teams come from: --team, or the bot's own pool when there is one, or fresh ones.
+static std::string ourTeams(const Options& o, const Simulator& sim) {
+    const std::string pool = "teams/pool/" + std::string(sim.dex().rules().format);
+    const bool wantsNew = o.values.count("style") || o.values.count("build-count");
+    return o.get("team", !wantsNew && !loadPool(pool).empty() ? pool : "build");
+}
+
 // Finds a team for each battle. spec is "build" (the bot makes its own), a team file, a folder
 // of team files, or "random".
 class TeamPicker {
@@ -245,26 +274,41 @@ public:
         if (spec == "random") return sets_.randomTeam(rng);
         const auto all = choices(spec);
         const auto games = memory && !opponent.empty() ? memory->games(opponent) : std::vector<OpponentMemory::Game>();
-        std::vector<std::string> shown = used_;      // against anyone in this run, then against this player
-        for (const auto& game : games) shown.push_back(game.ourTeam);
+        // Against anyone in this run, then against this player. The same six Pokemon with another
+        // set count as the same team, because the opponent recognizes them.
+        std::vector<std::string> shown = used_;
+        for (const auto& game : games) shown.push_back(sixOf(game.ourTeam));
         std::vector<double> score = games.empty() || all.size() < 2 ? std::vector<double>(all.size(), 0.5) : practice(all, games, *memory, opponent, rng);
         double total = 0;
+        std::vector<std::string> six;
+        for (const auto& team : all) six.push_back(sixOf(packTeam(sim_.dex(), team)));
         for (size_t i = 0; i < all.size(); i++) {
-            const auto last = std::find(shown.rbegin(), shown.rend(), packTeam(sim_.dex(), all[i]));
+            const auto last = std::find(shown.rbegin(), shown.rend(), six[i]);
             // Shown in the last game costs as much as winning 25% less often, two games ago half that.
             if (last != shown.rend()) score[i] -= 0.25 / static_cast<double>(last - shown.rbegin() + 1);
             // Usually the best one, but not always: a win chance 20 points higher is picked 5 times as often.
-            score[i] = std::exp(8 * score[i]);
+            // Two versions of a team share its chance.
+            score[i] = std::exp(8 * score[i]) / static_cast<double>(std::count(six.begin(), six.end(), six[i]));
             total += score[i];
         }
         double left = rng.unit() * total;
         size_t pick = 0;
         while (pick + 1 < all.size() && (left -= score[pick]) >= 0) pick++;
-        used_.push_back(packTeam(sim_.dex(), all[pick]));
+        used_.push_back(six[pick]);
         return all[pick];
     }
 
 private:
+    // The names of the six Pokemon of a packed team, in alphabetical order.
+    static std::string sixOf(const std::string& packed) {
+        std::vector<std::string> names;
+        for (const std::string& mon : splitString(packed, ']')) names.push_back(mon.substr(0, mon.find('|')));
+        std::sort(names.begin(), names.end());
+        std::string out;
+        for (const std::string& name : names) out += name + ",";
+        return out;
+    }
+
     // How often each of our teams beats the teams this player used before, in quick battles
     // inside the simulator. Takes about a second.
     std::vector<double> practice(const std::vector<std::vector<FullSet>>& teams, const std::vector<OpponentMemory::Game>& games, const OpponentMemory& memory,
@@ -324,7 +368,7 @@ private:
     }
 
     std::vector<OwnTeam> built_;
-    std::vector<std::string> used_;   // packed teams of this run, oldest first
+    std::vector<std::string> used_;   // the six Pokemon of each team of this run, oldest first
 };
 
 // Reads the games against earlier opponents and the published teams. fallback "off" means that
@@ -354,7 +398,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
     std::mutex mutex;
     Totals total;
 
-    const std::string ourSpec = o.get("team", "build"), theirSpec = o.get("vs-team", "random");
+    const std::string ourSpec = ourTeams(o, sim), theirSpec = o.get("vs-team", "random");
     TeamPicker teams(o, sim, sets);
     teams.prepare(ourSpec);
     teams.prepare(theirSpec);
@@ -376,6 +420,8 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.evalScale = o.number("vs-scale", static_cast<int>(so.evalScale));
                 so.worldsPerThread = o.number("vs-worlds", so.worldsPerThread);
                 if (o.values.count("vs-weights")) so.weights = chooseWeights(o.get("vs-weights", ""), std::string(dex.rules().format));
+                if (o.values.count("vs-late") || o.values.count("vs-weights")) so.lateWeights = chooseLateWeights(o, "vs-", so.lateWeights, std::string(dex.rules().format));
+                so.playOut = o.number("vs-playout", so.playOut);
                 if (o.get("vs-plan", "yes") == "no") so.weights.dropPlan();
                 if (o.values.count("vs-tera")) so.weights[Weight::CanTerastallize] = o.number("vs-tera", 45);
                 if (o.values.count("vs-network")) so.judgeFor = judgeWith(dex, chooseNetwork(o.get("vs-network", "off"), std::string(dex.rules().format)));
@@ -470,8 +516,13 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
 static volatile std::sig_atomic_t interrupts = 0;
 static void onInterrupt(int) { interrupts = interrupts + 1; if (interrupts > 1) std::_Exit(130); }
 
-// rival: an account to challenge to unrated games. "" searches for rated ones.
-static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search, const std::string& rival = "") {
+// How many games accept plays at the same time in public. Enough for a few people to try the bot at once.
+static constexpr int kChallengers = 3;
+
+// command: "ladder" searches for rated games, "challenge" challenges --user to unrated ones, and
+// "accept" plays unrated ones against anyone who challenges us.
+static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search, const std::string& command) {
+    const std::string rival = command == "challenge" ? o.get("user", "") : "";
     const bool isPublic = o.get("public", "no") == "yes";
     const std::string name = o.get("name", "playboiconnie"), format(dex.rules().format), logs = o.get("logs", "logs/ladder");
     if (isPublic && o.get("registered", "no") != "yes") {
@@ -480,8 +531,12 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         return 2;
     }
     LadderPlan plan;
-    plan.games = std::max(1, o.number("games", 1));
-    plan.parallel = o.number("parallel", 1);
+    plan.search = command != "accept";
+    plan.acceptChallenges = command == "accept" || (command == "ladder" && o.get("challenges", "no") == "yes");
+    plan.games = std::max(0, o.number("games", plan.search ? 1 : 0));
+    plan.parallel = o.number("parallel", plan.search ? 1 : kChallengers);
+    // The server allows 12 in 3 minutes. Searches alone stay below that with --pause.
+    if (isPublic && plan.acceptChallenges) plan.startsAllowed = 10;
     plan.pauseSeconds = o.number("pause", isPublic ? 20 : 0);
     plan.opponent = rival;
     plan.statusSeconds = std::max(1, o.number("status", 300));
@@ -504,7 +559,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         throw std::runtime_error("only --public yes may leave this machine");
     }
 
-    const std::string teamSpec = o.get("team", "build");
+    const std::string teamSpec = ourTeams(o, sim);
     TeamPicker teams(o, sim, sets);
     teams.prepare(teamSpec);
     Client::Prove prove;
@@ -517,6 +572,8 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     client.useMemory(memory.get());
     if (!website.host.empty()) client.askIfBot = [website](const std::string& account) { return askIfBot(website.host, website.port, account); };
     client.login();
+    if (plan.acceptChallenges)
+        std::printf("Anyone can now challenge %s to unrated %s games. It plays at most %d at the same time.\n", name.c_str(), std::string(dex.rules().title).c_str(), plan.parallel);
     std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
     std::signal(SIGINT, onInterrupt);
     client.onStart = [&](const std::string& room) {
@@ -526,7 +583,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     };
     Rng rng(o.values.count("seed") ? search.seed : std::random_device{}());
     int played = 0, wins = 0;
-    plan.nextTeam = [&] { return teams.pickFor(rival, teamSpec, rng, memory.get()); };
+    plan.nextTeam = [&](const std::string& opponent) { return teams.pickFor(opponent, teamSpec, rng, memory.get()); };
     const auto clocks = std::make_shared<SharedClock>();
     plan.nextBot = [&, clocks] {
         search.seed = rng.next();
@@ -538,12 +595,13 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     };
     plan.stopping = [] { return interrupts > 0; };
     plan.onFinish = [&](BattleRecord& r) {
-        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (rival.empty() ? "ladder" : "challenge"), o.get("bot", "search"), r.opponent, search.milliseconds, ""});
+        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (r.challenged ? "accept" : command), o.get("bot", "search"), r.opponent, search.milliseconds, ""});
         remember(memory.get(), r);
         played++;
         wins += r.result == 1;
         std::printf("game %d: %s in %d turns (%s)", played, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.ending.c_str());
         if (r.ratingAfter) std::printf(", rating %d, was %d", r.ratingAfter, r.ratingBefore);
+        if (r.challenged) std::printf(", unrated, against %s", r.opponent.c_str());
         if (r.lowestClock >= 0) std::printf(", never below %.0f s on the clock", r.lowestClock);
         if (r.opponentIsBot) std::printf(", opponent: %s", *r.opponentIsBot ? "registered bot" : "no registered bot");
         std::printf(". %d of %d won. Saved in %s\n", wins, played, logs.c_str());
@@ -593,6 +651,30 @@ static int masterTeams(const Options& o, const Simulator& sim, const SetPredicto
         const Mastery learned = practiceTeam(sim, name, loadTeam(file), field, search, p);
         if (learned.games) saveMastery(folder + "/" + name + ".txt", learned);
     }
+    return 0;
+}
+
+// Changes the bot's own teams bit by bit and keeps what wins.
+static int growTeams(const Options& o, const Simulator& sim, const SetPredictor& sets, const SearchOptions& search) {
+    GrowOptions g;
+    g.folder = o.get("pool", "teams/pool/" + std::string(sim.dex().rules().format));
+    g.games = o.get("logs", "logs");
+    g.size = std::max(4, o.number("size", g.size));
+    g.rounds = o.number("rounds", 0);
+    g.changes = std::max(2, o.number("changes", g.changes));
+    g.practiceGames = std::max(10, o.number("practice", g.practiceGames));
+    g.examGames = std::max(20, o.number("exam", g.examGames));
+    g.onlyInvent = o.get("invent", "no") == "yes";
+    g.threads = std::max(1, o.number("cores", static_cast<int>(std::thread::hardware_concurrency()) * 5 / 8));
+    g.seed = o.values.count("seed") ? search.seed : std::random_device{}();
+    g.search = search;
+    g.search.iterations = std::max(64, o.number("steps", 256));
+    if (!o.values.count("guide")) g.search.guideWeight = 0;    // it would make practice several times slower
+    if (o.get("hidden", "yes") == "yes") g.sets = &sets;
+    g.say = [](const std::string& text) { std::printf("%s\n", text.c_str()); std::fflush(stdout); };
+    std::signal(SIGINT, onInterrupt);
+    g.stopping = [] { return interrupts > 0; };
+    growPool(sim, g);
     return 0;
 }
 
@@ -684,14 +766,18 @@ int main(int argc, char** argv) try {
     // The ladder's battle clock gives back 10 seconds per turn, so one game at a time can use most of that.
     // --login-host only tests the public login on this machine.
     const bool publicWay = o.get("public", "no") == "yes" || o.values.count("login-host") > 0;
-    if (publicWay && command != "ladder" && command != "challenge") throw std::runtime_error("--public yes only works with ladder and challenge");
-    const int patient = command == "ladder" || publicWay ? std::max(3000, 8000 / std::max(1, o.number("parallel", 1))) : 3000;
+    if (publicWay && command != "ladder" && command != "challenge" && command != "accept") throw std::runtime_error("--public yes only works with ladder, challenge and accept");
+    // With --parallel, accept plays several people at once on a local server too.
+    const bool openHouse = command == "accept" && (publicWay || o.values.count("parallel") > 0);
+    const int patient = command == "ladder" || publicWay || openHouse ? std::max(3000, 8000 / std::max(1, o.number("parallel", openHouse ? kChallengers : 1))) : 3000;
     search.milliseconds = o.number("ms", forReal ? patient : 500);
     search.threads = std::max(1, o.number("threads", forReal ? half : 2));
     search.worldsPerThread = std::max(1, o.number("worlds", 4));
     search.seed = static_cast<uint64_t>(o.number("seed", 1));
     search.evalScale = o.number("scale", 90);
     search.weights = chooseWeights(o.get("weights", "learned"), std::string(ruleset->format));
+    search.lateWeights = chooseLateWeights(o, "", nullptr, std::string(ruleset->format));
+    search.playOut = o.number("playout", 0);
     if (o.get("plan", "yes") == "no") search.weights.dropPlan();
     if (o.values.count("tera")) search.weights[Weight::CanTerastallize] = o.number("tera", 45);
     search.judgeFor = judgeWith(dex, chooseNetwork(o.get("network", "off"), std::string(ruleset->format)));
@@ -716,11 +802,16 @@ int main(int argc, char** argv) try {
     search.exploration = o.number("explore", kExplorePercent) / 100.0;
 
     if (command == "master") return masterTeams(o, sim, sets, search);
+    if (command == "grow") return growTeams(o, sim, sets, search);
     if (command == "train") return trainBot(o, sim, sets, search);
-    if (command == "ladder") return ladder(o, dex, sim, sets, search);
+    if (command == "ladder") return ladder(o, dex, sim, sets, search, command);
     if (command == "challenge" && publicWay) {
         if (o.get("user", "").empty()) { std::fputs("challenge needs --user NAME\n", stderr); return 2; }
-        return ladder(o, dex, sim, sets, search, o.get("user", ""));
+        return ladder(o, dex, sim, sets, search, command);
+    }
+    if (openHouse) {
+        if (!o.get("user", "").empty()) throw std::runtime_error("accept with --public or --parallel takes challenges from anyone, so leave out --user");
+        return ladder(o, dex, sim, sets, search, command);
     }
     if (command == "arena") return arena(o, dex, sim, sets, theirSets, people, search);
     if (command == "accept" || command == "challenge") {
@@ -728,7 +819,7 @@ int main(int argc, char** argv) try {
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search, paceFrom(o), influencesFrom(o, sim, search));
         const std::string name = o.get("name", "playboiconnie"), user = o.get("user", "");
         if (command == "challenge" && user.empty()) { std::fputs("challenge needs --user NAME\n", stderr); return 2; }
-        const std::string teamSpec = o.get("team", "build");
+        const std::string teamSpec = ourTeams(o, sim);
         TeamPicker teams(o, sim, sets);
         teams.prepare(teamSpec);
         Client client(dex, bot.get(), {o.get("host", "localhost"), o.number("port", 8000)}, name, dex.rules().format.data());

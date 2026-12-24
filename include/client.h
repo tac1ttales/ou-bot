@@ -14,13 +14,16 @@ struct ServerAddress {
 };
 
 struct LadderPlan {
-    int games = 1;
+    int games = 1;                // 0 = until the user stops it. Doesn't count the challenges accepted between searches
+    bool search = true;           // false: start no games ourselves, only accept challenges
+    bool acceptChallenges = false;   // from anyone, one game per person at a time. They go before searches
+    int startsAllowed = 0;        // most searches and accepted challenges in 3 minutes, 0 = any number
     int parallel = 1;             // battles at the same time
     int pauseSeconds = 0;         // at least this long between two searches or challenges
     std::string opponent;         // challenge this account instead of searching; "" = search
     int answerSeconds = 120;      // how long the opponent may take to answer a challenge
     int statusSeconds = 300;      // say what is going on when nothing else was printed for this long
-    std::function<std::vector<FullSet>()> nextTeam;
+    std::function<std::vector<FullSet>(const std::string& opponent)> nextTeam;   // "" = not known yet
     std::function<std::unique_ptr<Bot>()> nextBot;
     std::function<bool()> stopping;                    // true: start no more games
     std::function<void(BattleRecord&)> onFinish;
@@ -40,7 +43,8 @@ public:
     BattleRecord challenge(const std::string& opponent);
     BattleRecord accept(const std::string& opponent);   // "" accepts anyone
     // Plays the games of the plan, reconnecting when needed: rated ones against whoever the
-    // server finds, or unrated ones against the opponent that the plan names.
+    // server finds, or unrated ones against the opponent that the plan names or against
+    // anyone who challenges us.
     void ladder(const LadderPlan& plan);
 
     int patience = 0;   // give up when no battle begins within this many seconds; 0 = never
@@ -54,6 +58,7 @@ public:
 private:
     BattleRecord play(const std::string& target, bool sendsChallenge);
     void answerChallenge(const std::string& from, const std::string& challenge, const std::string& target, bool busy);
+    void tell(const std::string& who, const std::string& text);
     void connect();
     std::string next() { return socket_->receive(); }   // next server message
     void send(const std::string& text) { socket_->send(text); }

@@ -1,0 +1,62 @@
+Cinderace @ Heavy-Duty Boots
+Ability: Libero
+Tera Type: Fire
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Pyro Ball
+- U-turn
+- Court Change
+- Sucker Punch
+
+Ting-Lu @ Weakness Policy
+Ability: Vessel of Ruin
+Tera Type: Ghost
+EVs: 148 HP / 76 Atk / 72 Def / 164 SpD / 48 Spe
+Adamant Nature
+- Stealth Rock
+- Earthquake
+- Payback
+- Stone Edge
+
+Zamazenta @ Life Orb
+Ability: Dauntless Shield
+Tera Type: Fighting
+EVs: 252 Atk / 4 SpD / 252 Spe
+Adamant Nature
+- Close Combat
+- Crunch
+- Ice Fang
+- Heavy Slam
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Gholdengo @ Choice Scarf
+Ability: Good as Gold
+Tera Type: Ghost
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Make It Rain
+- Shadow Ball
+- Trick
+- Thunder Wave
+

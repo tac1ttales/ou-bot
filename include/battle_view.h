@@ -24,6 +24,7 @@ struct SeenMon {
     int statusTurns = 0;
     bool resting = false, abilityUsed = false;
     int timesHit = 0;
+    bool rested = false;          // it left since we last saw its HP, so Regenerator has healed it
     std::map<std::string, int> ppUsed;
     std::vector<Type> tempTypes;
     std::vector<std::string> movesThisStay;
@@ -123,8 +124,10 @@ private:
     void readSource(const std::vector<std::string>& p);
     void noteDamage(int target, double before);
     void endOfTurn();
-    void checkBoots();
+    void checkBoots(int side);
     void inferSpeed(int side, const std::string& moveId);
+    std::string knownItem(int side) const;
+    std::string knownAbility(int side) const;
     Mon myMon(size_t index) const;
     std::string baseOf(const std::string& species) const;
     Evidence withRecall(const Evidence& seen, Rng& rng) const;
@@ -140,7 +143,7 @@ private:
     Recall recall_;
     SkillEstimate skill_;
     std::array<PlayReader, 2> readers_{PlayReader(0), PlayReader(1)};
-    int me_ = -1, turn_ = 0;
+    int me_ = -1, turn_ = 0, lastMover_ = -1;
     std::array<SideView, 2> sides_;
     Weather weather_ = Weather::None;
     Terrain terrain_ = Terrain::None;

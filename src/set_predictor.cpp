@@ -38,6 +38,7 @@ Mon buildMon(const Dex& dex, const FullSet& set) {
         for (const auto& [from, to] : item->megas)
             if (from == sp.id) m.altSpecies = static_cast<int16_t>(dex.speciesIndex(to));
         m.itemLocked = contains(item->users, set.species) || contains(item->users, sp.base) ||
+                       (sp.base == "ogerpon" && set.item.ends_with("mask")) ||
                        (m.item == Item::boosterenergy && (m.ability == Ability::protosynthesis || m.ability == Ability::quarkdrive));
     }
     if (sp.id == "aegislash") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("aegislashblade"));
@@ -136,6 +137,38 @@ void SetPredictor::loadLadder(const std::string& dir) {
             ladder.popularity.push_back(score * (items + 0.02));
         }
     }
+    std::map<std::string, int> users;
+    for (const auto& [id, ladder] : ladder_)
+        for (const auto& [move, share] : ladder.moves) {
+            const int index = dex_.moveIndex(move);
+            if (index < 0 || !dex_.move(index).damaging() || dex_.move(index).bp < 60 || share < 0.02) continue;
+            commonMoves_[move] += share;
+            users[move]++;
+        }
+    // A move that only a few Pokemon use is probably one that only they can learn.
+    for (const auto& [move, count] : users) if (count < 4) commonMoves_.erase(move);
+}
+
+SetPredictor::Template SetPredictor::plainTemplate(const std::string& species) const {
+    Template t;
+    t.species = species;
+    const int index = dex_.speciesIndex(species);
+    if (index < 0) return t;
+    const SpeciesData& sp = dex_.species(index);
+    t.abilities = sp.abilities;
+    const Category better = sp.stats[rules::ATK] >= sp.stats[rules::SPA] ? Category::Physical : Category::Special;
+    std::vector<std::pair<double, std::string>> own, others;
+    for (const auto& [id, share] : commonMoves_) {
+        const MoveData& move = dex_.move(dex_.moveIndex(id));
+        if (move.category != better) continue;
+        const bool sameType = move.type == sp.types[0] || move.type == sp.types[1];
+        (sameType ? own : others).push_back({share, id});
+    }
+    std::sort(own.rbegin(), own.rend());
+    std::sort(others.rbegin(), others.rend());
+    for (size_t i = 0; i < own.size() && i < 2; i++) t.slots.push_back({own[i].second});
+    for (size_t i = 0; i < others.size() && i < 6; i++) t.pool.push_back(others[i].second);
+    return t;
 }
 
 const SetPredictor::Ladder* SetPredictor::ladderFor(const std::string& species) const {
@@ -337,23 +370,70 @@ FullSet SetPredictor::sample(const Evidence& seen, Rng& rng, bool handPickedOnly
             if (it == templates_.end()) it = templates_.find(dex_.species(index).base);
         }
     }
-    static const std::vector<Template> none(1);
-    const std::vector<Template>& list = it == templates_.end() ? none : it->second;
+    std::vector<Template> plain;
+    if (it == templates_.end()) plain.push_back(plainTemplate(seen.species));
+    const std::vector<Template>& list = it == templates_.end() ? plain : it->second;
 
     std::vector<double> weights;
     for (const Template& t : list) weights.push_back(handPickedOnly && !t.fromOu ? 0 : fit(t, seen));
     return fitSpeed(seen, [&] { return draw(list[drawIndex(weights, rng)], seen, rng); });
 }
 
-// Draws again when a set contradicts who moved first, up to a limit.
+// The speed that decides who moves first, Choice Scarf included.
+static int speedOf(const Dex& dex, const FullSet& set) { return buildMon(dex, set).stats[SPE] * (set.item == "choicescarf" ? 3 : 2) / 2; }
+
+// Draws again when a set contradicts who moved first, up to a limit. People also train their
+// Pokemon in ways that no list of common sets has, so after that the last set is changed to fit.
 FullSet SetPredictor::fitSpeed(const Evidence& seen, const std::function<FullSet()>& drawOne) const {
     FullSet set;
     for (int attempt = 0; attempt < 12; attempt++) {
         set = drawOne();
-        const int speed = buildMon(dex_, set).stats[SPE] * (set.item == "choicescarf" ? 3 : 2) / 2;
-        if (speed >= seen.minSpeed && speed <= seen.maxSpeed) break;
+        const int speed = speedOf(dex_, set);
+        if (speed >= seen.minSpeed && speed <= seen.maxSpeed) return set;
     }
+    matchSpeed(set, seen);
     return set;
+}
+
+void SetPredictor::matchSpeed(FullSet& set, const Evidence& seen) const {
+    const rules::Rules& rules = dex_.rules();
+    const bool faster = speedOf(dex_, set) < seen.minSpeed;
+    const bool physical = set.evs[rules::ATK] >= set.evs[rules::SPA];
+    const int step = rules.max_training_per_stat > 100 ? 4 : 1;   // 4 EVs make a point of a stat, or 1 stat point
+    std::vector<std::string> natures{set.nature}, items{set.item};
+    if (faster) natures.push_back(physical ? "jolly" : "timid");
+    else for (const char* slower : {"serious", physical ? "brave" : "quiet"}) natures.push_back(slower);
+    if (seen.item.empty() && !seen.itemGone) {
+        if (faster && !seen.notChoice) items.push_back("choicescarf");
+        if (!faster && set.item == "choicescarf") items.push_back("leftovers");
+    }
+    // The smallest change that works: first only the training, then the nature, then the item.
+    for (const std::string& item : items) {
+        for (const std::string& nature : natures) {
+            FullSet changed = set;
+            changed.item = item;
+            changed.nature = nature;
+            for (int training = set.evs[rules::SPE]; training >= 0 && training <= rules.max_training_per_stat; training += faster ? step : -step) {
+                changed.evs[rules::SPE] = training;
+                const int speed = speedOf(dex_, changed);
+                if (speed < seen.minSpeed || speed > seen.maxSpeed) continue;
+                // More speed has to come from somewhere: the stats with the least training go first.
+                int extra = -rules.max_training_total;
+                for (int ev : changed.evs) extra += ev;
+                while (extra > 0) {
+                    int least = -1;
+                    for (int i = 0; i < rules::SPE; i++)
+                        if (changed.evs[i] > 0 && (least < 0 || changed.evs[i] < changed.evs[least])) least = i;
+                    if (least < 0) break;
+                    const int taken = std::min(extra, changed.evs[least]);
+                    changed.evs[least] -= taken;
+                    extra -= taken;
+                }
+                set = changed;
+                return;
+            }
+        }
+    }
 }
 
 std::vector<FullSet> SetPredictor::randomTeam(Rng& rng) const {

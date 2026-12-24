@@ -25,7 +25,17 @@ private:
     void onEntry(State& s, int side, Rng& rng) const;
     void enterHazards(State& s, int side, Rng& rng) const;
     void act(State& s, int side, Choice c, bool movesLast, Rng& rng) const;
-    bool canAct(State& s, int side, const MoveData& move, Rng& rng) const;
+    bool canAct(State& s, int side, int slot, const MoveData& move, Rng& rng) const;
+    bool cannotWork(const State& s, int side, const MoveData& move) const;
+    bool absorbed(State& s, int side, const MoveData& move, Ability def) const;
+    void endLock(State& s, int side, Rng& rng) const;
+    void missed(State& s, int side, const MoveData& move, Rng& rng) const;
+    void placeOn(State& s, int side, int slot) const;
+    void gasGone(State& s, int side, Rng& rng) const;
+    void changeTypeToMove(State& s, int side, const MoveData& move) const;
+    void swapAbilities(State& s, int side, Rng& rng) const;
+    void ejectAfterDrop(State& s) const;
+    bool actsEarly(State& s, int side, Choice c, Rng& rng) const;
     void useMove(State& s, int side, int moveId, bool movesLast, Rng& rng, bool bounced = false) const;
     void damagingMove(State& s, int side, const MoveData& move, bool movesLast, Rng& rng) const;
     void statusMove(State& s, int side, const MoveData& move, Rng& rng, bool bounced) const;

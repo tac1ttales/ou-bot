@@ -4,6 +4,12 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-24 | [Does the bot get stronger when it knows Showdown's rules better?](2026-12-24-showdown-rules.md) | Probably: 212 won, 170 lost, 3 tied against the version before |
+| 2026-12-24 | [Can the bot invent strong teams of its own?](2026-12-24-original-teams.md) | Yes: two original teams won 550 of 1,000 against freshly built strong teams |
+| 2026-12-24 | [Do teams that the bot keeps improving beat freshly built ones?](2026-12-24-team-pool.md) | Yes, on average: 557 of 1,000. Three of its six teams made the difference |
+| 2026-12-24 | [Do priority moves in the plan and separate endgame numbers help?](2026-12-24-priority-and-endgames.md) | Winners are predicted clearly better, but matches against ourselves are even: 355 won, 345 lost |
+| 2026-12-24 | [Does the opponent's playstyle tell us their hidden sets?](2026-12-24-style-guesses.md) | Too little to matter: at most about one point of win rate. Not built |
+| 2026-12-24 | [Do our guesses break down where alpha-poke's did?](2026-12-24-alpha-poke-lessons.md) | They did, in rare cases. Fixed: with unusual speed, wrong guesses fell from 24% to 0% |
 | 2026-12-24 | [How did the first public ladder games go?](2026-12-24-first-ladder-games.md) | 24 won, 7 lost, rating 1000 to 1379. Games played to the end: 7 to 7 |
 | 2026-12-24 | [Does learning their sets from damage help?](2026-12-24-damage-clues.md) | Much better guesses, and a small gain: 766 won, 672 lost, 2 tied |
 | 2026-12-24 | [Do teams get better when the builder knows about playstyles?](2026-12-24-playstyles.md) | Probably a little: 538 of 1,000 against the teams from before |

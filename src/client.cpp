@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <deque>
 #include <ctime>
 #include <map>
 #include <optional>
@@ -64,6 +65,23 @@ static std::string plain(const std::string& text) {
     return out;
 }
 
+// Unregistered names can't send private messages, so on a local server say it in the Lobby.
+void Client::tell(const std::string& who, const std::string& text) {
+    if (prove_) { send("|/pm " + toId(who) + ", " + text); return; }
+    send("|/join lobby");
+    send("lobby|" + who + ", " + text);
+}
+
+// The first message of a battle has its title, "Red vs. Blue".
+static bool isBetween(const std::vector<std::string>& lines, const std::string& a, const std::string& b) {
+    for (const std::string& line : lines)
+        if (line.rfind("|title|", 0) == 0) {
+            const std::string title = toId(line.substr(7));
+            return title == toId(a) + "vs" + toId(b) || title == toId(b) + "vs" + toId(a);
+        }
+    return false;
+}
+
 // Somebody challenged us: "/challenge gen9ou". Accepts it, or tells them why not.
 void Client::answerChallenge(const std::string& from, const std::string& challenge, const std::string& target, bool busy) {
     const std::string format = splitString(challenge.substr(11), '@')[0];   // custom rules follow after @@@
@@ -80,9 +98,7 @@ void Client::answerChallenge(const std::string& from, const std::string& challen
     } else {
         std::printf("%s challenged us to %s. Refused: %s\n", who.c_str(), plain(format).c_str(), problem.c_str());
         send("|/reject " + toId(from));
-        // Showdown only lets registered names send private messages, so say it in the Lobby.
-        send("|/join lobby");
-        send("lobby|" + who + ", " + problem);
+        tell(who, problem);
     }
     std::fflush(stdout);
 }
@@ -168,21 +184,47 @@ void Client::ladder(const LadderPlan& plan) {
     auto set = [&](Search s) { search = s; changed = Clock::now(); answered = false; dropped.reset(); };
     auto sender = [&](const std::string& text) { send(text); };
 
+    // Challenges from others. We accept one at a time, and never while a search is being sent,
+    // so that we always know what an error message of the server is about.
+    struct Challenger { std::string id, name, format; };
+    std::vector<Challenger> waiting;  // challenges that we haven't answered, oldest first
+    struct Accepted { Challenger who; std::vector<FullSet> team; Clock::time_point since; bool doubtful; };
+    std::optional<Accepted> accepting;   // said yes, and the battle hasn't begun
+    std::map<std::string, Clock::time_point> told;   // when we last explained a refusal to somebody
+    std::deque<Clock::time_point> starts;            // recent searches and accepted challenges
+    auto forget = [&](const std::string& id) { std::erase_if(waiting, [&](const Challenger& c) { return c.id == id; }); };
+    auto refuse = [&](const Challenger who, const std::string& problem) {   // a copy, because forget removes the original
+        std::printf("%s challenged us to %s. Refused: %s\n", who.name.c_str(), who.format.c_str(), problem.c_str());
+        send("|/reject " + who.id);
+        // Explaining it once a minute is enough, however often they try.
+        const auto last = told.find(who.id);
+        if (last == told.end() || Clock::now() - last->second > seconds(60)) {
+            told[who.id] = Clock::now();
+            tell(who.name, problem);
+        }
+        forget(who.id);
+        news = Clock::now();
+    };
+
     auto handle = [&](const std::string& message) {
         const auto lines = splitString(message, '\n');
         const std::string room = battleRoomOf(lines);
         if (!room.empty()) {
             auto it = games.find(room);
             if (it == games.end()) {
-                if (search == Search::None || lines.size() < 2 || lines[1].rfind("|init|", 0) != 0) return;
+                if (lines.size() < 2 || lines[1].rfind("|init|", 0) != 0) return;
+                const bool challenged = accepting && isBetween(lines, username_, accepting->who.name);
+                if (!challenged && search == Search::None) return;
                 Game game;
                 game.bot = plan.nextBot();
-                game.room = std::make_unique<BattleRoom>(dex_, *game.bot, room, username_, searchTeam, true);
+                game.room = std::make_unique<BattleRoom>(dex_, *game.bot, room, username_, challenged ? accepting->team : searchTeam, true);
+                game.room->record().challenged = challenged;
                 game.room->useMemory(memory_);
                 game.room->useBotCheck(askIfBot);
                 it = games.emplace(room, std::move(game)).first;
-                set(Search::None);
-                started++;
+                if (challenged) accepting.reset();
+                else set(Search::None);
+                if (!challenged || !plan.search) started++;
                 lookForBattle = false;
                 news = Clock::now();
                 if (onStart) onStart(room);
@@ -212,7 +254,7 @@ void Client::ladder(const LadderPlan& plan) {
                 } else if (search == Search::Waiting && !challenging && !dropped) {
                     dropped = Clock::now();   // a battle begins now, or the server forgot us
                 }
-                if (lookForBattle && search != Search::None)
+                if (lookForBattle && (search != Search::None || accepting))
                     for (const auto& [id, title] : status["games"].fields())
                         if (id.rfind("battle-" + format_ + "-", 0) == 0 && !games.count(id)) {
                             send("|/join " + id);
@@ -221,7 +263,17 @@ void Client::ladder(const LadderPlan& plan) {
             } else if (p[1] == "popup") {
                 const std::string text = plain(line.substr(7));
                 std::printf("server says: %s\n", text.c_str());
-                if (search == Search::Asked && challenging) {
+                if (accepting) {
+                    if (accepting->doubtful) continue;
+                    if (text.find("is not challenging you") != std::string::npos) {   // they took it back
+                        accepting.reset();
+                        continue;
+                    }
+                    // Give the battle a few more seconds, in case the message was about something else.
+                    accepting->doubtful = true;
+                    accepting->since = Clock::now();
+                    refuse(accepting->who, "I could not start our battle. Please challenge me again in a few minutes.");
+                } else if (search == Search::Asked && challenging) {
                     refusal = text;
                     set(Search::None);
                 } else if (search == Search::Asked) {
@@ -242,13 +294,19 @@ void Client::ladder(const LadderPlan& plan) {
                     std::printf("challenged %s, waiting for an answer\n", plan.opponent.c_str());
                     set(Search::Waiting);
                 }
+            } else if (p[1] == "pm" && p.size() > 4 && plan.acceptChallenges && p[4].rfind("/challenge", 0) == 0) {
+                // "/challenge gen9ou" from them: they want to play. "/challenge" alone, from either: it is gone.
+                const bool gone = p[4].size() <= 11, fromUs = toId(p[2]) == toId(username_);
+                const std::string other = fromUs ? p[3] : p[2];
+                forget(toId(other));
+                if (!gone && !fromUs) waiting.push_back({toId(other), plain(other.substr(1)), plain(p[4].substr(11))});
             } else if (p[1] == "pm" && p.size() > 4 && toId(p[2]) != toId(username_)) {
                 if (challenging && toId(p[2]) == toId(plan.opponent) && p[4].find(" rejected the challenge.") != std::string::npos && p[4][0] == '/') {
                     refusal = plan.opponent + " rejected the challenge";
                     set(Search::None);
                     continue;
                 }
-                if (p[4].rfind("/nonotify ", 0) != 0) std::printf("message from %s: %s\n", plain(p[2]).c_str(), plain(p[4]).c_str());
+                if (p[4].rfind("/nonotify ", 0) != 0 && p[4].rfind("/log ", 0) != 0) std::printf("message from %s: %s\n", plain(p[2]).c_str(), plain(p[4]).c_str());
             }
         }
         std::fflush(stdout);
@@ -258,7 +316,7 @@ void Client::ladder(const LadderPlan& plan) {
     auto report = [&](bool connected) {
         for (auto it = games.begin(); it != games.end();) {
             BattleRoom& battle = *it->second.room;
-            if (battle.finished() && (!connected || battle.record().ratingAfter || Clock::now() - it->second.over > seconds(8))) {
+            if (battle.finished() && (!connected || battle.record().ratingAfter || battle.record().challenged || Clock::now() - it->second.over > seconds(8))) {
                 BattleRecord record = battle.record();
                 it = games.erase(it);
                 plan.onFinish(record);
@@ -285,12 +343,19 @@ void Client::ladder(const LadderPlan& plan) {
                 connect();
                 login();
                 for (const auto& [room, game] : games) send("|/join " + room);
+                waiting.clear();                   // the server sends the open challenges again
+                if (accepting) {                   // our answer may have been lost, or the battle may have begun
+                    accepting->since = Clock::now();
+                    accepting->doubtful = true;
+                }
                 if (challenging) {
                     set(Search::None);         // the server tells us if it still has our challenge
                     nextSearch = Clock::now() + seconds(plan.pauseSeconds);
+                } else if (!plan.search) {
+                    lookForBattle = accepting.has_value();
                 } else {
                     // The server may still have our search, or have found a battle for it.
-                    lookForBattle = search != Search::None;
+                    lookForBattle = search != Search::None || accepting;
                     send("|/cancelsearch");
                     set(Search::Leaving);
                 }
@@ -309,7 +374,8 @@ void Client::ladder(const LadderPlan& plan) {
         const std::time_t t = std::time(nullptr);
         char clock[8];
         std::strftime(clock, sizeof clock, "%H:%M", std::localtime(&t));
-        std::printf("%s still running: %d of %d games started, %zu being played", clock, started, plan.games, games.size());
+        std::printf("%s still running: %d %sgames started, %zu being played", clock, started, plan.games ? ("of " + std::to_string(plan.games) + " ").c_str() : "", games.size());
+        if (plan.acceptChallenges) std::printf(", open to challenges");
         if (search != Search::None && !challenging)
             std::printf(", searching for %d min. Bots only meet other bots and people who allow them, so this can take a while", minutes(Clock::now() - searching));
         std::printf("\n");
@@ -318,9 +384,49 @@ void Client::ladder(const LadderPlan& plan) {
     };
 
     bool caughtUp = false;            // we have read everything the server sent
+    auto mayStart = [&] {
+        while (!starts.empty() && Clock::now() - starts.front() > seconds(185)) starts.pop_front();
+        return !plan.startsAllowed || static_cast<int>(starts.size()) < plan.startsAllowed;
+    };
+
+    // Accepts the open challenges, or tells the people why not.
+    auto answerChallenges = [&](bool stop) {
+        const auto now = Clock::now();
+        if (accepting && caughtUp && now - accepting->since > seconds(accepting->doubtful ? 10 : 60)) {
+            std::printf("the battle against %s did not begin\n", accepting->who.name.c_str());
+            accepting.reset();
+        }
+        const std::vector<Challenger> all = waiting;   // a copy, because answering changes the list
+        for (const Challenger& c : all) {
+            bool playing = false;
+            for (const auto& [room, game] : games) playing |= toId(game.room->record().opponent) == c.id && !game.room->finished();
+            if (stop) { refuse(c, "I am about to go offline. Please try again another time."); continue; }
+            // Custom rules follow after @@@. We don't know them, so they are refused like another format.
+            if (c.format != format_) { refuse(c, "I only play " + std::string(dex_.rules().title) + " without custom rules. Pick that format and a team for it, then challenge me again."); continue; }
+            if (playing) { refuse(c, "We are already playing. I play one game at a time with each person."); continue; }
+            if (static_cast<int>(games.size()) >= plan.parallel) { refuse(c, "I am already playing as many games as I can. Please challenge me again in a few minutes."); continue; }
+            if (accepting || !mayStart()) continue;    // soon
+            if (search != Search::None) {
+                // Leave a search alone if there is room for its battle too.
+                const bool room = static_cast<int>(games.size()) + 2 <= plan.parallel;
+                if (search == Search::Waiting && !room) { send("|/cancelsearch"); set(Search::Leaving); }
+                if (search != Search::Waiting) continue;
+            }
+            std::printf("%s challenged us. Accepting.\n", c.name.c_str());
+            std::fflush(stdout);
+            accepting = Accepted{c, plan.nextTeam(c.name), Clock::now(), false};
+            send("|/utm " + packTeam(dex_, accepting->team));
+            send("|/accept " + c.id);
+            starts.push_back(Clock::now());
+            forget(c.id);
+            news = Clock::now();
+        }
+        std::fflush(stdout);
+    };
+
     while (true) {
         const auto now = Clock::now();
-        const bool stop = plan.stopping() || !refusal.empty() || started >= plan.games;
+        const bool stop = plan.stopping() || !refusal.empty() || (plan.games && started >= plan.games);
         try {
             report(true);
             if (stop && (search == Search::Asked || search == Search::Waiting)) {
@@ -332,7 +438,8 @@ void Client::ladder(const LadderPlan& plan) {
                 set(Search::None);
                 lookForBattle = false;
             }
-            if (stop && games.empty() && search == Search::None) break;
+            if (plan.acceptChallenges) answerChallenges(stop);
+            if (stop && games.empty() && search == Search::None && !accepting) break;
             if (search == Search::Waiting && dropped && caughtUp && now - *dropped > seconds(10)) {
                 std::printf("the server dropped our search, searching again\n");
                 news = now;
@@ -348,8 +455,10 @@ void Client::ladder(const LadderPlan& plan) {
                 if (answered && now - changed > seconds(15)) refusal = "the challenge ended without a battle";
                 if (!answered && now - changed > seconds(plan.answerSeconds)) refusal = plan.opponent + " did not answer within " + std::to_string(plan.answerSeconds) + " seconds";
             }
-            if (!stop && search == Search::None && static_cast<int>(games.size()) < plan.parallel && now >= nextSearch) {
-                searchTeam = plan.nextTeam();
+            const bool challengersFirst = accepting || !waiting.empty();
+            if (plan.search && !stop && search == Search::None && !challengersFirst && static_cast<int>(games.size()) < plan.parallel && now >= nextSearch && mayStart()) {
+                searchTeam = plan.nextTeam(plan.opponent);
+                starts.push_back(now);
                 send("|/utm " + packTeam(dex_, searchTeam));
                 send(challenging ? "|/challenge " + plan.opponent + ", " + format_ : "|/search " + format_);
                 set(Search::Asked);

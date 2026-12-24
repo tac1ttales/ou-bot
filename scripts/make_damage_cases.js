@@ -24,7 +24,7 @@ const abilityNames = {};
 for (const a of gen.abilities) abilityNames[a.id] = a.name;
 const pool = Object.entries(sets).filter(([, v]) => v[0].items).flatMap(([, v]) => v);
 // Moves whose result depends on battle history the test does not describe.
-const skip = new Set(['counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'finalgambit', 'endeavor', 'ragefist', 'lastrespects',
+const skip = new Set(['beatup', 'counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'finalgambit', 'endeavor', 'ragefist', 'lastrespects',
   'superfang', 'ruination', 'boltbeak', 'fishiousrend', 'payback', 'assurance', 'avalanche', 'temperflare', 'stompingtantrum', 'tripleaxel', 'populationbomb',
   'meteorbeam']);
 

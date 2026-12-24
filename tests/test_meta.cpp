@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <set>
 
 #include "teambuilder.h"
@@ -9,6 +10,44 @@
 
 static int failures = 0;
 #define CHECK(cond) do { if (!(cond)) { std::printf("FAILED line %d: %s\n", __LINE__, #cond); failures++; } } while (0)
+
+// Smogon's sample teams whose names say what they are, and a few invented cases.
+static void checkPlaystyles(const std::string& root) {
+    const Dex dex(root + "/data/gen9");
+    const Meta meta(dex, root + "/data/meta/gen9ou");
+    const SetPredictor sets(dex);
+    const StyleReader reader(dex, sets);
+    const std::vector<std::vector<std::string>> teams = {
+        {"pelipper", "barraskewda", "archaludon", "ogerponwellspring", "greattusk", "kingambit"},
+        {"ninetales", "walkingwake", "greattusk", "hatterene", "ragingbolt", "cinderace"},
+        {"tyranitar", "excadrill", "gholdengo", "moltres", "zamazenta", "hydrapple"},
+        {"ninetalesalola", "darkrai", "kyurem", "gholdengo", "greattusk", "dragonite"},
+        {"blissey", "dondozo", "toxapex", "corviknight", "gliscor", "clodsire"},
+        {"deoxysspeed", "enamorus", "darkrai", "irontreads", "ragingbolt", "ironvaliant"},
+    };
+    const Playstyle expected[] = {Playstyle::Rain, Playstyle::Sun, Playstyle::Sand, Playstyle::Snow, Playstyle::Stall, Playstyle::HyperOffense};
+    for (size_t i = 0; i < teams.size(); i++) {
+        const StyleShares shares = reader.read(teams[i]);
+        double total = 0;
+        for (double share : shares) { CHECK(share >= -1e-9 && share <= 1 + 1e-9); total += share; }
+        CHECK(std::abs(total - 1) < 1e-9);
+        CHECK(mostLikely(shares) == expected[i]);
+    }
+    // Tyranitar alone does not make a sand team, and a revealed ability counts.
+    CHECK(reader.read(std::vector<std::string>{"tyranitar", "kingambit", "dragapult", "gholdengo", "kyurem", "dragonite"})[static_cast<int>(Playstyle::Sand)] < 0.01);
+    Evidence ninetales;
+    ninetales.species = "ninetales";
+    ninetales.ability = "flashfire";
+    CHECK(reader.read(std::vector<Evidence>{ninetales})[static_cast<int>(Playstyle::Sun)] < 0.01);
+    for (const SampleTeam& t : meta.sampleTeams()) {
+        const Playstyle style = playstyleOf(dex, t.pokemon);
+        if (t.name.ends_with(" HO")) CHECK(style == Playstyle::HyperOffense);
+        if (t.name.ends_with(" BO")) CHECK(style == Playstyle::BulkyOffense);
+        if (t.name.ends_with(" Sun")) CHECK(style == Playstyle::Sun);
+        if (t.name.ends_with(" Sand")) CHECK(style == Playstyle::Sand);
+    }
+    for (int i = 0; i < kPlaystyles; i++) CHECK(playstyleFromId(playstyleId(static_cast<Playstyle>(i))) == i);
+}
 
 static void checkFormat(const std::string& root, const rules::Rules& ruleset, const std::string& format) {
     const Dex dex(root + "/data/" + std::string(ruleset.mod), ruleset);
@@ -24,6 +63,12 @@ static void checkFormat(const std::string& root, const rules::Rules& ruleset, co
     for (const std::string& id : meta.bannedSince()) {
         CHECK(meta.find(id) == nullptr);
         CHECK(meta.typicalSet(id) == nullptr);
+    }
+
+    if (meta.styles().known()) {
+        double shares = 0;
+        for (int i = 0; i < kPlaystyles; i++) shares += meta.styles().expected(i);
+        CHECK(std::abs(shares - 1) < 0.01);
     }
 
     // --- the builder ---
@@ -57,7 +102,9 @@ static void checkFormat(const std::string& root, const rules::Rules& ruleset, co
             CHECK(bases.size() == 6);   // Species Clause
             CHECK(megas <= 1);
             if (ruleset.max_same_item) for (const std::string& item : items) CHECK(static_cast<int>(items.count(item)) <= ruleset.max_same_item);
-            CHECK(style == Style::Strong ? unexpected == 0 : unexpected >= 3);
+            // A strong team may hold a rare pair that makes its weather work, such as Torkoal and Venusaur.
+            const bool weatherTeam = builder.playstyle(team) <= Playstyle::Snow;
+            CHECK(style == Style::Strong ? unexpected <= (weatherTeam ? 2 : 0) : unexpected >= 3);
             CHECK(std::abs(team.score.total - team.score.coverage - team.score.structure - team.score.popularity) < 1e-9);
 
             // Writing a team and reading it back must not lose anything.
@@ -76,7 +123,9 @@ static void checkFormat(const std::string& root, const rules::Rules& ruleset, co
 }
 
 int main(int argc, char** argv) {
-    const std::string root = argc > 1 ? argv[1] : ".";
+    if (argc > 1) std::filesystem::current_path(argv[1]);   // the ladder statistics are looked up from here
+    const std::string root = ".";
+    checkPlaystyles(root);
     checkFormat(root, rules::kGen9OU, "gen9ou");
     checkFormat(root, rules::kChampionsOU, "gen9championsou");
     std::printf("%s\n", failures ? "FAILED" : "all passed");

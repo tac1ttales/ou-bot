@@ -75,6 +75,11 @@ Weights chooseWeights(const std::string& spec, const std::string& format) {
     return haveShipped ? loadWeights(shipped) : Weights();
 }
 
+std::shared_ptr<const Weights> loadLateWeights(const std::string& format) {
+    const std::string path = "data/weights/" + format + "-late.txt";
+    return std::filesystem::exists(path) ? std::make_shared<const Weights>(loadWeights(path)) : nullptr;
+}
+
 // ---------------------------------------------------------------- counting the points
 
 // Two ways to use the same description of a side: add up its points, or list its features.

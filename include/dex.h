@@ -53,7 +53,8 @@ constexpr int kBoosts = 7;
     X(stormdrain) X(strongjaw) X(sturdy) X(suctioncups) X(supremeoverlord) X(surgesurfer) X(swarm) X(sweetveil) X(swiftswim) X(swordofruin) \
     X(synchronize) X(tabletsofruin) X(tanglinghair) X(technician) X(terashell) X(teravolt) X(thermalexchange) X(thickfat) X(tintedlens) X(torrent) X(toughclaws) \
     X(toxicboost) X(toxicchain) X(toxicdebris) X(transistor) X(triage) X(turboblaze) X(unaware) X(unburden) X(unseenfist) X(vesselofruin) \
-    X(vitalspirit) X(voltabsorb) X(waterabsorb) X(waterbubble) X(watercompaction) X(waterveil) X(weakarmor) X(wellbakedbody) X(whitesmoke) X(windrider) X(wonderguard)
+    X(vitalspirit) X(voltabsorb) X(waterabsorb) X(waterbubble) X(watercompaction) X(waterveil) X(weakarmor) X(wellbakedbody) X(whitesmoke) X(windrider) X(wonderguard) \
+    X(baddreams) X(battlebond) X(bigpecks) X(download) X(leafguard) X(liquidooze) X(magician) X(pickpocket) X(raindish) X(trace) X(angershell) X(sandveil)
 
 #define OUBOT_ITEMS(X) \
     X(airballoon) X(assaultvest) X(blacksludge) X(boosterenergy) X(brightpowder) X(chestoberry) X(choiceband) X(choicescarf) X(choicespecs) \
@@ -65,7 +66,8 @@ constexpr int kBoosts = 7;
     X(silkscarf) X(charcoal) X(mysticwater) X(magnet) X(miracleseed) X(nevermeltice) X(blackbelt) X(poisonbarb) X(softsand) \
     X(sharpbeak) X(twistedspoon) X(silverpowder) X(hardstone) X(spelltag) X(dragonfang) X(blackglasses) X(metalcoat) X(fairyfeather) \
     X(chilanberry) X(occaberry) X(passhoberry) X(wacanberry) X(rindoberry) X(yacheberry) X(chopleberry) X(kebiaberry) X(shucaberry) \
-    X(cobaberry) X(payapaberry) X(tangaberry) X(chartiberry) X(kasibberry) X(habanberry) X(colburberry) X(babiriberry) X(roseliberry)
+    X(cobaberry) X(payapaberry) X(tangaberry) X(chartiberry) X(kasibberry) X(habanberry) X(colburberry) X(babiriberry) X(roseliberry) \
+    X(custapberry) X(ejectbutton) X(ejectpack) X(mirrorherb) X(quickclaw) X(razorclaw) X(stickybarb)
 
 #define X(name) name,
 enum class Ability : uint8_t { None, Other, OUBOT_ABILITIES(X) };
@@ -103,7 +105,8 @@ enum MoveFlag : uint32_t {
     X(solarbeam) X(solarblade) X(spitup) X(steelroller) X(stoneaxe) X(ceaselessedge) X(storedpower) X(strengthsap) X(suckerpunch) \
     X(superfang) X(naturesmadness) X(switcheroo) X(synthesis) X(temperflare) X(stompingtantrum) X(terablast) X(terastarstorm) X(thunder) X(thunderclap) X(throatchop) X(tidyup) \
     X(transform) X(trick) X(tripleaxel) X(triattack) X(upperhand) X(venoshock) X(waterspout) X(weatherball) X(wish) X(grassyglide) \
-    X(hydrosteam) X(hardpress) X(crushgrip) X(flail) X(reversal) X(payback) X(assurance) X(takeheart) X(aromatherapy) X(shellsidearm) X(burningjealousy) X(alluringvoice) X(struggle)
+    X(hydrosteam) X(hardpress) X(crushgrip) X(flail) X(reversal) X(payback) X(assurance) X(takeheart) X(aromatherapy) X(shellsidearm) X(burningjealousy) X(alluringvoice) X(struggle) \
+    X(beatup) X(diamondstorm) X(fling) X(junglehealing) X(lunarblessing) X(skillswap) X(stockpile) X(ficklebeam)
 #define X(name) name,
 enum class Special : uint8_t { None, OUBOT_SPECIAL_MOVES(X) };
 #undef X
@@ -132,9 +135,11 @@ struct MoveData {
     int critStage = 1;
     uint32_t flags = 0;
     bool willCrit = false, targetsSelf = false, targetsFoeSide = false, targetsField = false, forceSwitch = false, stalling = false, breaksProtect = false;
-    bool ignoreAbility = false, ignoreDefBoosts = false, sleepUsable = false, crash = false, mindBlown = false, sheerForce = false;
+    bool ignoreAbility = false, ignoreDefBoosts = false, sleepUsable = false, crash = false, mindBlown = false, sheerForce = false, thaws = false;
     bool bodyPress = false, foulPlay = false, hitsDefense = false;   // Psyshock-style
     bool selfdestruct = false, multiAccuracy = false;
+    bool sureInRain = false;          // Bleakwind Storm and its kind
+    uint8_t hidesIn = 0, reaches = 0; // Fly 1, Dig 2, Dive 4, Phantom Force 8: where the user is while charging, and who can still hit it there
     int levelDamage = 0;              // Seismic Toss, Night Shade
     int pivot = 0;                    // 1 U-turn style, 2 Shed Tail, 3 Baton Pass
     int minHits = 1, maxHits = 1;

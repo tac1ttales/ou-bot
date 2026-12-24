@@ -1,0 +1,21 @@
+{"from":"2026-11-14","to":"2026-12-24","battles":23330,
+"styles":{
+"sun":{"ladder":0.0617,"strong":0.0376,"trend":-0.0138,"wins":[1293,0.0066],
+  "against":{"sun":[0,0.0000],"rain":[66,-0.0797],"sand":[28,-0.2502],"snow":[62,-0.0525],"trickroom":[1,0.4799],"hyperoffense":[342,-0.0052],"bulkyoffense":[342,0.0474],"balance":[396,0.0131],"stall":[55,0.0753]}},
+"rain":{"ladder":0.0343,"strong":0.0083,"trend":-0.0091,"wins":[902,0.0194],
+  "against":{"sun":[66,0.0797],"rain":[0,0.0000],"sand":[27,-0.0175],"snow":[38,-0.1038],"trickroom":[0,0.0000],"hyperoffense":[242,-0.0157],"bulkyoffense":[209,0.0261],"balance":[283,0.0378],"stall":[37,0.1143]}},
+"sand":{"ladder":0.0196,"strong":0.0142,"trend":-0.0034,"wins":[445,0.0340],
+  "against":{"sun":[28,0.2502],"rain":[27,0.0175],"sand":[0,0.0000],"snow":[15,0.0615],"trickroom":[1,-0.3573],"hyperoffense":[111,0.0569],"bulkyoffense":[112,-0.0316],"balance":[127,0.0098],"stall":[24,0.1245]}},
+"snow":{"ladder":0.0392,"strong":0.0094,"trend":-0.0096,"wins":[746,0.0294],
+  "against":{"sun":[62,0.0525],"rain":[38,0.1038],"sand":[15,-0.0615],"snow":[0,0.0000],"trickroom":[0,0.0000],"hyperoffense":[179,0.0348],"bulkyoffense":[175,0.0381],"balance":[236,0.0196],"stall":[41,-0.0461]}},
+"trickroom":{"ladder":0.0002,"strong":0.0000,"trend":0.0003,"wins":[9,0.1518],
+  "against":{"sun":[1,-0.4799],"rain":[0,0.0000],"sand":[1,0.3573],"snow":[0,0.0000],"trickroom":[0,0.0000],"hyperoffense":[1,-0.4899],"bulkyoffense":[2,0.5465],"balance":[5,0.2216],"stall":[0,0.0000]}},
+"hyperoffense":{"ladder":0.2472,"strong":0.2414,"trend":0.0091,"wins":[3740,0.0158],
+  "against":{"sun":[342,0.0052],"rain":[242,0.0157],"sand":[111,-0.0569],"snow":[179,-0.0348],"trickroom":[1,0.4899],"hyperoffense":[0,0.0000],"bulkyoffense":[1238,0.0125],"balance":[1420,0.0174],"stall":[208,0.1233]}},
+"bulkyoffense":{"ladder":0.2527,"strong":0.3177,"trend":-0.0222,"wins":[3646,-0.0055],
+  "against":{"sun":[342,-0.0474],"rain":[209,-0.0261],"sand":[112,0.0316],"snow":[175,-0.0381],"trickroom":[2,-0.5465],"hyperoffense":[1238,-0.0125],"bulkyoffense":[0,0.0000],"balance":[1370,0.0102],"stall":[198,0.0358]}},
+"balance":{"ladder":0.2922,"strong":0.2704,"trend":0.0385,"wins":[4154,-0.0140],
+  "against":{"sun":[396,-0.0131],"rain":[283,-0.0378],"sand":[127,-0.0098],"snow":[236,-0.0196],"trickroom":[5,-0.2216],"hyperoffense":[1420,-0.0174],"bulkyoffense":[1370,-0.0102],"balance":[0,0.0000],"stall":[317,0.0102]}},
+"stall":{"ladder":0.0528,"strong":0.1011,"trend":0.0102,"wins":[880,-0.0516],
+  "against":{"sun":[55,-0.0753],"rain":[37,-0.1143],"sand":[24,-0.1245],"snow":[41,0.0461],"trickroom":[0,0.0000],"hyperoffense":[208,-0.1233],"bulkyoffense":[198,-0.0358],"balance":[317,-0.0102],"stall":[0,0.0000]}}
+}}

@@ -6,6 +6,12 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Added
 
+- A pool of the bot's own teams, which `oubot grow` keeps improving. It also invents original teams. The bot plays with the pool by default ([meta-teams.md](docs/meta-teams.md)).
+- Playstyles: the builder drafts teams for sun, rain, sand, snow, hyper offense, bulky offense, balance and stall, and practices against each as often as people bring it. `metatool styles` shows which are common and which win.
+- Anyone on Showdown can challenge the bot to unrated games: `oubot accept --public yes`, or `oubot ladder --challenges yes` next to rated ones ([ladder.md](docs/ladder.md)).
+- The long-term plan knows about priority moves, and endgames are judged with their own numbers (`--late`, [experiment](docs/experiments/2026-12-24-priority-and-endgames.md)).
+- Two tests against the real Showdown: `turns` plays the same turns in both games, and `views` checks that the bot understands the battle messages ([showdown-rules.md](docs/showdown-rules.md)).
+- Rules that were missing: Bad Dreams, Poison Puppeteer, Magician, Pickpocket, Download, Trace, Battle Bond, Eject Button, Eject Pack, Quick Claw, Custap Berry, Mirror Herb, Skill Swap, Fickle Beam and others.
 - A page with [every idea and how it did](docs/ideas.md).
 - Project documentation: README, roadmap, devlog, decision records, experiment template and research notes.
 - `include/rules.h`: stats, PP, shown HP percentages and status odds for Gen 9 OU and Champions OU, with a test against Showdown's simulator.
@@ -42,6 +48,9 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- Many rules now match Showdown: Taunt, Encore and Disable on a move that was already chosen, the order of effects at the end of a turn, Phantom Force and similar moves, Defiant, trapping moves, and more. In 24,050 new turns, 99.6% end exactly the same, up from 94.3%.
+- The bot reads battles more exactly: Regenerator on the bench, Pressure, Magic Bounce, Substitute, Heavy-Duty Boots after a double switch, and effects that last 8 turns.
+- Guesses at a set no longer contradict the speed that was seen, and Pokémon without known sets get likely moves.
 - `ladder` could stop playing without a word: when the server dropped its search, or when the connection went dead without closing. It now notices both, and says every five minutes that it is still running.
 - Plates, such as Earth Plate, now raise damage in the bot's calculations. It used to ignore them.
 - After Roost, the bot knows for the rest of that turn that a Flying type can be hit by Ground moves.

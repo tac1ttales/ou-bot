@@ -19,7 +19,17 @@ static float usualDamage(const Dex& dex, const State& s, int attacker, const Mov
     return static_cast<float>(damage / s.sides[1 - attacker].mon().maxhp);
 }
 
-GamePlan::GamePlan(const Dex& dex, const State& start) : dex_(dex) {
+// Whether this move goes before the usual ones and can hit this target. Fake Out and First Impression
+// only work on the first turn, so they don't finish duels.
+static bool goesFirst(const State& s, int attacker, const MoveData& move) {
+    const bool glide = move.special == Special::grassyglide && s.terrain == Terrain::Grassy && isGrounded(s, attacker);
+    if (move.priority + glide <= 0 || move.special == Special::fakeout || move.special == Special::firstimpression) return false;
+    if (s.terrain == Terrain::Psychic && isGrounded(s, 1 - attacker)) return false;
+    const Ability target = targetAbility(s, attacker, move);
+    return target != Ability::dazzling && target != Ability::queenlymajesty && target != Ability::armortail;
+}
+
+GamePlan::GamePlan(const Dex& dex, const State& start, bool priority) : dex_(dex) {
     // The same Pokemon on an empty field, without boosts and status: look() adds those.
     State field;
     field.weather = start.weather;
@@ -79,7 +89,12 @@ GamePlan::GamePlan(const Dex& dex, const State& start) : dex_(dex) {
                             const MoveData& move = dex.move(slot.id);
                             if (!move.damaging()) continue;
                             float& best = damage_[side][i][mine][theirs][move.category == Category::Physical ? kPhysical : kSpecial][j];
-                            best = std::max(best, usualDamage(dex, field, side, move));
+                            const float usual = usualDamage(dex, field, side, move);
+                            best = std::max(best, usual);
+                            if (!priority || usual <= 0 || !goesFirst(field, side, move)) continue;
+                            float& quick = quick_[side][i][mine][theirs][move.category == Category::Physical ? kPhysical : kSpecial][j];
+                            quick = std::max(quick, usual);
+                            hasQuick_[side][i] = anyQuick_ = true;
                         }
                     }
 
@@ -152,6 +167,18 @@ GamePlan::Six GamePlan::damagePerTurn(int side, int slot, const Shape& me, const
     return out;
 }
 
+GamePlan::Six GamePlan::quickDamage(int side, int slot, const Shape& me, const Shape& them, const std::array<float, 2>& boost) const {
+    Six out{};
+    if (!hasQuick_[side][slot] || me.alive[slot] == 0) return out;
+    const auto& forms = quick_[side][slot][me.form[slot]];
+    const float physical = me.attack[kPhysical][slot] * boost[kPhysical], special = me.attack[kSpecial][slot] * boost[kSpecial];
+    for (int j = 0; j < 6; j++) {
+        const std::array<Six, 2>& base = forms[them.form[j]];
+        out[j] = larger(base[kPhysical][j] * physical * them.defense[kPhysical][j], base[kSpecial][j] * special * them.defense[kSpecial][j]);
+    }
+    return out;
+}
+
 void GamePlan::damageTable(int side, const Shape& me, const Shape& them, std::array<Six, 6>& out) const {
     out = prepared_[side];
     if (!me.anyChanged && !them.anyChanged) return;
@@ -170,6 +197,13 @@ static inline float hitsFor(float hp, float perTurn) { return static_cast<float>
 // 1 for a lead, 0 when behind, and half of each for a tie.
 static inline float oneIfAhead(float lead) { return (lead > 0 ? 0.5f : 0.0f) + (lead >= 0 ? 0.5f : 0.0f); }
 
+// Who moves first in the turn that decides a duel. The faster one, unless the other can deal the last
+// bit of damage with a priority move. When both can, speed decides again.
+static inline float firstAtTheEnd(float faster, float weCan, float theyCan) { return larger(0, faster + weCan - theyCan > 1 ? 1 : faster + weCan - theyCan); }
+
+// 1 when `quick` is enough for what is left of the HP after all hits but the last.
+static inline float finishes(float quick, float hp, float hits, float perTurn) { return quick > 0 && quick >= hp - (hits - 1) * perTurn ? 1.0f : 0.0f; }
+
 // This runs for every position the search judges. The loops over j go over all six foes, dead
 // ones too, and calculate with 0 and 1 instead of branching. That suits the processor best.
 std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
@@ -183,6 +217,14 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
     for (int side = 0; side < 2; side++)
         for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) taken[1 - side][j][i] = damage[side][i][j];
 
+    std::array<std::array<Six, 6>, 2> quick{}, quickTaken{};   // the same two tables for moves with priority
+    if (anyQuick_)
+        for (int side = 0; side < 2; side++)
+            for (int i = 0; i < 6; i++) {
+                quick[side][i] = quickDamage(side, i, shapes[side], shapes[1 - side], {1, 1});
+                for (int j = 0; j < 6; j++) quickTaken[1 - side][j][i] = quick[side][i][j];
+            }
+
     const float direction = s.trickRoom ? -1.0f : 1.0f;
     const Shape &a = shapes[0], &b = shapes[1];
     Six ourBest{}, duels[2]{};                  // ourBest: the most HP one of ours keeps after beating each foe
@@ -193,11 +235,14 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
         for (int j = 0; j < 6; j++) {
             const float ours = damage[0][i][j], theirs = taken[0][i][j];
             const float weNeed = hitsFor(b.hp[j], ours), theyNeed = hitsFor(a.hp[i], theirs);
-            const float first = oneIfAhead((a.speed[i] - b.speed[j]) * direction);
+            const float weCan = finishes(quick[0][i][j], b.hp[j], weNeed, ours), theyCan = finishes(quickTaken[0][i][j], a.hp[i], theyNeed, theirs);
+            const float first = firstAtTheEnd(oneIfAhead((a.speed[i] - b.speed[j]) * direction), weCan, theyCan);
             // Moving first decides a race of equal length.
             const float win = oneIfAhead(theyNeed - weNeed + first - 0.5f);
-            ourLeft[j] = b.alive[j] * win * larger(0.05f, a.hp[i] - theirs * (weNeed - first));
-            theirLeft[j] = b.alive[j] * (1 - win) * larger(0.05f, b.hp[j] - ours * (theyNeed - (1 - first)));
+            // Whoever is about to fall still gets a hit in with a priority move.
+            const float lastHit = first * (1 - weCan) * quickTaken[0][i][j], ourLastHit = (1 - first) * (1 - theyCan) * quick[0][i][j];
+            ourLeft[j] = b.alive[j] * win * larger(0.05f, a.hp[i] - theirs * (weNeed - first) - lastHit);
+            theirLeft[j] = b.alive[j] * (1 - win) * larger(0.05f, b.hp[j] - ours * (theyNeed - (1 - first)) - ourLastHit);
         }
         float theirBest = 0;
         for (int j = 0; j < 6; j++) {
@@ -229,11 +274,13 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
                 // The HP it costs to beat them all in a row. A boost costs one turn first; take their
                 // average hit for it.
                 const Six dealt = setup ? afterSetup(side, i, mine, theirs) : damage[side][i];
+                const Six quickDealt = setup && anyQuick_ ? quickDamage(side, i, mine, theirs, fighter.setupAttack) : quick[side][i];
                 const float speed = mine.speed[i] * (setup ? fighter.setupSpeed : 1), extra = setup ? 1.0f / theirs.count : 0;
                 Six costs;
                 for (int j = 0; j < 6; j++) {
-                    const float first = oneIfAhead((speed - theirs.speed[j]) * direction);
-                    costs[j] = theirs.alive[j] * (hitsFor(theirs.hp[j], dealt[j]) - first + extra) * taken[side][i][j];
+                    const float hits = hitsFor(theirs.hp[j], dealt[j]), weCan = finishes(quickDealt[j], theirs.hp[j], hits, dealt[j]);
+                    const float first = firstAtTheEnd(oneIfAhead((speed - theirs.speed[j]) * direction), weCan, 0);
+                    costs[j] = theirs.alive[j] * ((hits - first + extra) * taken[side][i][j] + first * (1 - weCan) * quickTaken[side][i][j]);
                 }
                 const float cost = sum(costs);
                 const double sweep = cost < mine.hp[i] ? 1 : mine.hp[i] / cost;

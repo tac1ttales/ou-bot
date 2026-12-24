@@ -1,0 +1,61 @@
+Glimmora @ Red Card
+Ability: Toxic Debris
+Tera Type: Ghost
+EVs: 252 HP / 100 Def / 108 SpD / 48 Spe
+Bold Nature
+- Stealth Rock
+- Spikes
+- Mortal Spin
+- Earth Power
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Ogerpon @ Choice Band
+Ability: Defiant
+Tera Type: Grass
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Ivy Cudgel
+- Knock Off
+- U-turn
+- Low Kick
+
+Garchomp @ Loaded Dice
+Ability: Rough Skin
+Tera Type: Ghost
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Swords Dance
+- Scale Shot
+- Earthquake
+- Dragon Tail
+
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+- Ice Beam
+
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+EVs: 248 HP / 232 SpD / 28 Spe
+Calm Nature
+IVs: 0 Atk
+- Flamethrower
+- Roost
+- Hurricane
+- Roar
+

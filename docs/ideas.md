@@ -12,24 +12,21 @@ What we tried to make the bot stronger, and what came of it. An idea is only swi
 | [Guide from people](experiments/2026-12-24-human-replays.md) | First look at what people would do | about 54% of 1,900 |
 | [Damage clues](damage-clues.md) | A hit that is too strong or too weak tells you about their set | much better guesses; 766 won, 672 lost, 2 tied |
 | [Strong teams only](experiments/2026-12-24-strong-teams.md) | A wacky team plays only if it beats all the strong ones | 293 of 500 against the old mix |
+| [A pool of its own teams](experiments/2026-12-24-team-pool.md) | Keep the best teams, change one thing at a time, and keep a change only if it clearly wins more | 557 of 1,000 against freshly built teams |
+| [Original teams](experiments/2026-12-24-original-teams.md) | Invent teams around rare Pokémon, and improve them before judging them | 550 of 1,000 against freshly built teams |
+| [Checking the rules against the real Showdown](showdown-rules.md) | Play the same turn in both games and see if it ends the same | 94.3% of turns were exactly the same, now 99.6%; 212 won, 170 lost, 3 tied |
 | More thinking time | 3 seconds per choice, or 8 on the ladder | twice the time wins about 60% |
 
 ## On, but the gain is not proven
 
 | Idea | In plain words | Result |
 | --- | --- | --- |
+| [Playstyles](experiments/2026-12-24-playstyles.md) | Build teams for every style, and practice against each as often as people bring it | 538 of 1,000, probably a small gain |
+| [Priority moves in the plan, and endgame numbers](experiments/2026-12-24-priority-and-endgames.md) | Know that Sucker Punch can finish a faster foe, and judge endgames with their own numbers | predicts winners clearly better, but 355 to 345 in matches |
+| [Better guesses for unusual Pokémon](experiments/2026-12-24-alpha-poke-lessons.md) | Handle Pokémon that are faster than their usual sets, or have no known sets | wrong speed guesses nearly gone; wins not tested |
 | [Remembering opponents](experiments/2026-12-24-opponent-memory.md) | Use what we saw in earlier games against them | 232 of 400 with it, 211 of 400 without |
 | [Ladder statistics for guesses](experiments/2026-12-24-guessing-and-tera.md) | Guess sets from what people really use | better guesses, but 106 of 200 games |
 | [Terastallizing later](experiments/2026-12-24-guessing-and-tera.md) | Save it for when it matters | 113 of 200 |
-
-## Finished, and coming with the next version
-
-These are finished, but not in the code here yet.
-
-| Idea | In plain words | Result |
-| --- | --- | --- |
-| [Playstyles](experiments/2026-12-24-playstyles.md) | Build teams for every style, and practice against each as often as people bring it | 538 of 1,000, probably a small gain |
-| Better guesses for unusual Pokémon | Handle Pokémon that are faster than their usual sets, or have no known sets | wrong speed guesses nearly gone in a check; no battles yet |
 
 ## Off: it didn't prove itself
 
@@ -41,6 +38,7 @@ These are finished, but not in the code here yet.
 | [Lessons from losses](lessons.md) | Correct the formula after each lost game | no gain; correcting the general numbers made the bot weaker |
 | [Hiding our surprises](experiments/2026-12-24-scouting.md) | Don't give away our own set too early | 253 to 257, and 250 to 282 with wacky teams |
 | [Extra time on close turns](experiments/2026-12-24-features-left-off.md) | Think longer when it matters, and look deeper near the end | 84 to 89 |
+| [Playing endgames out](experiments/2026-12-24-priority-and-endgames.md) | Near the end, quickly play the position on for ten turns | 199 won, 198 lost, 3 tied |
 | [Expecting mistakes](skill.md) | Judge how good the opponent is, and expect errors from weak ones | no gain in three matches |
 | [Expecting bold predictions](skill.md) | Prepare for players who predict a lot | helps only against somebody who really does |
 
@@ -51,15 +49,16 @@ These are finished, but not in the code here yet.
 | Pick the choice with the best chance to win instead of the most tried one | 48 of 100, no gain |
 | [Learn from people what a position is worth](experiments/2026-12-24-human-replays.md) | no gain; the bot's own games teach that better |
 | [Tournament teams](experiments/2026-12-24-tournament-data.md) as a second source for the team builder | no measurable gain, but the data is still used |
+| [Guess sets from the opponent's playstyle](experiments/2026-12-24-style-guesses.md) | not built: it could add about one point of win rate at most |
 | Choose a team for a known opponent | looked good at first (91 of 150), but a second test didn't confirm it |
 
 ## Looked at, but not used
 
 - **The Hellodex damage calculator** (part of the Showdex browser extension). It is built on Smogon's calculator, and our own formula gave the same damage in 39,728 of 39,732 new cases. [Why it wouldn't help](damage-clues.md#which-calculator).
-- **alpha-poke**, another bot. Its code is no longer public. A note about one of its losses pointed us to a similar gap in our own guesses, which is the last row under "coming with the next version".
+- **alpha-poke**, another bot. Its code is no longer public. A note about one of its losses pointed us to [a similar gap in our own guesses](experiments/2026-12-24-alpha-poke-lessons.md).
 
 ## Not finished
 
-- A lasting pool of the bot's own teams that improves with small, tested changes
-- Using the opponent's playstyle to guess their sets
-- Two fixes for [what went wrong in the lost ladder games](experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost), such as being too sure of winning near the end
+- Matches of the whole new version against the last download and against Foul Play
+- Testing on the ladder whether the endgame fixes help against the plans that [cost the bot its first ladder games](experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost)
+- Healing moves, such as Recover, in the long-term plan

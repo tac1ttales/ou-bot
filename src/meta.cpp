@@ -73,6 +73,7 @@ Meta::Meta(const Dex& dex, const std::string& dir) {
     const Json usage = Json::parseFile(dir + "/usage.json");
     for (const auto& [month, table] : usage.fields()) history_.push_back(readShares(table));
 
+    styles_ = loadStyles(dir + "/playstyles.json");
     loadTournaments(dex, dir + "/tournament.json");
     const Json sets = Json::parseFile(dir + "/sets.json");
     for (const auto& [id, list] : sets.fields())
@@ -86,26 +87,45 @@ Meta::Meta(const Dex& dex, const std::string& dir) {
     }
 }
 
+// Its name in the statistics, which count a Pokemon with its Mega Stone separately.
+static std::string usageIdOf(const Dex& dex, const std::string& species, const std::string& item, const std::string& otherwise) {
+    if (const ItemData* data = dex.item(item))
+        for (const auto& [from, to] : data->megas) if (from == species) return to;
+    return otherwise;
+}
+
 void Meta::addCandidate(const Dex& dex, const std::string& id, const Json& j) {
     const int index = dex.speciesIndex(id);
     if (index < 0) return;
     // The statistics list "Golisopod-Mega", but a team holds a Golisopod with the right stone.
     const std::string species = dex.species(index).isMega ? dex.species(index).megaFrom : id;
     Candidate c;
-    c.usageId = id;
-    if (const ItemData* item = dex.item(toId(j["items"][size_t{0}].asString())))
-        for (const auto& [from, to] : item->megas) if (from == species) c.usageId = to;
+    c.usageId = usageIdOf(dex, species, toId(j["items"][size_t{0}].asString()), id);
     const PokemonStats* stats = find(c.usageId);
     c.set = settle(dex, species, j, stats ? *stats : noStats);
     c.label = j["label"].asString();
     if (c.label.empty()) c.label = "from a tournament player";
     c.source = j["source"].asString();
+    if (c.set.moves.size() == 4) addSet(std::move(c));
+}
+
+// Different write-ups often settle on the same set; one copy is enough.
+int Meta::addSet(Candidate c) {
     std::vector<std::string> moves = c.set.moves;
     std::sort(moves.begin(), moves.end());
-    std::string key = species + c.set.item + c.set.ability + c.set.nature;
+    std::string key = c.set.species + c.set.item + c.set.ability + c.set.nature;
     for (const std::string& m : moves) key += "," + m;
-    // Different write-ups often settle on the same set; one copy is enough.
-    if (c.set.moves.size() == 4 && knownSets_.insert(key).second) candidates_.push_back(std::move(c));
+    const auto [it, isNew] = knownSets_.try_emplace(key, static_cast<int>(candidates_.size()));
+    if (isNew) candidates_.push_back(std::move(c));
+    return it->second;
+}
+
+int Meta::candidateFor(const Dex& dex, const FullSet& set, const std::string& source) {
+    Candidate c;
+    c.set = set;
+    c.usageId = usageIdOf(dex, set.species, set.item, set.species);
+    c.label = c.source = source;
+    return addSet(std::move(c));
 }
 
 // Tournament battles are few but well played, ladder battles are many but mixed.

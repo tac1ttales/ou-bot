@@ -2,12 +2,13 @@
 //
 // How it works, in four steps:
 //   1. Duel every known set against the most common Pokemon, one against one.
-//   2. Start from one Pokemon (the "star") and five random partners.
+//   2. Pick a playstyle and one Pokemon (the "star") for it, and add random partners.
 //   3. Keep swapping partners for whatever raises the team's score the most.
-//   4. Play practice battles against real teams (Smogon's samples and
-//      tournament teams) and keep the winners.
+//   4. Play practice battles against real teams (Smogon's samples and tournament
+//      teams), as many of each playstyle as people bring, and keep the winners.
 #pragma once
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,11 +35,15 @@ struct TeamScore {
     std::vector<std::string> problems;
 };
 
+// Practice battles against one playstyle.
+struct Tally { int games = 0; double wins = 0; };
+
 struct BuiltTeam {
     std::vector<int> members;     // indexes into Meta::candidates(); the star comes first
     TeamScore score;
     int practiceGames = 0;
     double practiceWins = 0;
+    std::array<Tally, kPlaystyles> against{};   // the same battles, by the opponent's playstyle
 };
 
 class TeamBuilder {
@@ -58,6 +63,17 @@ public:
                                      const std::function<void(int, int, int)>& onRound = {}) const;
 
     std::vector<FullSet> sets(const BuiltTeam& team) const;
+    Playstyle playstyle(const BuiltTeam& team) const { return playstyleOf(sim_.dex(), sets(team)); }
+    // The same team with one thing changed: another set for one Pokemon, or another Pokemon. ideas:
+    // sets that proved themselves on other teams; it often picks one of those. Unchanged when nothing fits.
+    std::vector<int> change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng) const;
+    // Duels the sets that were added to the metagame since the last time, so that they can be used.
+    void learnNewSets();
+    // The teams to practice against, in the order that meets every playstyle as often as people bring it.
+    struct Opponent { const SampleTeam* team; int style; };
+    const std::vector<Opponent>& opponents() const { return opponents_; }
+    // "best against stall (71%), worst against rain (40%)", from the practice battles
+    std::string record(const BuiltTeam& team) const;
     bool offMeta(int candidate) const;
     const std::vector<Threat>& threats() const { return threats_; }
     // How candidate c does against threat t: 0 loses, 1 wins.
@@ -68,7 +84,7 @@ public:
 private:
     struct Traits {               // facts about a candidate that scoring needs often
         std::string base;         // species without forme, for Species Clause
-        bool stealthRock = false, hazardRemoval = false, physical = false, special = false, choice = false, mega = false;
+        bool sturdy = false, bringsWeather = false, stealthRock = false, hazardRemoval = false, physical = false, special = false, choice = false, mega = false;
         double outspeeds = 0;     // share of the threats it is faster than
         std::array<int8_t, kTypeCount> weakness{};   // +1 weak, -1 resists, per attacking type
         double weight = 0;        // see PokemonStats
@@ -77,14 +93,27 @@ private:
     Traits describe(const Candidate& c) const;
     double duel(const FullSet& ours, const FullSet& theirs, uint64_t seed) const;
     double withEvidence(double duelResult, const Candidate& c, const Threat& t) const;
-    bool fits(const std::vector<int>& members, int slot, int candidate, Style style) const;
-    void improve(std::vector<int>& members, Style style) const;
+    // What a draft is aiming for. The first `core` members make the style work, so they always stay.
+    struct Plan {
+        Style style = Style::Strong;
+        int core = 1;
+        int fewestSturdy = 0, mostSturdy = 6;
+        bool noWeather = false;   // nobody may bring sun, rain or snow: that would be another style
+        int setter = -1;          // weather teams: who brings the weather. Only one Pokemon may
+    };
+    std::vector<Playstyle> stylesToDraft(int count) const;
+    bool startCore(std::optional<Playstyle> target, Plan& plan, std::vector<int>& members, std::vector<double>& starChance, Rng& rng) const;
+    bool legal(const std::vector<int>& members, int slot, int candidate) const;
+    bool fits(const std::vector<int>& members, int slot, int candidate, const Plan& plan) const;
+    double value(const std::vector<int>& members, const Plan& plan) const;
+    void improve(std::vector<int>& members, const Plan& plan) const;
+    void prepareOpponents();
     double partnership(int a, int b) const;
 
     const Simulator& sim_;
     const Meta& meta_;
     int threads_;
-    std::vector<const SampleTeam*> opponents_;   // for practice battles
+    std::vector<Opponent> opponents_;            // for practice battles, in the order we meet them
     std::vector<Threat> threats_;
     std::vector<Traits> traits_;
     std::vector<double> matchups_;

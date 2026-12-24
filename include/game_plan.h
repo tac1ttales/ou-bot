@@ -15,7 +15,8 @@
 class GamePlan {
 public:
     // Compares the two teams as they are in this position. Takes well under a millisecond.
-    GamePlan(const Dex& dex, const State& start);
+    // priority: whether a slower Pokemon can finish a duel with a move that goes first, such as Bullet Punch.
+    GamePlan(const Dex& dex, const State& start, bool priority = true);
 
     // The long-term facts about a position from the same battle, one per side.
     struct Facts {
@@ -57,6 +58,9 @@ private:
         int count = 0;
     };
 
+    // [used its gimmick since][target used its gimmick since][kind][target]
+    using Damage = std::array<std::array<std::array<Six, 2>, 2>, 2>;
+
     Shape shapeOf(const State& s, int side) const;
     // What a fighter takes from each foe per turn, as a share of the foe's full HP.
     Six damagePerTurn(int side, int slot, const Shape& me, const Shape& them, const std::array<float, 2>& boost) const;
@@ -65,12 +69,17 @@ private:
     void damageTable(int side, const Shape& me, const Shape& them, std::array<Six, 6>& out) const;
     // The row of a fighter that uses its boosting move first.
     Six afterSetup(int side, int slot, const Shape& me, const Shape& them) const;
+    // What the best move with priority takes from each foe. All 0 without such a move.
+    Six quickDamage(int side, int slot, const Shape& me, const Shape& them, const std::array<float, 2>& boost) const;
 
     const Dex& dex_;
     std::array<std::array<Fighter, 6>, 2> fighters_{};
     // Usual damage per turn of the best move, before boosts:
-    // [attacking side][attacker][used its gimmick since][target used its gimmick since][kind][target]
-    std::array<std::array<std::array<std::array<std::array<Six, 2>, 2>, 2>, 6>, 2> damage_{};
+    // [attacking side][attacker], and then see Damage
+    std::array<std::array<Damage, 6>, 2> damage_{};
+    std::array<std::array<Damage, 6>, 2> quick_{};     // the same for moves with priority
+    std::array<std::array<bool, 6>, 2> hasQuick_{};
+    bool anyQuick_ = false;
     // Prepared for the position at the start, without boosts: [side][ours][theirs]
     std::array<std::array<Six, 6>, 2> prepared_{}, preparedSetup_{};
 };

@@ -8,6 +8,7 @@
 
 #include "json.h"
 #include "set_predictor.h"
+#include "style_stats.h"
 
 // How often something is chosen, from 0 to 1, by id. {"leftovers": 0.33, ...}
 using Shares = std::map<std::string, double, std::less<>>;
@@ -50,16 +51,21 @@ public:
     const std::vector<std::string>& bannedSince() const { return banned_; }
 
     const std::vector<Candidate>& candidates() const { return candidates_; }
+    // The number of this set among the candidates. A set we don't know yet is added at the end.
+    int candidateFor(const Dex& dex, const FullSet& set, const std::string& source);
     const std::vector<SampleTeam>& sampleTeams() const { return sampleTeams_; }
     // Teams from tournaments; empty until scripts/update_tournaments.js has run.
     const std::vector<SampleTeam>& tournamentTeams() const { return tournamentTeams_; }
     int tournamentSides() const { return tournamentSides_; }   // how many teams the tournament numbers count
+    // Which playstyles people bring, and which win. Empty until "metatool styles" has measured it.
+    const StyleStats& styles() const { return styles_; }
     // The set that looks most like what people actually bring. Null when no set is known.
     const Candidate* typicalSet(std::string_view id) const;
     std::string abilityName(const std::string& id) const;
 
 private:
     void addCandidate(const Dex& dex, const std::string& id, const Json& set);
+    int addSet(Candidate c);
     void loadTournaments(const Dex& dex, const std::string& path);
     double howCommon(const Candidate& c) const;
 
@@ -69,8 +75,9 @@ private:
     std::vector<Shares> history_;   // one table per month, oldest first
     std::vector<Candidate> candidates_;
     std::vector<SampleTeam> sampleTeams_, tournamentTeams_;
-    std::set<std::string> knownSets_;   // to skip sets we already have
+    std::map<std::string, int> knownSets_;   // to skip sets we already have; the number is the candidate's
     int tournamentSides_ = 0;
+    StyleStats styles_;
     std::map<std::string, std::string> abilityNames_;
 };
 

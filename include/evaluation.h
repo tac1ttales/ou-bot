@@ -5,6 +5,7 @@
 // `oubot train` (trainer.h) improves them from the results of many battles.
 #pragma once
 #include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,11 @@ void saveWeights(const std::string& path, const Weights& weights, const std::str
 // "hand", a file name, or "learned": the result of your own oubot train if there is one, and
 // otherwise what came with the code. format: "gen9ou" and so on.
 Weights chooseWeights(const std::string& spec, const std::string& format);
+
+// The weights for the end of a battle that came with the code, or null when this format has none.
+std::shared_ptr<const Weights> loadLateWeights(const std::string& format);
+// How much the late weights count with this many Pokemon left in total: fully from 6 down, not at all from 9 up.
+constexpr double lateShare(int alive) { return alive <= 6 ? 1 : alive >= 9 ? 0 : (9 - alive) / 3.0; }
 
 // Estimated chance that side 0 wins, between 0 and 1. A lead of 100 points, one healthy
 // Pokemon, moves the odds more when scale is small.

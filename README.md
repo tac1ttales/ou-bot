@@ -16,6 +16,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | C++ bot that finishes local OU battles | Done |
 | Win rates against simple bots | Done |
 | Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md) |
+| Its own teams | A pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
 | Battles against Foul Play, a strong open bot | Ahead: 67 won and 33 lost with the newest version tested |
 | Battles against Kakuna, a large neural network | Ahead: 69 won and 31 lost |
 | Learns from its own games | Done, see [training](docs/training.md) |
@@ -66,7 +67,8 @@ cd build && ctest && cd ..                                # tests, a few seconds
 ./build/oubot arena --games 10 --logs logs                # against a simple bot
 ./build/oubot arena --vs search --games 100 --parallel 5 --threads 1 --ms 300 --logs data1
 ./build/oubot accept                                      # play it yourself in a browser
-./build/oubot accept --style wacky                        # with odd teams; normally it relies on strong ones
+./build/oubot accept --style wacky                        # build odd teams and play with those
+./build/oubot grow                                        # improve its own teams, see docs/meta-teams.md
 ./build/oubot train                                       # play nonstop and improve, see docs/training.md
 ./build/advisor                                           # move advice for a battle you play yourself
 ./build/oubot ladder --games 3                             # rated games, local unless you say otherwise
@@ -74,9 +76,9 @@ cd build && ctest && cd ..                                # tests, a few seconds
 node scripts/make_replay.js replay.html logs/*.log        # watch saved battles
 ```
 
-ou-bot builds its own teams from last month's Smogon statistics when it starts, which
-can take a minute or two. [docs/meta-teams.md](docs/meta-teams.md) explains how.
-Add `--team teams/balance.txt` to skip that and use a fixed team.
+In Gen 9 OU, ou-bot plays with [its own pool of teams](docs/meta-teams.md#teams-that-get-better-the-pool) in `teams/pool`.
+Without a pool, or with `--team build`, it builds new teams from last month's Smogon statistics when it
+starts, which can take a minute or two. `--team teams/balance.txt` uses a fixed team.
 
 `./build/oubot` without a command lists every option. The code also builds for Windows
 with MinGW, but that version has not been run yet.
@@ -121,6 +123,8 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `src/play_reader.cpp`, `src/skill.cpp` | judges how well the opponent plays; see [docs/skill.md](docs/skill.md) |
 | `src/opponent_memory.cpp` | remembers opponents and recognizes teams; see [docs/memory.md](docs/memory.md) |
 | `src/meta.cpp`, `src/teambuilder.cpp`, `src/own_teams.cpp` | reads what people play and builds teams for it |
+| `src/playstyle.cpp`, `src/style_stats.cpp` | names the playstyle of a team, and counts what people play |
+| `src/team_pool.cpp` | keeps the bot's own teams and improves them |
 | `src/log_reader.cpp`, `src/advisor.cpp` | suggests moves for a battle you play yourself; see [docs/advisor.md](docs/advisor.md) |
 | `src/trainer.cpp` | plays nonstop to find better numbers for `evaluation.cpp`; see [docs/training.md](docs/training.md) |
 | `src/network.cpp`, `src/network_trainer.cpp` | a small neural network that can judge positions instead; off, see [docs/network.md](docs/network.md) |
@@ -136,7 +140,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
   60.9% instead of 58.3% on tournament teams). In 200 games between the two versions it won 106,
   which is too close to call.
 - Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
-- The simulator is simplified. Rare abilities and moves are missing or approximate.
+- The simulator is simplified. In a test, [99.6% of turns](docs/showdown-rules.md) ended exactly as on Showdown. Some rare abilities and moves are missing.
 - It can be too sure of winning near the end of a battle. It lost 3 of the 15 ladder games in which it
   [said 95% or more](docs/experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost) at least four turns before the end.
 - How good a position is comes from a formula with about 50 numbers. The numbers are learned from
@@ -158,6 +162,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | [Training](docs/training.md) | How do I let it play nonstop and improve? |
 | [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
+| [Battle rules](docs/showdown-rules.md) | Does the bot know Showdown's rules, and how is that checked? |
 | [Opponent memory](docs/memory.md) | What does it remember about players, and does that help? |
 | [The advisor](docs/advisor.md) | How do I get move suggestions, and when may I use them? |
 | [Champions OU](docs/champions-ou.md) | How does Champions differ from Gen 9 OU? |
@@ -166,7 +171,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 
 ## Playing fair
 
-Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder` or `challenge` with `--public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
+Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder`, `challenge` or `accept` with `--public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
 
 The [advisor](docs/advisor.md) is for unrated games against a friend who knows about it and agrees. It is never for the ladder, tournaments or strangers. It only reads text that you paste, and has no connection to Showdown.
 

@@ -1,7 +1,5 @@
 # 2026-12-24: Do teams get better when the builder knows about playstyles?
 
-> **Coming with the next version.** This is finished and tested, but the code in this repository does not have it yet.
-
 ## Setup
 
 - **Question:** the builder now drafts teams for every playstyle and practises against as many teams of each style as people bring. Does that win more?

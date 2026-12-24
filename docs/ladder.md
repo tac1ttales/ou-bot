@@ -100,6 +100,36 @@ the bot Pokérus wrote that `fluttermanemain` is
 - `--games`, `--pause`, `--ms`, `--logs` and `--memory` work as in the table above. The games are saved in
   `logs/ladder` too, with the source `public challenge`. Your rating doesn't change.
 
+## Let anyone challenge the bot
+
+With `accept --public yes`, the bot waits online and anybody on Showdown can challenge it to an unrated
+Gen 9 OU game. They don't need `/allowbots`, which is only for the ladder:
+
+```
+./build/oubot accept --public yes --registered yes --name YOUR_BOT_NAME
+```
+
+It stays open until you press Ctrl+C. The same account can't be logged in twice, so to play rated games
+at the same time, open the ladder to challengers instead:
+
+```
+./build/oubot ladder --public yes --registered yes --name YOUR_BOT_NAME --challenges yes --parallel 3 --games 0
+```
+
+`--games 0` means until Ctrl+C. Challengers go first: when all places are taken by games and a search, the
+bot takes the search back and plays the challenger.
+
+What to tell people: **"Search for the user YOUR_BOT_NAME on Showdown, click Challenge, choose [Gen 9] OU and
+one of your teams."** It only works while the program runs, and your laptop is awake.
+
+- It plays at most `--parallel` games at once (3 for `accept`, at most 5), and one at a time with each person.
+- It refuses other formats, custom rules, and challenges when it is full or stopping. It sends the person a
+  private message with the reason, at most once a minute.
+- It starts at most 10 games and searches in 3 minutes, because Showdown stops at 12. More challengers wait a moment.
+- It turns the battle clock on, so somebody who walks away doesn't block a place for long.
+- The games are saved in `logs/ladder` with the source `public accept`. Your rating doesn't change.
+- `accept --parallel 3` without `--public yes` does the same on your local server.
+
 ## The data it saves
 
 Every finished game adds to the folder. `accept` and `challenge` save the same files, and `arena` does when
@@ -158,5 +188,9 @@ The code is in `src/login.cpp` (this exchange), `src/connection.cpp` (encryption
 ## What has been tested
 
 Rated games, wrong passwords, untrusted servers, dropped connections and stopping were tested on
-a local copy of the public setup, with real signed logins. It has **not** played on the public
-server yet. The first game there is the real test, so watch it.
+a local copy of the public setup, with real signed logins. Rated games have
+also been played on the public server: 31 on 2026-12-24.
+
+Open challenges were tested on the same kind of copy on 2026-12-24, with Showdown's limits on: several
+people at once, wrong formats, custom rules, a challenge taken back, a full bot, stopping, ladder searches at the
+same time, and connections that broke or went dead before, during and after accepting. Not yet in public.

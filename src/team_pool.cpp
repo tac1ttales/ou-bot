@@ -1,0 +1,557 @@
+#include "team_pool.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <numeric>
+#include <set>
+#include <thread>
+
+#include "mastery.h"
+#include "teambuilder.h"
+#include "teams.h"
+
+// ---------------------------------------------------------------- settings
+
+constexpr size_t kMostShared = 3;       // Pokemon that two teams of the pool may have in common
+constexpr size_t kMostWithOne = 4;      // teams of the pool that may have the same Pokemon
+constexpr double kProof = 2;            // how sure we must be that a change helps, in standard errors
+constexpr double kTooFarBehind = 0.08;  // a team this much weaker than the best one leaves
+constexpr size_t kFewestTeams = 6;      // but this many always stay, because fewer are easy to predict
+constexpr size_t kMostVariants = 2;     // per team
+constexpr double kRealDoubt = 100;      // real games before we believe half of what they say
+constexpr double kNewTeams = 0.25;      // share of completely new teams among the ones we try
+constexpr double kNewSets = 0.3;        // share of changes that make up a set nobody has written down
+
+// For inventing original teams.
+constexpr int kInventEvery = 4;         // rounds; the others improve the pool
+constexpr size_t kIdeas = 32;           // teams per generation
+constexpr size_t kSurvivors = 8;        // that go on to the next one
+constexpr int kGenerations = 6;
+constexpr int kIdeaGames = 60;          // per team and generation
+constexpr size_t kMostKnown = 3;        // Pokemon an original team may share with any team we know, ours included
+
+double PoolTeam::luck() const { return games ? std::sqrt(practice() * (1 - practice()) / games) : 0.5; }
+double PoolTeam::strength() const { return practice() + realSurprise / (realGames + kRealDoubt); }
+
+// ---------------------------------------------------------------- the folder
+
+static std::string quoted(const std::string& text) {
+    std::string out = "\"";
+    for (const char c : text) if (c != '"' && c != '\\' && static_cast<unsigned char>(c) >= 32) out += c;
+    return out + "\"";
+}
+
+static std::string variantName(const std::string& name, size_t i) { return name + "_" + static_cast<char>('b' + i); }
+
+std::vector<PoolTeam> loadPool(const std::string& folder) {
+    std::vector<PoolTeam> pool;
+    if (!std::filesystem::exists(folder + "/pool.json")) return pool;
+    const Json json = Json::parseFile(folder + "/pool.json");
+    for (const Json& j : json["teams"].items()) {
+        PoolTeam t;
+        t.name = j["name"].asString();
+        t.origin = j["origin"].asString();
+        t.games = j["games"].asInt();
+        t.wins = j["wins"].asNumber();
+        const std::string file = folder + "/" + t.name + ".txt";
+        if (!std::filesystem::exists(file)) continue;      // somebody deleted this team
+        t.sets = loadTeam(file);
+        for (size_t i = 0; i < kMostVariants; i++)
+            if (const std::string other = folder + "/" + variantName(t.name, i) + ".txt"; std::filesystem::exists(other)) t.variants.push_back(loadTeam(other));
+        pool.push_back(std::move(t));
+    }
+    return pool;
+}
+
+// field: a short text that changes when the opponents do, so that old results can be thrown away.
+static void savePool(const std::string& folder, const std::vector<PoolTeam>& pool, const std::string& field, const Dex& dex, const Meta& meta) {
+    std::filesystem::create_directories(folder);
+    std::set<std::string> written;
+    auto write = [&](const std::string& name, const Team& team) {
+        std::ofstream(folder + "/" + name + ".txt") << exportTeam(dex, meta, team);
+        written.insert(name + ".txt");
+    };
+    // First under another name: a stop in the middle must not leave half a file.
+    std::ofstream out(folder + "/pool.new");
+    out << "{\"field\":" << quoted(field) << ",\n\"teams\":[";
+    for (size_t i = 0; i < pool.size(); i++) {
+        const PoolTeam& t = pool[i];
+        write(t.name, t.sets);
+        for (size_t v = 0; v < t.variants.size(); v++) write(variantName(t.name, v), t.variants[v]);
+        char numbers[64];
+        std::snprintf(numbers, sizeof numbers, ",\"games\":%d,\"wins\":%.1f", t.games, t.wins);
+        out << (i ? ",\n" : "\n") << "{\"name\":" << quoted(t.name) << ",\"origin\":" << quoted(t.origin) << numbers << "}";
+    }
+    out << "\n]}\n";
+    out.close();
+    std::filesystem::rename(folder + "/pool.new", folder + "/pool.json");
+    // Teams that left the pool are kept, in case you miss one.
+    std::vector<std::filesystem::path> gone;
+    for (const auto& entry : std::filesystem::directory_iterator(folder))
+        if (entry.path().extension() == ".txt" && !written.count(entry.path().filename().string())) gone.push_back(entry.path());
+    std::filesystem::create_directories(folder + "/retired");
+    for (const auto& path : gone) std::filesystem::rename(path, folder + "/retired/" + path.filename().string());
+}
+
+// ---------------------------------------------------------------- real games
+
+void countRealGames(const Dex& dex, const std::string& folder, std::vector<PoolTeam>& pool) {
+    for (PoolTeam& t : pool) { t.realGames = 0; t.realSurprise = 0; }
+    if (folder.empty() || !std::filesystem::exists(folder)) return;
+    std::map<std::vector<std::string>, PoolTeam*> bySpecies;
+    for (PoolTeam& t : pool) bySpecies[speciesOf(dex, t.sets)] = &t;
+    struct Game { PoolTeam* team; double result, expected; };
+    std::vector<Game> games;
+    double results = 0, unrated = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
+        if (entry.path().filename() != "games.jsonl") continue;
+        std::ifstream in(entry.path());
+        for (std::string line; std::getline(in, line);) {
+            if (line.empty() || line.back() != '}') continue;       // cut off by a stop
+            const Json j = Json::parse(line);
+            // In the arena the bot plays itself, which practice already covers.
+            if (j["format"].asString() != dex.rules().format || j["source"].asString().starts_with("arena")) continue;
+            std::vector<std::string> species;
+            for (const std::string& mon : splitString(j["team"].asString(), ']')) {   // packed: name|species|item|...
+                const auto parts = splitString(mon, '|');
+                const int index = parts.size() < 2 ? -1 : dex.speciesIndex(toId(parts[1].empty() ? parts[0] : parts[1]));
+                if (index >= 0) species.push_back(dex.species(index).base);
+            }
+            std::sort(species.begin(), species.end());
+            const auto found = bySpecies.find(species);
+            if (found == bySpecies.end()) continue;
+            const double ours = j["rating_before"].asNumber(), theirs = j["opponent_rating"].asNumber(), result = j["result"].asNumber(0.5);
+            const double expected = ours > 0 && theirs > 0 ? 1 / (1 + std::pow(10, (theirs - ours) / 400)) : -1;
+            if (expected < 0) { results += result; unrated++; }
+            games.push_back({found->second, result, expected});
+        }
+    }
+    for (const Game& g : games) {
+        g.team->realGames++;
+        g.team->realSurprise += g.result - (g.expected >= 0 ? g.expected : results / unrated);
+    }
+}
+
+// ---------------------------------------------------------------- growing
+
+namespace {
+
+// A team that wants to join. `rival` is the pool team whose place it would take.
+struct Entrant {
+    std::vector<int> members;     // candidates of the metagame
+    std::string origin;
+    int rival = -1;
+    double wins = 0, rivalWins = 0;
+    int games = 0;
+    bool onlyOneSet = false;      // the same six Pokemon as the rival
+    bool mayJoin = true;          // false: too much like several teams of the pool, so this is only a test
+    double lead() const { return games ? (wins - rivalWins) / games : 0; }
+};
+
+class Grower {
+public:
+    Grower(const Simulator& sim, const GrowOptions& o)
+        : sim_(sim), o_(o), rng_(o.seed), meta_(sim.dex(), "data/meta/" + std::string(sim.dex().rules().format)), pool_(loadPool(o.folder)) {
+        if (pool_.empty() && std::filesystem::exists(o.folder) && !std::filesystem::is_empty(o.folder))
+            throw std::runtime_error(o.folder + " has files but no pool in it. Choose an empty or new folder");
+        // The builder only knows the sets that exist when it starts, so add ours and the published ones first.
+        for (PoolTeam& t : pool_) membersOf(t.sets, "our pool");
+        for (size_t i = 1; i <= kSurvivors; i++)
+            if (const std::string file = o.folder + "/ideas/idea_" + std::to_string(i) + ".txt"; std::filesystem::exists(file)) inventions_.push_back(membersOf(loadTeam(file), "our own idea"));
+        for (const SampleTeam& t : meta_.sampleTeams()) published_.push_back({membersOf(t.pokemon, "sample team"), "published by " + t.author});
+        for (const SampleTeam& t : meta_.tournamentTeams())
+            if (t.exact) published_.push_back({membersOf(t.pokemon, "tournament"), "published by " + (t.author.empty() ? "a tournament player" : t.author)});
+        say("Duelling " + std::to_string(meta_.candidates().size()) + " sets against the most used Pokemon...");
+        builder_ = std::make_unique<TeamBuilder>(sim, meta_, o.threads);
+        // Every fifth opponent is kept for exams. Players copy each other, so what counts is the six Pokemon.
+        std::map<std::vector<std::string>, bool> forExams;
+        for (const auto& opponent : builder_->opponents()) {
+            const auto [it, isNew] = forExams.try_emplace(speciesOf(sim.dex(), opponent.team->pokemon), forExams.size() % 5 == 4);
+            (it->second ? examField_ : practiceField_).push_back(opponent.team);
+        }
+        if (examField_.empty()) throw std::runtime_error("no teams to play against in data/meta/" + std::string(sim.dex().rules().format));
+        field_ = meta_.month() + ", " + std::to_string(forExams.size()) + " different teams, playstyles until " + meta_.styles().to;
+    }
+
+    void run() {
+        if (pool_.empty()) start();
+        else if (Json::parseFile(o_.folder + "/pool.json")["field"].asString() != field_) {
+            say("The metagame has moved on, so every team takes a new exam.");
+            std::vector<Team> teams;
+            for (const PoolTeam& t : pool_) teams.push_back(t.sets);
+            const std::vector<double> wins = play(teams, o_.examGames, examField_);
+            if (stopped()) return;
+            for (size_t i = 0; i < pool_.size(); i++) { pool_[i].games = o_.examGames; pool_[i].wins = wins[i]; }
+        }
+        for (int round = 1; !stopped() && (!o_.rounds || round <= o_.rounds); round++) {
+            countRealGames(sim_.dex(), o_.games, pool_);
+            const bool done = o_.onlyInvent || round % kInventEvery == 0 ? invent(round) : tryChanges(round);
+            if (done) cleanUp();
+            if (!pool_.empty()) savePool(o_.folder, pool_, field_, sim_.dex(), meta_);
+        }
+    }
+
+private:
+    bool stopped() const { return o_.stopping && o_.stopping(); }
+    void say(const std::string& text) const { if (o_.say) o_.say(text); }
+
+    std::vector<int> membersOf(const Team& team, const std::string& source) {
+        std::vector<int> out;
+        for (const FullSet& set : team) out.push_back(meta_.candidateFor(sim_.dex(), set, source));
+        return out;
+    }
+    Team setsOf(const std::vector<int>& members) const {
+        Team out;
+        for (int c : members) out.push_back(meta_.candidates()[c].set);
+        return out;
+    }
+
+    // Each team plays the same battles: the same opponents and the same luck of the draw. Returns the wins.
+    std::vector<double> play(const std::vector<Team>& teams, int games, const std::vector<const SampleTeam*>& field) {
+        const uint64_t seed = rng_.next();
+        const size_t first = static_cast<size_t>(rng_.below(static_cast<int>(field.size())));
+        std::vector<double> results(teams.size() * static_cast<size_t>(games));
+        std::atomic<size_t> next{0};
+        auto work = [&] {
+            for (size_t job; !stopped() && (job = next++) < results.size();) {
+                const size_t game = job % static_cast<size_t>(games);
+                results[job] = masteryGame(sim_, teams[job / static_cast<size_t>(games)], field[(first + game) % field.size()]->pokemon, nullptr, o_.search, seed + game, o_.sets);
+            }
+        };
+        std::vector<std::thread> threads;
+        for (int i = 1; i < o_.threads; i++) threads.emplace_back(work);
+        work();
+        for (std::thread& t : threads) t.join();
+        std::vector<double> wins(teams.size(), 0);
+        for (size_t job = 0; job < results.size(); job++) wins[job / static_cast<size_t>(games)] += results[job];
+        return wins;
+    }
+
+    // How many Pokemon two teams share.
+    size_t shared(const Team& a, const Team& b) const {
+        const auto x = speciesOf(sim_.dex(), a), y = speciesOf(sim_.dex(), b);
+        std::vector<std::string> both;
+        std::set_intersection(x.begin(), x.end(), y.begin(), y.end(), std::back_inserter(both));
+        return both.size();
+    }
+
+    // Would some Pokemon be on too many teams? leaving: the team that makes room, or -1.
+    bool tooCommon(const Team& team, int leaving) const {
+        std::map<std::string, size_t> teams;
+        for (size_t i = 0; i < pool_.size(); i++)
+            if (static_cast<int>(i) != leaving) for (const std::string& species : speciesOf(sim_.dex(), pool_[i].sets)) teams[species]++;
+        const auto ours = speciesOf(sim_.dex(), team);
+        return std::any_of(ours.begin(), ours.end(), [&](const std::string& species) { return teams[species] >= kMostWithOne; });
+    }
+
+    std::string newName(const Team& team) const {
+        const std::string star = team[0].species;
+        for (int number = 1;; number++) {
+            const std::string name = number == 1 ? star : star + "_" + std::to_string(number);
+            const bool taken = std::any_of(pool_.begin(), pool_.end(), [&](const PoolTeam& t) { return t.name == name; });
+            if (!taken && !std::filesystem::exists(o_.folder + "/" + name + ".txt") && !std::filesystem::exists(o_.folder + "/retired/" + name + ".txt")) return name;
+        }
+    }
+
+    // The first pool: built and published teams play a knockout, and the best different ones stay.
+    void start() {
+        std::vector<Entrant> field;
+        for (const BuiltTeam& t : builder_->build(Style::Strong, 48, rng_.next())) field.push_back({t.members, "built"});
+        for (const auto& [members, origin] : published_) field.push_back({members, origin});
+        say("Starting a new pool from " + std::to_string(field.size()) + " teams: 48 built, the rest published by good players.");
+        for (int games = o_.practiceGames; field.size() > 3 * static_cast<size_t>(o_.size); games *= 2) {
+            std::vector<Team> teams;
+            for (const Entrant& e : field) teams.push_back(setsOf(e.members));
+            const std::vector<double> wins = play(teams, games, practiceField_);
+            if (stopped()) return;
+            for (size_t i = 0; i < field.size(); i++) { field[i].wins += wins[i]; field[i].games += games; }
+            std::stable_sort(field.begin(), field.end(), [](const Entrant& a, const Entrant& b) { return a.wins > b.wins; });
+            field.resize(std::max<size_t>(3 * static_cast<size_t>(o_.size), field.size() / 2));
+        }
+        std::vector<Team> teams;
+        for (const Entrant& e : field) teams.push_back(setsOf(e.members));
+        const std::vector<double> wins = play(teams, o_.examGames, examField_);
+        if (stopped()) return;
+        std::vector<size_t> order(field.size());
+        std::iota(order.begin(), order.end(), size_t{0});
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return wins[a] > wins[b]; });
+        for (size_t i : order) {
+            if (pool_.size() >= static_cast<size_t>(o_.size)) break;
+            if (std::any_of(pool_.begin(), pool_.end(), [&](const PoolTeam& t) { return shared(t.sets, teams[i]) > kMostShared; }) || tooCommon(teams[i], -1)) continue;
+            PoolTeam t;
+            t.name = newName(teams[i]);
+            t.origin = field[i].origin;
+            t.sets = teams[i];
+            t.games = o_.examGames;
+            t.wins = wins[i];
+            pool_.push_back(std::move(t));
+        }
+        for (const PoolTeam& t : pool_) say("  " + describe(t));
+        savePool(o_.folder, pool_, field_, sim_.dex(), meta_);
+    }
+
+    std::string describe(const PoolTeam& t) const {
+        char text[160];
+        std::snprintf(text, sizeof text, "%s (%s, %s): won %.1f%% of %d exam battles", t.name.c_str(), playstyleName(playstyleOf(sim_.dex(), t.sets)), t.origin.c_str(), 100 * t.practice(), t.games);
+        std::string out = text;
+        if (t.realGames) { std::snprintf(text, sizeof text, ", %+.1f wins above what we expected in %d real ones", t.realSurprise, t.realGames); out += text; }
+        return out;
+    }
+
+    // "Zapdos instead of Kyurem", or "Zapdos with another set"
+    std::string difference(const Team& before, const Team& after) const {
+        const Dex& dex = sim_.dex();
+        auto name = [&](const FullSet& s) { return dex.species(dex.speciesIndex(s.species)).name; };
+        for (size_t i = 0; i < before.size(); i++)
+            if (packTeam(dex, {before[i]}) != packTeam(dex, {after[i]}))
+                return before[i].species == after[i].species ? name(after[i]) + " with another set" : name(after[i]) + " instead of " + name(before[i]);
+        return "nothing changed";
+    }
+
+    int weakest() const {
+        return static_cast<int>(std::min_element(pool_.begin(), pool_.end(), [](const PoolTeam& a, const PoolTeam& b) { return a.strength() < b.strength(); }) - pool_.begin());
+    }
+
+    // Sets `rival` to the place this team could take. False when it is too much like several others.
+    bool findPlace(Entrant& e) const {
+        const Team sets = setsOf(e.members);
+        for (size_t i = 0; i < pool_.size(); i++) {
+            if (static_cast<int>(i) == e.rival || shared(pool_[i].sets, sets) <= kMostShared) continue;
+            if (e.rival >= 0) return false;
+            e.rival = static_cast<int>(i);
+        }
+        if (e.rival < 0) e.rival = weakest();
+        return !tooCommon(sets, e.rival);
+    }
+
+    // ---------------------------------------------------------------- new ideas
+
+    // A set nobody has written down: another item, move or Tera type that some players do use.
+    FullSet newSet(FullSet set) {
+        const PokemonStats* stats = meta_.find(set.species);
+        if (!stats) return set;
+        const Dex& dex = sim_.dex();
+        // Rare choices get a fair chance too, so the square root of how often people take them.
+        auto pick = [&](const Shares& shares, auto allowed) {
+            double total = 0;
+            for (const auto& [id, share] : shares) if (allowed(id)) total += std::sqrt(share);
+            double left = rng_.unit() * total;
+            for (const auto& [id, share] : shares) if (allowed(id) && (left -= std::sqrt(share)) <= 0) return id;
+            return std::string();
+        };
+        const int part = rng_.below(3);
+        if (part == 0) {
+            // Masks and Mega Stones belong to their Pokemon.
+            const ItemData* now = dex.item(set.item);
+            if (now && (!now->users.empty() || !now->megas.empty())) return set;
+            const std::string item = pick(stats->items, [&](const std::string& id) { const ItemData* i = dex.item(id); return id != set.item && i && i->users.empty() && i->megas.empty(); });
+            if (!item.empty()) set.item = item;
+        } else if (part == 1) {
+            const std::string move = pick(stats->moves, [&](const std::string& id) { return dex.moveIndex(id) >= 0 && std::find(set.moves.begin(), set.moves.end(), id) == set.moves.end(); });
+            if (!move.empty()) set.moves[static_cast<size_t>(rng_.below(static_cast<int>(set.moves.size())))] = move;
+        } else {
+            const std::string tera = pick(stats->tera, [&](const std::string& id) { return typeFromName(id) != Type::None && typeFromName(id) != set.tera; });
+            if (!tera.empty()) set.tera = typeFromName(tera);
+        }
+        // An Assault Vest forbids status moves.
+        if (set.item == "assaultvest")
+            for (const std::string& id : set.moves) if (dex.move(dex.moveIndex(id)).category == Category::Status) set.item = "leftovers";
+        return set;
+    }
+
+    // One set or Pokemon different. Sometimes the new set is one that nobody has written down.
+    std::vector<int> changed(const std::vector<int>& members, const std::vector<int>& ideas) {
+        if (rng_.unit() >= kNewSets) return builder_->change(members, ideas, rng_);
+        std::vector<int> out = members;
+        int& member = out[static_cast<size_t>(rng_.below(static_cast<int>(out.size())))];
+        const FullSet before = meta_.candidates()[static_cast<size_t>(member)].set, after = newSet(before);
+        if (packTeam(sim_.dex(), {before}) == packTeam(sim_.dex(), {after})) return members;
+        if (sim_.dex().rules().max_same_item && before.item != after.item) return members;     // could break the item clause
+        member = meta_.candidateFor(sim_.dex(), after, "our own idea");
+        builder_->learnNewSets();
+        return out;
+    }
+
+    // The most Pokemon this team shares with any team that people brought or published, or with
+    // our own pool. An idea that joined the pool is not a new idea any more.
+    size_t mostKnown(const Team& team) const {
+        size_t most = 0;
+        for (const auto* field : {&practiceField_, &examField_}) for (const SampleTeam* known : *field) most = std::max(most, shared(team, known->pokemon));
+        for (const PoolTeam& t : pool_) most = std::max(most, shared(team, t.sets));
+        return most;
+    }
+
+    // Looks for a strong team that nobody has thought of. Changing a good team step by step rarely
+    // gets there, because the first steps away from it lose. So original teams grow up among
+    // themselves: many start around unusual Pokemon, the best ones have changed copies, and only
+    // the best team after several generations is compared with the pool.
+    bool invent(int round) {
+        struct Idea { std::vector<int> members; double wins = 0; int games = 0; double rate() const { return games ? wins / games : 0; } };
+        std::vector<Idea> ideas;
+        const auto original = [&](const std::vector<int>& members) { return mostKnown(setsOf(members)) <= kMostKnown; };
+        for (const std::vector<int>& members : inventions_) if (original(members)) ideas.push_back({members});      // go on where we stopped
+        const auto isNew = [&](const std::vector<int>& members) { return std::none_of(ideas.begin(), ideas.end(), [&](const Idea& i) { return i.members == members; }); };
+        for (int attempt = 0; attempt < 10 && ideas.size() < kIdeas; attempt++)
+            for (const BuiltTeam& t : builder_->build(Style::Wacky, static_cast<int>(kIdeas), rng_.next()))
+                if (ideas.size() < kIdeas && original(t.members) && isNew(t.members)) ideas.push_back({t.members});
+
+        for (int generation = 1; !ideas.empty(); generation++) {
+            std::vector<Team> teams;
+            for (const Idea& i : ideas) teams.push_back(setsOf(i.members));
+            const std::vector<double> wins = play(teams, kIdeaGames, practiceField_);
+            if (stopped()) return false;
+            for (size_t i = 0; i < ideas.size(); i++) { ideas[i].wins += wins[i]; ideas[i].games += kIdeaGames; }
+            std::stable_sort(ideas.begin(), ideas.end(), [](const Idea& a, const Idea& b) { return a.rate() > b.rate(); });
+            ideas.resize(std::min(ideas.size(), kSurvivors));
+            if (generation == kGenerations) break;
+            std::vector<int> good;      // sets that work on other original teams
+            for (const Idea& i : ideas) good.insert(good.end(), i.members.begin(), i.members.end());
+            for (int attempt = 0; attempt < 400 && ideas.size() < kIdeas; attempt++) {
+                const std::vector<int>& parent = ideas[static_cast<size_t>(rng_.below(static_cast<int>(std::min(ideas.size(), kSurvivors))))].members;
+                std::vector<int> child = changed(parent, good);
+                if (rng_.unit() < 0.3) child = changed(child, good);       // two changes at once can work where one alone does not
+                if (isNew(child) && original(child)) ideas.push_back({child});
+            }
+        }
+        if (ideas.empty()) { say("Round " + std::to_string(round) + ": found no original team."); return true; }
+        inventions_.clear();
+        for (const Idea& i : ideas) inventions_.push_back(i.members);
+        saveInventions();
+
+        Entrant best;
+        best.members = ideas[0].members;
+        best.origin = "our own idea";
+        const Team sets = setsOf(best.members);
+        std::string names;
+        for (const FullSet& set : sets) names += (names.empty() ? "" : ", ") + sim_.dex().species(sim_.dex().speciesIndex(set.species)).name;
+        say("Best original team: " + names + ". It shares at most " + std::to_string(mostKnown(sets)) + " Pokemon with any team we know.");
+        best.mayJoin = findPlace(best);
+        if (best.rival < 0) best.rival = weakest();
+        return exam(best, round);
+    }
+
+    // The best original teams so far, also the ones that are not good enough for the pool yet.
+    void saveInventions() const {
+        const std::string folder = o_.folder + "/ideas";
+        std::filesystem::create_directories(folder);
+        for (size_t i = 0; i < inventions_.size(); i++) std::ofstream(folder + "/idea_" + std::to_string(i + 1) + ".txt") << exportTeam(sim_.dex(), meta_, setsOf(inventions_[i]));
+    }
+
+    // Steps 1 to 3 of a round. False when it was stopped halfway.
+    bool tryChanges(int round) {
+        std::vector<int> ideas;
+        for (const PoolTeam& t : pool_) for (int c : membersOf(t.sets, "our pool")) ideas.push_back(c);
+        for (const auto& [members, origin] : published_) ideas.insert(ideas.end(), members.begin(), members.end());
+
+        std::vector<Entrant> entrants;
+        std::set<std::vector<int>> tried;
+        for (int attempt = 0; attempt < 20 * o_.changes && static_cast<int>(entrants.size()) < o_.changes; attempt++) {
+            Entrant e;
+            if (rng_.unit() < kNewTeams) {
+                if (rng_.unit() < 0.5) {
+                    const auto& [members, origin] = published_[static_cast<size_t>(rng_.below(static_cast<int>(published_.size())))];
+                    e.members = members;
+                    e.origin = origin;
+                } else {
+                    const std::vector<BuiltTeam> built = builder_->build(Style::Strong, 1, rng_.next());
+                    if (built.empty()) continue;
+                    e.members = built[0].members;
+                    e.origin = "built";
+                }
+            } else {
+                e.rival = rng_.below(static_cast<int>(pool_.size()));
+                const PoolTeam& parent = pool_[static_cast<size_t>(e.rival)];
+                const std::vector<int> before = membersOf(parent.sets, "our pool");
+                e.members = changed(before, ideas);
+                if (e.members == before) continue;
+                e.onlyOneSet = speciesOf(sim_.dex(), setsOf(e.members)) == speciesOf(sim_.dex(), parent.sets);
+                e.origin = "from " + parent.name + ": " + difference(parent.sets, setsOf(e.members));
+            }
+            if (findPlace(e) && tried.insert(e.members).second) entrants.push_back(std::move(e));
+        }
+
+        // Practice. A team only has to beat its own rival, so what counts is the lead over that one.
+        for (int games = o_.practiceGames; entrants.size() > 1; games *= 2) {
+            std::vector<Team> teams;
+            for (const Entrant& e : entrants) teams.push_back(setsOf(e.members));
+            for (const PoolTeam& t : pool_) teams.push_back(t.sets);
+            const std::vector<double> wins = play(teams, games, practiceField_);
+            if (stopped()) return false;
+            for (size_t i = 0; i < entrants.size(); i++) {
+                entrants[i].wins += wins[i];
+                entrants[i].rivalWins += wins[entrants.size() + static_cast<size_t>(entrants[i].rival)];
+                entrants[i].games += games;
+            }
+            std::stable_sort(entrants.begin(), entrants.end(), [](const Entrant& a, const Entrant& b) { return a.lead() > b.lead(); });
+            entrants.resize(entrants.size() / 2);
+        }
+        if (entrants.empty()) return true;
+
+        return exam(entrants[0], round);
+    }
+
+    // Step 3. The rival takes part too, so that both meet the same opponents.
+    bool exam(const Entrant& best, int round) {
+        PoolTeam& rival = pool_[static_cast<size_t>(best.rival)];
+        const Team sets = setsOf(best.members);
+        const std::vector<double> wins = play({sets, rival.sets}, o_.examGames, examField_);
+        if (stopped()) return false;
+        rival.games += o_.examGames;
+        rival.wins += wins[1];
+        const double n = o_.examGames, ours = wins[0] / n, theirs = wins[1] / n;
+        const double luck = std::sqrt((ours * (1 - ours) + theirs * (1 - theirs)) / n);
+        const bool room = pool_.size() < static_cast<size_t>(o_.size) && shared(rival.sets, sets) <= kMostShared && !tooCommon(sets, -1) && ours > rival.practice();
+        const bool better = ours - theirs > kProof * luck;
+        char text[320];
+        std::snprintf(text, sizeof text, "Round %d: %s. In the exam it won %.1f%%, %s won %.1f%%. ", round, best.origin.c_str(), 100 * ours, rival.name.c_str(), 100 * theirs);
+        std::string verdict = "Not clearly better, so nothing changes.";
+        if (!best.mayJoin) {
+            verdict = "It is too much like several teams of the pool to join.";
+        } else if (better || room) {
+            PoolTeam t;
+            t.name = newName(sets);
+            t.origin = best.origin;
+            t.sets = sets;
+            t.games = o_.examGames;
+            t.wins = wins[0];
+            verdict = better ? "It takes that team's place." : "There was room, so it joins.";
+            if (better) rival = std::move(t); else pool_.push_back(std::move(t));
+        } else if (best.onlyOneSet && ours > theirs - luck && rival.variants.size() < kMostVariants) {
+            rival.variants.push_back(sets);
+            verdict = "About as strong, so the bot now sometimes plays it that way.";
+        }
+        say(text + verdict);
+        return true;
+    }
+
+    // Step 4.
+    void cleanUp() {
+        std::stable_sort(pool_.begin(), pool_.end(), [](const PoolTeam& a, const PoolTeam& b) { return a.strength() > b.strength(); });
+        while (pool_.size() > kFewestTeams && pool_.back().strength() < pool_.front().strength() - kTooFarBehind) {
+            say("  Retired: " + describe(pool_.back()));
+            pool_.pop_back();
+        }
+    }
+
+    const Simulator& sim_;
+    const GrowOptions& o_;
+    Rng rng_;
+    Meta meta_;
+    std::vector<PoolTeam> pool_;
+    std::vector<std::pair<std::vector<int>, std::string>> published_;     // members and origin
+    std::unique_ptr<TeamBuilder> builder_;
+    std::vector<const SampleTeam*> practiceField_, examField_;
+    std::vector<std::vector<int>> inventions_;      // original teams, best first
+    std::string field_;
+};
+
+}  // namespace
+
+void growPool(const Simulator& sim, const GrowOptions& options) { Grower(sim, options).run(); }

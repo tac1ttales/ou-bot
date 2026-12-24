@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <functional>
+#include <map>
+#include <optional>
 #include <set>
 #include <thread>
 
@@ -15,6 +18,11 @@ constexpr double kOffMeta = 0.02;           // on fewer than 2% of teams = unexp
 constexpr int kWackyPicks = 3;              // unexpected Pokemon on a wacky team
 constexpr int kDuelThinking = 128;          // search steps per duel
 constexpr int kPracticeThinking = 256;      // search steps per move in practice battles
+constexpr double kRareStyle = 0.005;        // playstyles on fewer than 0.5% of teams are not drafted
+constexpr int kDraftsPerStyle = 3;          // at least this many drafts for every other playstyle
+constexpr double kTrustInWins = 5;          // a style that wins 2 more in 100 gets 10% more drafts
+constexpr double kWeatherPartners = 0.06;   // on weather teams: how much a usual partner of the setter is worth
+constexpr double kPaperTrust = 60;          // when changing a team: +0.01 score makes a change 1.8 times as likely
 constexpr double kTrustedMeetings = 300;    // ladder meetings that count as much as our own duel
 
 // Runs work(0) ... work(count - 1) on several threads.
@@ -121,16 +129,16 @@ TeamBuilder::TeamBuilder(const Simulator& sim, const Meta& meta, int threads) : 
     }
     for (Threat& t : threats_) t.weight /= total;
 
-    for (const SampleTeam& t : meta.sampleTeams()) opponents_.push_back(&t);
-    for (const SampleTeam& t : meta.tournamentTeams()) opponents_.push_back(&t);
-    // Shuffled, so that the short early rounds also meet a fair mix. Always the same order.
-    Rng order(1);
-    for (size_t i = opponents_.size(); i > 1; i--) std::swap(opponents_[i - 1], opponents_[order.below(static_cast<int>(i))]);
+    prepareOpponents();
+    learnNewSets();
+}
 
-    for (const Candidate& c : meta.candidates()) traits_.push_back(describe(c));
-    const int perCandidate = static_cast<int>(threats_.size());
-    matchups_.resize(meta.candidates().size() * threats_.size());
-    parallelFor(static_cast<int>(matchups_.size()), threads_, [&](int job) {
+void TeamBuilder::learnNewSets() {
+    for (size_t c = traits_.size(); c < meta_.candidates().size(); c++) traits_.push_back(describe(meta_.candidates()[c]));
+    const int perCandidate = static_cast<int>(threats_.size()), known = static_cast<int>(matchups_.size());
+    matchups_.resize(meta_.candidates().size() * threats_.size());
+    parallelFor(static_cast<int>(matchups_.size()) - known, threads_, [&](int number) {
+        const int job = known + number;
         const Candidate& c = meta_.candidates()[job / perCandidate];
         const Threat& t = threats_[job % perCandidate];
         matchups_[job] = withEvidence(duel(c.set, t.set, static_cast<uint64_t>(job) + 1), c, t);
@@ -145,6 +153,9 @@ TeamBuilder::Traits TeamBuilder::describe(const Candidate& c) const {
     Traits t;
     t.base = species.base;
     if (const PokemonStats* p = meta_.find(c.usageId)) { t.weight = p->weight; t.popularity = std::max(p->usage, p->tournament); }
+    t.sturdy = isSturdy(c.set);
+    const Weather weather = weatherBroughtBy(dex, c.set);
+    t.bringsWeather = weather != Weather::None && weather != Weather::Sand;   // sand alone does not make a sand team
     t.mega = c.usageId != c.set.species;
     const ItemData* item = dex.item(c.set.item);
     t.choice = item && item->choice;
@@ -236,38 +247,59 @@ TeamScore TeamBuilder::score(const std::vector<int>& members, Style style, bool 
 
 // ---------------------------------------------------------------- steps 2 and 3: building
 
-// May this candidate take this slot? Checks the rules of the format and the style.
-bool TeamBuilder::fits(const std::vector<int>& members, int slot, int candidate, Style style) const {
+// May this candidate take this slot? Checks the rules of the format.
+bool TeamBuilder::legal(const std::vector<int>& members, int slot, int candidate) const {
     const Traits& t = traits_[candidate];
     const int sameItemLimit = sim_.dex().rules().max_same_item;
-    int sameItem = 0, unexpected = offMeta(candidate);
+    int sameItem = 0;
     for (int i = 0; i < static_cast<int>(members.size()); i++) {
         if (i == slot) continue;
         const Traits& other = traits_[members[i]];
         if (other.base == t.base) return false;       // Species Clause
         if (other.mega && t.mega) return false;       // only one can Mega Evolve
         sameItem += meta_.candidates()[members[i]].set.item == meta_.candidates()[candidate].set.item;
-        unexpected += offMeta(members[i]);
     }
-    if (sameItemLimit && sameItem >= sameItemLimit) return false;
-    if (style == Style::Strong) return !offMeta(candidate);
+    return !sameItemLimit || sameItem < sameItemLimit;
+}
+
+// The same, and does it suit the plan?
+bool TeamBuilder::fits(const std::vector<int>& members, int slot, int candidate, const Plan& plan) const {
+    const Traits& t = traits_[candidate];
+    if (t.bringsWeather && (plan.noWeather || (plan.setter >= 0 && candidate != plan.setter))) return false;
+    int unexpected = offMeta(candidate), sturdy = t.sturdy;
+    for (int i = 0; i < static_cast<int>(members.size()); i++) {
+        if (i == slot) continue;
+        unexpected += offMeta(members[i]);
+        sturdy += traits_[members[i]].sturdy;
+    }
     const int slotsLeft = 6 - std::max(static_cast<int>(members.size()), slot + 1);
-    return unexpected + slotsLeft >= kWackyPicks;
+    if (sturdy > plan.mostSturdy || sturdy + slotsLeft < plan.fewestSturdy) return false;
+    if (plan.style == Style::Strong ? offMeta(candidate) && slot >= plan.core : unexpected + slotsLeft < kWackyPicks) return false;
+    return legal(members, slot, candidate);
+}
+
+// The score, plus a bonus on weather teams for whoever people like to put next to the setter. The
+// duels are fought without the team's weather, so they cannot tell who profits from it.
+double TeamBuilder::value(const std::vector<int>& members, const Plan& plan) const {
+    double total = score(members, plan.style, false).total;
+    if (plan.setter < 0) return total;
+    for (int c : members) if (c != plan.setter) total += kWeatherPartners * partnership(plan.setter, c) / 5;
+    return total;
 }
 
 // Tries every candidate in every slot, takes the best single swap, and repeats
-// until no swap helps ("hill climbing"). The star in slot 0 always stays.
-void TeamBuilder::improve(std::vector<int>& members, Style style) const {
-    double current = score(members, style, false).total;
+// until no swap helps ("hill climbing"). The core always stays.
+void TeamBuilder::improve(std::vector<int>& members, const Plan& plan) const {
+    double current = value(members, plan);
     while (true) {
         int bestSlot = -1, bestCandidate = -1;
         double best = current + 1e-9;
-        for (int slot = 1; slot < static_cast<int>(members.size()); slot++) {
+        for (int slot = plan.core; slot < static_cast<int>(members.size()); slot++) {
             const int before = members[slot];
             for (int c = 0; c < static_cast<int>(traits_.size()); c++) {
-                if (!fits(members, slot, c, style)) continue;
+                if (!fits(members, slot, c, plan)) continue;
                 members[slot] = c;
-                const double total = score(members, style, false).total;
+                const double total = value(members, plan);
                 if (total > best) { best = total; bestSlot = slot; bestCandidate = c; }
             }
             members[slot] = before;
@@ -276,6 +308,113 @@ void TeamBuilder::improve(std::vector<int>& members, Style style) const {
         members[bestSlot] = bestCandidate;
         current = best;
     }
+}
+
+// Draws an index; each one's chance is its share of the sum. -1 when everything is 0.
+static int draw(const std::vector<double>& chance, Rng& rng) {
+    double total = 0;
+    for (double w : chance) total += w;
+    if (total <= 0) return -1;
+    double r = rng.unit() * total;
+    int pick = 0;
+    while (pick + 1 < static_cast<int>(chance.size()) && r >= chance[pick]) r -= chance[pick++];
+    return pick;
+}
+
+std::vector<int> TeamBuilder::change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng) const {
+    const int slot = rng.below(static_cast<int>(members.size()));
+    const bool samePokemon = rng.unit() < 0.4;
+    const bool useIdeas = !samePokemon && !ideas.empty() && rng.unit() < 0.5;
+    std::vector<double> chance(traits_.size(), 0);
+    std::vector<int> team = members;
+    const auto consider = [&](int c) {
+        if (c == members[slot] || (samePokemon != (traits_[c].base == traits_[members[slot]].base))) return;
+        if (!legal(members, slot, c)) return;
+        team[slot] = c;
+        // Better on paper means a better chance to be tried, but paper is often wrong.
+        chance[c] = std::exp(kPaperTrust * score(team, Style::Strong, false).total);
+    };
+    if (useIdeas) for (int c : ideas) consider(c);
+    else for (int c = 0; c < static_cast<int>(traits_.size()); c++) consider(c);
+    const int pick = draw(chance, rng);
+    team = members;
+    if (pick >= 0) team[slot] = pick;
+    return team;
+}
+
+// Splits the drafts over the playstyles: more for what people bring and for what wins, and a few
+// for every other style, because the practice battles may like it.
+std::vector<Playstyle> TeamBuilder::stylesToDraft(int count) const {
+    const StyleStats& stats = meta_.styles();
+    std::array<double, kPlaystyles> share{};
+    double total = 0;
+    for (int i = 0; i < kPlaystyles; i++) {
+        if (stats.expected(i) < kRareStyle) continue;
+        share[i] = stats.expected(i) * std::max(0.0, 1 + kTrustInWins * stats.wins[i].trusted());
+        total += share[i];
+    }
+    std::vector<Playstyle> out;
+    for (int round = 0; round < kDraftsPerStyle; round++)
+        for (int i = 0; i < kPlaystyles; i++) if (share[i] > 0) out.push_back(static_cast<Playstyle>(i));
+    std::array<int, kPlaystyles> have{};
+    for (Playstyle p : out) have[static_cast<int>(p)]++;
+    while (static_cast<int>(out.size()) < count) {
+        // Next comes the style that is furthest behind its share.
+        int next = 0;
+        auto behind = [&](int i) { return share[i] / total * count - have[i]; };
+        for (int i = 1; i < kPlaystyles; i++) if (behind(i) > behind(next)) next = i;
+        have[next]++;
+        out.push_back(static_cast<Playstyle>(next));
+    }
+    out.resize(static_cast<size_t>(count));
+    return out;
+}
+
+// Picks the star, and for a weather team also the Pokemon that brings the weather.
+bool TeamBuilder::startCore(std::optional<Playstyle> target, Plan& plan, std::vector<int>& members, std::vector<double>& starChance, Rng& rng) const {
+    static const std::map<Playstyle, Weather> weathers = {
+        {Playstyle::Sun, Weather::Sun}, {Playstyle::Rain, Weather::Rain}, {Playstyle::Sand, Weather::Sand}, {Playstyle::Snow, Weather::Snow}};
+    if (target) switch (*target) {
+        case Playstyle::HyperOffense: plan.mostSturdy = 1; break;
+        case Playstyle::BulkyOffense: plan.fewestSturdy = plan.mostSturdy = 2; break;
+        case Playstyle::Balance:      plan.fewestSturdy = 3; plan.mostSturdy = 4; break;
+        case Playstyle::Stall:        plan.fewestSturdy = 5; break;
+        default: break;
+    }
+    const auto weather = target ? weathers.find(*target) : weathers.end();
+    plan.noWeather = target && weather == weathers.end();
+    std::vector<double> chance = starChance;
+    if (plan.noWeather) for (size_t c = 0; c < chance.size(); c++) if (traits_[c].bringsWeather) chance[c] = 0;
+    int setter = -1;
+    if (weather != weathers.end()) {
+        const std::vector<Candidate>& all = meta_.candidates();
+        std::vector<double> setters(all.size(), 0);
+        for (size_t c = 0; c < all.size(); c++)
+            if (weatherBroughtBy(sim_.dex(), all[c].set) == weather->second) setters[c] = traits_[c].weight;
+        setter = draw(setters, rng);
+        if (setter < 0) return false;
+        // The star should profit from the weather, or at least often stand next to its setter.
+        // Half of the time it must be one that likes the weather.
+        const bool mustLike = target == Playstyle::Sand || rng.unit() < 0.5;
+        for (size_t c = 0; c < all.size(); c++) {
+            const bool likes = likesWeather(sim_.dex(), all[c].set, weather->second);
+            const bool taken = starChance[c] < 0;
+            const double together = partnership(setter, static_cast<int>(c));
+            chance[c] = taken || traits_[c].base == traits_[setter].base ? 0 : traits_[c].weight * together * (likes || !mustLike);
+        }
+    }
+    for (double& c : chance) c = std::max(0.0, c);
+    const int star = draw(chance, rng);
+    if (star < 0) return false;
+    members = {star};
+    if (setter >= 0) {
+        plan.core = 2;
+        plan.setter = setter;
+        if (!fits(members, 1, setter, plan)) return false;
+        members.push_back(setter);
+    }
+    for (size_t c = 0; c < traits_.size(); c++) if (traits_[c].base == traits_[star].base) starChance[c] = -1;   // taken
+    return true;
 }
 
 std::vector<BuiltTeam> TeamBuilder::build(Style style, int count, uint64_t seed) const {
@@ -292,26 +431,30 @@ std::vector<BuiltTeam> TeamBuilder::build(Style style, int count, uint64_t seed)
         if (style == Style::Wacky && offMeta(c)) chance[c] = std::pow(value, 6);
     }
 
+    // Strong teams aim for a playstyle, once we know which ones people bring. Wacky teams are free.
+    std::vector<Playstyle> targets;
+    if (style == Style::Strong && meta_.styles().known()) targets = stylesToDraft(count);
     std::vector<std::vector<int>> starts;
-    while (static_cast<int>(starts.size()) < count) {
-        double total = 0;
-        for (double w : chance) total += w;
-        if (total <= 0) break;   // ran out of different stars
-        double r = rng.unit() * total;
-        int star = 0;
-        while (star + 1 < n && r >= chance[star]) r -= chance[star++];
-        std::vector<int> team{star};
-        for (int tries = 0; team.size() < 6 && tries < 100000; tries++) {
+    std::vector<Plan> plans;
+    for (int failed = 0; static_cast<int>(starts.size()) < count && failed < 40;) {
+        Plan plan{style};
+        std::vector<int> team;
+        std::optional<Playstyle> target;     // none = any style will do, also when a style runs out of stars
+        if (!targets.empty() && failed < 20) target = targets[starts.size()];
+        if (!startCore(target, plan, team, chance, rng)) { failed++; continue; }
+        for (int partner = 0; team.size() < 6 && partner < 100000; partner++) {
             const int c = rng.below(n);
-            if (fits(team, static_cast<int>(team.size()), c, style)) team.push_back(c);
+            if (fits(team, static_cast<int>(team.size()), c, plan)) team.push_back(c);
         }
-        if (team.size() == 6) starts.push_back(team);
-        for (int c = 0; c < n; c++) if (traits_[c].base == traits_[star].base) chance[c] = 0;
+        if (team.size() < 6) { failed++; continue; }
+        starts.push_back(team);
+        plans.push_back(plan);
+        failed = 0;
     }
 
     std::vector<BuiltTeam> teams(starts.size());
     parallelFor(static_cast<int>(starts.size()), threads_, [&](int i) {
-        improve(starts[i], style);
+        improve(starts[i], plans[i]);
         teams[i].members = starts[i];
         teams[i].score = score(starts[i], style, true);
     });
@@ -327,15 +470,61 @@ std::vector<FullSet> TeamBuilder::sets(const BuiltTeam& team) const {
     return out;
 }
 
+// The real teams, mixed the way people bring playstyles. We know fewer rain and snow teams than
+// we should meet, so those come around more often.
+void TeamBuilder::prepareOpponents() {
+    std::array<std::vector<Opponent>, kPlaystyles> byStyle;
+    std::vector<Opponent> all;
+    for (const auto* list : {&meta_.sampleTeams(), &meta_.tournamentTeams()})
+        for (const SampleTeam& t : *list) all.push_back({&t, static_cast<int>(playstyleOf(sim_.dex(), t.pokemon))});
+    // Shuffled, so that the short early rounds also meet a fair mix. Always the same order.
+    Rng order(1);
+    for (size_t i = all.size(); i > 1; i--) std::swap(all[i - 1], all[order.below(static_cast<int>(i))]);
+    if (!meta_.styles().known()) { opponents_ = all; return; }
+
+    for (const Opponent& o : all) byStyle[o.style].push_back(o);
+    std::array<double, kPlaystyles> share{};
+    for (int s = 0; s < kPlaystyles; s++) if (!byStyle[s].empty()) share[s] = meta_.styles().expected(s);
+    std::array<size_t, kPlaystyles> used{};
+    for (size_t i = 0; i < all.size(); i++) {
+        // Next comes the style that is furthest behind its share.
+        int next = 0;
+        auto behind = [&](int s) { return share[s] * static_cast<double>(i + 1) - static_cast<double>(used[s]); };
+        for (int s = 1; s < kPlaystyles; s++) if (share[s] > 0 && behind(s) > behind(next)) next = s;
+        opponents_.push_back(byStyle[next][used[next]++ % byStyle[next].size()]);
+    }
+}
+
+std::string TeamBuilder::record(const BuiltTeam& team) const {
+    int best = -1, worst = -1;
+    auto rate = [&](int s) { return team.against[s].wins / team.against[s].games; };
+    for (int s = 0; s < kPlaystyles; s++) {
+        if (team.against[s].games < 10) continue;   // too few to say anything
+        if (best < 0 || rate(s) > rate(best)) best = s;
+        if (worst < 0 || rate(s) < rate(worst)) worst = s;
+    }
+    if (best < 0 || best == worst) return "";
+    char text[160];
+    std::snprintf(text, sizeof text, "best against %s (%.0f%%), worst against %s (%.0f%%)", playstyleName(static_cast<Playstyle>(best)), 100 * rate(best),
+                  playstyleName(static_cast<Playstyle>(worst)), 100 * rate(worst));
+    return text;
+}
+
 void TeamBuilder::practice(std::vector<BuiltTeam>& teams, int games, uint64_t seed) const {
     if (teams.empty() || opponents_.empty() || games <= 0) return;
     std::vector<double> results(teams.size() * games);
     parallelFor(static_cast<int>(results.size()), threads_, [&](int job) {
         const int team = job / games, game = job % games;
         // Every team meets the same opponents, which makes the comparison fair.
-        results[job] = practiceBattle(sim_, sets(teams[team]), opponents_[game % opponents_.size()]->pokemon, kPracticeThinking, seed * 1000003 + job);
+        results[job] = practiceBattle(sim_, sets(teams[team]), opponents_[game % opponents_.size()].team->pokemon, kPracticeThinking, seed * 1000003 + job);
     });
-    for (size_t i = 0; i < results.size(); i++) teams[i / games].practiceWins += results[i];
+    for (size_t i = 0; i < results.size(); i++) {
+        BuiltTeam& team = teams[i / games];
+        Tally& tally = team.against[opponents_[i % games % opponents_.size()].style];
+        team.practiceWins += results[i];
+        tally.wins += results[i];
+        tally.games++;
+    }
     for (BuiltTeam& t : teams) t.practiceGames += games;
     std::stable_sort(teams.begin(), teams.end(), [](const auto& a, const auto& b) { return a.practiceWins / a.practiceGames > b.practiceWins / b.practiceGames; });
 }

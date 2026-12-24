@@ -19,6 +19,7 @@ struct DamageResult {
 };
 
 struct HitContext {
+    bool allOut = false;            // Fickle Beam at double power
     bool crit = false;
     int hit = 1;                 // which hit of a multi-hit move
     bool attackerMovesLast = false;
@@ -26,6 +27,7 @@ struct HitContext {
     bool throughProtect = false; // Unseen Fist or Piercing Drill against Protect
 };
 
+Type resistBerryType(Item item);   // None when it is not such a berry
 // Abilities after Neutralizing Gas.
 Ability abilityOf(const State& s, int side);
 // The target's ability after Mold Breaker and similar.

@@ -14,7 +14,7 @@ find_package(Threads REQUIRED)
 add_library(oubot_core STATIC
   src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp
   src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
-  src/set_predictor.cpp src/damage_clues.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
+  src/set_predictor.cpp src/damage_clues.cpp src/playstyle.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/account.cpp src/battle_room.cpp
   src/client.cpp src/game_data.cpp src/opponent_memory.cpp
   src/play_reader.cpp src/skill.cpp
@@ -40,7 +40,7 @@ endif()
 
 
 # The metagame tool: usage report and team generator. See docs/meta-teams.md.
-add_library(meta_core STATIC src/meta.cpp src/teambuilder.cpp src/own_teams.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/mistakes.cpp)
+add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/mistakes.cpp)
 target_link_libraries(meta_core PUBLIC oubot_core)
 
 add_executable(oubot src/main.cpp)
@@ -56,7 +56,7 @@ add_executable(nettool src/network_main.cpp)
 target_link_libraries(nettool PRIVATE meta_core)
 
 enable_testing()
-foreach(name damage damage_clues simulator game_plan champions battle_room memory skill secrets advisor)
+foreach(name damage damage_clues simulator game_plan champions battle_room memory skill secrets advisor guesses)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE oubot_core)
   add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
@@ -68,6 +68,9 @@ add_test(NAME rules COMMAND test_rules ${CMAKE_SOURCE_DIR}/tests/rules_fixture.t
 add_executable(test_meta tests/test_meta.cpp)
 target_link_libraries(test_meta PRIVATE meta_core)
 add_test(NAME meta COMMAND test_meta ${CMAKE_SOURCE_DIR})
+add_executable(test_pool tests/test_pool.cpp)
+target_link_libraries(test_pool PRIVATE meta_core)
+add_test(NAME pool COMMAND test_pool ${CMAKE_SOURCE_DIR})
 add_executable(test_replays tests/test_replays.cpp)
 target_link_libraries(test_replays PRIVATE meta_core)
 add_test(NAME replays COMMAND test_replays ${CMAKE_SOURCE_DIR})
@@ -83,3 +86,12 @@ add_test(NAME mastery COMMAND test_mastery ${CMAKE_SOURCE_DIR})
 add_executable(test_network tests/test_network.cpp)
 target_link_libraries(test_network PRIVATE meta_core)
 add_test(NAME network COMMAND test_network ${CMAKE_SOURCE_DIR})
+# The same turns as in the real Pokemon Showdown. It has loaded dice, so it compiles its own copy of the simulator.
+add_executable(test_turns tests/test_turns.cpp src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp src/set_predictor.cpp src/playstyle.cpp)
+target_include_directories(test_turns PRIVATE include)
+target_compile_definitions(test_turns PRIVATE OUBOT_FIXED_DICE)
+add_test(NAME turns COMMAND test_turns ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/turns.jsonl 100)
+# The bot reads real battle messages, and must know the true position afterwards.
+add_executable(test_views tests/test_views.cpp)
+target_link_libraries(test_views PRIVATE oubot_core)
+add_test(NAME views COMMAND test_views ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/views.jsonl 99)

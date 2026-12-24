@@ -1,0 +1,70 @@
+// The bot's own teams, which get better over time. They live in a folder, by default
+// teams/pool/<format>: one text file per team, and pool.json with how each one did.
+//
+// The pool starts with the best of what the builder makes and what good players published. Then,
+// round after round:
+//   1. Change: copy a team and swap one set or one Pokemon, often for something that works on
+//      another good team. Now and then try a completely new team.
+//   2. Practice: the changed team and the one it comes from play the same opponents. The worse
+//      half of all changes drops out, and the rest plays on.
+//   3. Exam: the best change plays many new battles, against teams that were never used in
+//      practice. It takes the old team's place only when it wins clearly more often.
+//   4. Clean up: teams that fell too far behind leave, also when they lose too much in real games.
+// Every fourth round it invents instead: a search for strong teams that share at most three Pokemon
+// with any team we know. They take the same exam as every other team.
+//
+// Teams in the pool must differ in at least three Pokemon, and no Pokemon may be on more than four
+// of them, so nobody can prepare for all of them at once.
+#pragma once
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "search.h"
+#include "set_predictor.h"
+#include "simulator.h"
+
+using Team = std::vector<FullSet>;
+
+struct PoolTeam {
+    std::string name;             // "moltres_2", also the name of its file
+    std::string origin;           // "built", "published by ...", "from moltres: Zapdos instead of Kyurem"
+    Team sets;
+    std::vector<Team> variants;   // the same Pokemon with one other set, about as strong: harder to predict
+    int games = 0;                // in exams
+    double wins = 0;
+    // Real games against people and other bots, from games.jsonl.
+    int realGames = 0;
+    double realSurprise = 0;      // wins minus the wins we expected
+
+    double practice() const { return games ? wins / games : 0; }
+    double luck() const;          // practice() moves by about this much through luck alone
+    // practice(), moved a little by the real games. A few games change almost nothing.
+    double strength() const;
+};
+
+struct GrowOptions {
+    std::string folder;           // the pool
+    std::string games;            // folder with games.jsonl files; empty = none
+    int size = 8;                 // teams in the pool
+    int rounds = 0;               // 0 = until stopped
+    int changes = 16;             // teams to try per round
+    int practiceGames = 60;       // per team in the first part of a round; doubles after each part
+    int examGames = 1000;
+    bool onlyInvent = false;      // spend every round on original teams, instead of every fourth
+    int threads = 4;
+    uint64_t seed = 1;
+    SearchOptions search;         // how the bot plays; iterations = steps per choice
+    const SetPredictor* sets = nullptr;     // with sets, both sides guess what is hidden, as in real battles
+    std::function<void(const std::string&)> say;
+    std::function<bool()> stopping;
+};
+
+// Empty when there is no pool in this folder.
+std::vector<PoolTeam> loadPool(const std::string& folder);
+// Fills in realGames and realSurprise from every games.jsonl in the folder and the folders inside it.
+// When both ratings are known, they say what to expect. Otherwise a team is compared with how all
+// of these teams did together. Arena games don't count.
+void countRealGames(const Dex& dex, const std::string& folder, std::vector<PoolTeam>& pool);
+// Improves the pool until the last round, or until `stopping` turns true. Saves after every round.
+void growPool(const Simulator& sim, const GrowOptions& options);

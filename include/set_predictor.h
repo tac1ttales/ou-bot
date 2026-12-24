@@ -78,9 +78,14 @@ private:
     FullSet draw(const Template& t, const Evidence& seen, Rng& rng) const;
     FullSet fitSpeed(const Evidence& seen, const std::function<FullSet()>& drawOne) const;
     double fit(const Template& t, const Evidence& seen) const;
+    // Changes the set's training, and only if needed its nature and item, until its speed is possible.
+    void matchSpeed(FullSet& set, const Evidence& seen) const;
+    // A rough guess for a Pokemon without any known sets, such as one that was unbanned yesterday.
+    Template plainTemplate(const std::string& species) const;
 
     const Dex& dex_;
     std::unordered_map<std::string, std::vector<Template>> templates_;
     std::vector<std::string> ouSpecies_;
     std::unordered_map<std::string, Ladder> ladder_;
+    Shares commonMoves_;   // attacks that many different Pokemon use, by how often in total
 };

@@ -8,12 +8,15 @@
 #include <stdexcept>
 #include <string>
 
+#include "replay_reader.h"
+#include "style_stats.h"
 #include "teambuilder.h"
 
 static const char* const kHelp = R"(usage: metatool <command> [options]
 
 commands
   report     the most used Pokemon, what is rising and falling, and what beats them
+  styles     which playstyles (sun, rain, stall, ...) people bring, and which of them win
   build      build teams and save them as files for oubot's --team option
   samples    save sample and tournament teams as files, to use as opponents
 
@@ -25,6 +28,9 @@ options (defaults in brackets)
   --practice N      practice battles per draft in the first round, 0 = skip [40]
   --out DIR         where to save teams [teams/generated]
   --top N           rows in the report [20]
+  --replays DIR     styles: measure again from these battles, and save the result
+                    [without it: show what was measured last time]
+  --days N          styles: how many days of battles to count [60]
   --threads N       processor threads to use [4]
   --seed N          change this to get different teams [1]
 
@@ -74,6 +80,31 @@ static void report(const Meta& meta, int rows) {
     }
 }
 
+// "+2.1" or "-0.4": wins per 100 battles above or below what the ratings predict
+static std::string edgeText(double edge) {
+    char text[16];
+    std::snprintf(text, sizeof text, "%+.1f", 100 * edge);
+    return text;
+}
+
+static void showStyles(const StyleStats& s) {
+    if (!s.known()) { std::printf("No playstyles measured yet. Run: metatool styles --replays build/replays/<format>\n"); return; }
+    std::printf("Playstyles in %d battles between people, %s to %s\n", s.battles, s.from.c_str(), s.to.c_str());
+    std::printf("\"wins\" is wins per 100 battles above what the players' ratings predict; in brackets, how much luck alone moves it.\n\n");
+    std::printf("%-15s %8s %8s %8s   %s\n", "", "everyone", "strong", "trend", "wins");
+    std::vector<int> order;
+    for (int i = 0; i < kPlaystyles; i++) order.push_back(i);
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return s.expected(a) > s.expected(b); });
+    auto name = [](int i) { return playstyleName(static_cast<Playstyle>(i)); };
+    for (int i : order)
+        std::printf("%-15s %7.1f%% %7.1f%% %+7.1f%%   %s (%.1f)\n", name(i), 100 * s.ladder[i], 100 * s.strong[i], 100 * s.trend[i],
+                    edgeText(s.wins[i].edge).c_str(), 100 * s.wins[i].luck());
+    std::printf("\nMeetings that clearly favor one side:\n");
+    for (int i : order) for (int k : order)
+        if (const auto& r = s.against[i][k]; r.battles >= 50 && r.edge > 2 * r.luck())
+            std::printf("  %s beats %s: %s in %.0f battles\n", name(i), name(k), edgeText(r.edge).c_str(), r.battles);
+}
+
 static void describe(const Dex& dex, const Meta& meta, const TeamBuilder& builder, const BuiltTeam& team) {
     for (int c : team.members) {
         const Candidate& candidate = meta.candidates()[c];
@@ -88,7 +119,11 @@ static void describe(const Dex& dex, const Meta& meta, const TeamBuilder& builde
     for (size_t i = 0; i < hardest.size() && i < 3; i++) std::printf("%s %s", i ? "," : "", hardest[i].second.c_str());
     std::printf("\n");
     for (const std::string& p : team.score.problems) std::printf("  note: %s\n", p.c_str());
-    if (team.practiceGames) std::printf("  practice battles: %.1f of %d won\n", team.practiceWins, team.practiceGames);
+    std::printf("  playstyle: %s\n", playstyleName(builder.playstyle(team)));
+    if (!team.practiceGames) return;
+    std::printf("  practice battles: %.1f of %d won\n", team.practiceWins, team.practiceGames);
+    for (int s = 0; s < kPlaystyles; s++)
+        if (const Tally& t = team.against[s]; t.games) std::printf("    against %-14s %5.1f of %d\n", playstyleName(static_cast<Playstyle>(s)), t.wins, t.games);
 }
 
 int main(int argc, char** argv) try {
@@ -109,6 +144,16 @@ int main(int argc, char** argv) try {
     const Dex dex("data/" + std::string(ruleset.mod), ruleset);
     const Meta meta(dex, "data/meta/" + format);
     if (command == "report") { report(meta, number("top", 20)); return 0; }
+    if (command == "styles") {
+        const std::string file = "data/meta/" + format + "/playstyles.json";
+        if (options.count("replays")) {
+            const StyleStats fresh = measureStyles(dex, SetPredictor(dex), loadReplayLines(options["replays"]), number("days", 60));
+            if (fresh.battles >= 1000) saveStyles(fresh, file);
+            else std::printf("Only %d battles, too few to judge. Keeping the old numbers.\n\n", fresh.battles);
+        }
+        showStyles(loadStyles(file));
+        return 0;
+    }
     if (command == "samples") {
         const std::string dir = text("out", "teams/samples");
         std::filesystem::create_directories(dir);

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <thread>
 
+#include "damage.h"
 #include "game_plan.h"
 
 Kind kindOf(const Dex& dex, const Side& side, Choice choice) {
@@ -70,8 +71,15 @@ public:
                 bold_.back() = std::min(0.5, options.theirBold * (danger >= 1 ? 2.5 : 0.5));
             }
             if (options.judgeFor) judges_.push_back(options.judgeFor(world));
-            else if (weights_.usesPlan() || (options.team && (options.team->ours.usesPlan() || options.team->theirs.usesPlan()))) plans_.emplace_back(sim.dex(), world);
+            else if (weights_.usesPlan() || (options.team && (options.team->ours.usesPlan() || options.team->theirs.usesPlan()))) plans_.emplace_back(sim.dex(), world, options.planPriority);
         }
+        // Mixed once here, so that judging a position takes no longer than before.
+        if (options.lateWeights && !options.team)
+            for (int alive = 0; alive <= 12; alive++) {
+                Weights& mixed = byAlive_.emplace_back(weights_);
+                for (size_t i = 0; i < kWeights; i++) mixed.points[i] += lateShare(alive) * (options.lateWeights->points[i] - weights_.points[i]);
+                if (!weights_.usesPlan()) mixed.dropPlan();
+            }
         if (options.disguise) for (int i = 0; i < std::min(options.disguises, kMaxVersions - 1); i++) disguises_.push_back(options.disguise(theirs[0], rng).sides[0]);
         // The real team is tried more often than the opponent would expect it, because only those
         // tries tell us what to do. Counting them for less in the opponent's statistics evens it out.
@@ -93,7 +101,7 @@ public:
         int node = 0;
         double value;
         while (true) {
-            if (s.over() || path_.size() >= 60) { value = judge(s, them); break; }
+            if (s.over() || path_.size() >= 60) { value = judge(s, them, rng); break; }
             const int mine = statsOf(node, 0, version[0], s.sides[0].active), yours = statsOf(node, 1, version[1], s.sides[1].active);
             const ChoiceList& expected = expected_[static_cast<size_t>(them)];
             // Dice rolls can lead to different legal moves in the same node, so the
@@ -119,7 +127,7 @@ public:
             const int next = child(node, key);
             if (next < 0) {
                 addChild(node, key);
-                value = judge(s, them);
+                value = judge(s, them, rng);
                 break;
             }
             node = next;
@@ -174,11 +182,48 @@ private:
         return (pair.total + kDoubt * usual) / (pair.visits + kDoubt);
     }
 
+    double judge(const State& s, int them, Rng& rng) const {
+        if (options_.playOut <= 0 || s.over() || s.sides[0].aliveCount() + s.sides[1].aliveCount() > options_.playOut) return judge(s, them);
+        State later = s;
+        for (int turn = 0; turn < options_.playTurns && !later.over(); turn++) {
+            const Choice a = quickChoice(later, 0, rng), b = quickChoice(later, 1, rng);
+            sim_.step(later, a, b, rng);
+        }
+        return options_.playShare * judge(later, them) + (1 - options_.playShare) * judge(s, them);
+    }
+
+    // A sensible choice without searching: usually an attack that hurts, now and then something else.
+    Choice quickChoice(const State& s, int side, Rng& rng) const {
+        const ChoiceList options = sim_.legalChoices(s, side);
+        if (options.count == 1) return options.list[0];
+        const Side &me = s.sides[side], &foe = s.sides[1 - side];
+        const bool fighting = me.active >= 0 && me.mon().alive() && foe.active >= 0 && foe.mon().alive();
+        std::array<double, 16> weight{};
+        double total = 0;
+        for (int i = 0; i < options.count; i++) {
+            const Choice c = options.list[i];
+            double w = 1;
+            if (fighting && c.isSwitch()) w = 0.4;
+            else if (fighting && c.isMove() && c.code != Choice::kStruggle) {
+                const MoveData& move = sim_.dex().move(me.mon().moves[c.slot()].id);
+                if (move.damaging()) {
+                    const double share = std::min(1.0, calcDamage(sim_.dex(), s, side, move).at(92) / static_cast<double>(foe.mon().hp));
+                    w = 0.05 + 12 * share * share * (move.accuracy > 0 ? std::min(1.0, move.accuracy / 100.0) : 1);
+                }
+                if (c.gimmick()) w *= 0.3;
+            }
+            total += weight[static_cast<size_t>(i)] = w;
+        }
+        double left = rng.unit() * total;
+        for (int i = 0; i + 1 < options.count; i++) if ((left -= weight[static_cast<size_t>(i)]) < 0) return options.list[i];
+        return options.list[options.count - 1];
+    }
+
     double judge(const State& s, int them) const {
         if (s.over()) return s.result();
         if (!judges_.empty()) return judges_[static_cast<size_t>(them)](s);
         const GamePlan* plan = plans_.empty() ? nullptr : &plans_[static_cast<size_t>(them)];
-        return options_.team ? evaluate(sim_.dex(), s, *options_.team, scale_, plan) : evaluate(sim_.dex(), s, weights_, scale_, plan);
+        return options_.team ? evaluate(sim_.dex(), s, *options_.team, scale_, plan) : evaluate(sim_.dex(), s, byAlive_.empty() ? weights_ : byAlive_[static_cast<size_t>(s.sides[0].aliveCount() + s.sides[1].aliveCount())], scale_, plan);
     }
 
     // Finds the next node in a hash table: parent and key together say where to look first, and
@@ -415,6 +460,7 @@ private:
     double exploration_;
     double scale_;
     const Weights& weights_;
+    std::vector<Weights> byAlive_;   // with this many Pokemon left; empty without late weights
     std::vector<GamePlan> plans_;    // made anew for every decision and every guess at their team
     std::vector<std::function<double(const State&)>> judges_;   // the same when something else judges, such as the network
     double careless_, temperature_, truthTries_, truthWeight_ = 1;

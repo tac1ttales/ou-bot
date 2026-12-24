@@ -13,12 +13,13 @@ Ability abilityOf(const State& s, int side) {
     const Side& foe = s.sides[1 - side];
     bool gas = me.mon().ability == Ability::neutralizinggas ||
                (foe.active >= 0 && foe.mon().alive() && foe.mon().ability == Ability::neutralizinggas);
-    return gas ? Ability::None : me.mon().ability;
+    const Ability own = me.mon().ability;
+    return !gas || own == Ability::disguise || own == Ability::iceface || own == Ability::comatose ? own : Ability::None;
 }
 
 static bool breakable(Ability a) {
     switch (a) {
-        case Ability::aromaveil: case Ability::armortail: case Ability::battlearmor: case Ability::bulletproof: case Ability::clearbody:
+        case Ability::aromaveil: case Ability::armortail: case Ability::battlearmor: case Ability::bigpecks: case Ability::bulletproof: case Ability::clearbody:
         case Ability::contrary: case Ability::dazzling: case Ability::disguise: case Ability::dryskin: case Ability::eartheater:
         case Ability::filter: case Ability::flashfire: case Ability::fluffy: case Ability::furcoat: case Ability::goodasgold:
         case Ability::guarddog: case Ability::heatproof: case Ability::hypercutter: case Ability::iceface: case Ability::icescales:
@@ -166,7 +167,7 @@ static Type itemBoostType(Item item) {
         default: return Type::None;
     }
 }
-static Type resistBerryType(Item item) {
+Type resistBerryType(Item item) {
     switch (item) {
         case Item::chilanberry: return Type::Normal;
         case Item::occaberry: return Type::Fire;
@@ -199,9 +200,9 @@ static int basePower(const Dex& dex, const State& s, int attacker, const MoveDat
     const Mon& target = foe.mon();
     switch (move.special) {
         case Special::acrobatics: return mon.item == Item::None ? 110 : 55;
-        case Special::avalanche: return me.wasHitThisTurn ? 120 : 60;
-        case Special::boltbeak: case Special::fishiousrend: return foe.movedThisTurn ? move.bp : move.bp * 2;
-        case Special::payback: return foe.movedThisTurn ? 100 : 50;
+        case Special::avalanche: return me.wasHitThisTurn && foe.movedThisTurn && foe.turnsActive ? 120 : 60;   // not when the one that hit has left
+        case Special::boltbeak: case Special::fishiousrend: return foe.movedThisTurn && foe.turnsActive ? move.bp : move.bp * 2;   // a newcomer has not moved
+        case Special::payback: return foe.movedThisTurn && foe.turnsActive ? 100 : 50;
         case Special::assurance: return foe.wasHitThisTurn ? 120 : 60;
         case Special::electroball: {
             int ratio = effectiveSpeed(s, attacker) / effectiveSpeed(s, 1 - attacker);
@@ -233,12 +234,22 @@ static int basePower(const Dex& dex, const State& s, int attacker, const MoveDat
         }
         case Special::temperflare: case Special::stompingtantrum: return me.lastMoveFailed ? move.bp * 2 : move.bp;
         case Special::tripleaxel: return 20 * ctx.hit;
+        case Special::beatup: {   // each hit has the strength of the next healthy team member
+            int hit = 0;
+            for (int i = -1; i < 6; i++) {
+                const int slot = i < 0 ? me.active : i;
+                if ((i >= 0 && slot == me.active) || (i >= 0 && (!me.mons[i].alive() || me.mons[i].status != Status::None))) continue;
+                if (++hit == ctx.hit) return 5 + dex.species(me.mons[slot].species).stats[1] / 10;
+            }
+            return 0;
+        }
+        case Special::fling: { const ItemData* item = dex.item(itemId(mon.item)); return item ? item->fling : 30; }
+        case Special::ficklebeam: return ctx.allOut ? move.bp * 2 : move.bp;
         case Special::weatherball: return weatherForMoves(s, attacker) == Weather::None ? 50 : 100;
         case Special::risingvoltage: return s.terrain == Terrain::Electric && isGrounded(s, 1 - attacker) ? 140 : 70;
         case Special::terablast: return mon.terastallized && mon.teraType == Type::Stellar ? 100 : 80;
         default: break;
     }
-    (void)dex;
     return move.bp;
 }
 
@@ -405,14 +416,14 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
     if ((ab == Ability::defeatist && mon.hp * 2 <= mon.maxhp) || (ab == Ability::slowstart && physical && me.turnsActive < 5)) atkMod = chain(atkMod, kX0_5);
     if (ab == Ability::orichalcumpulse && sunny(weather) && physical) atkMod = chain(atkMod, kX1_33);
     if (ab == Ability::hadronengine && s.terrain == Terrain::Electric && !physical) atkMod = chain(atkMod, kX1_33);
-    if (me.has(Vol::Paradox) && me.paradoxStat == (move.bodyPress ? DEF : physical ? ATK : SPA)) atkMod = chain(atkMod, kX1_3);
+    if (me.has(Vol::Paradox) && me.paradoxStat == (physical ? ATK : SPA)) atkMod = chain(atkMod, kX1_3);
     if ((def == Ability::thickfat && (type == Type::Fire || type == Type::Ice)) || (def == Ability::waterbubble && type == Type::Fire) ||
         (def == Ability::purifyingsalt && type == Type::Ghost) || (def == Ability::heatproof && type == Type::Fire))
         atkMod = chain(atkMod, kX0_5);
     if ((def == Ability::tabletsofruin && ab != Ability::tabletsofruin && physical) || (def == Ability::vesselofruin && ab != Ability::vesselofruin && !physical))
         atkMod = chain(atkMod, kX0_75);
     if ((mon.item == Item::choiceband && physical) || (mon.item == Item::choicespecs && !physical)) atkMod = chain(atkMod, kX1_5);
-    if (mon.item == Item::lightball) atkMod = chain(atkMod, kX2);
+    if (mon.item == Item::lightball && dex.species(mon.species).base == "pikachu") atkMod = chain(atkMod, kX2);
     attack = std::max(1, applyMod(attack, atkMod));
 
     // --- Defense ---

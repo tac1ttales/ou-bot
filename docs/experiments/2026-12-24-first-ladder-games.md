@@ -65,5 +65,5 @@ Two other positions, played 120 times with less thinking time, were less clear: 
 
 ### What this does not show
 
-- **That any fix helps.** Nothing in the bot has changed yet. Two ideas for fixes are waiting to be tested.
+- **That any fix helps.** We have since [taught the plan about priority moves and given endgames their own numbers](2026-12-24-priority-and-endgames.md). Both predict winners better, but matches against ourselves were even, and new ladder games haven't been played.
 - **That these patterns are general.** Each position comes from a single game, and the sets nobody saw are guesses.

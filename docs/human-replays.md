@@ -22,6 +22,9 @@ New numbers don't replace old ones just because they are new:
 | What people do (`human_model.txt`) | when it predicts the newest battles better. It never learned from those |
 | How much each fact about a position is worth (`idea.txt`) | when it passes the quiz and the exam of [`oubot train`](training.md), which tests it the next time you run it |
 
+It also counts the [playstyles](meta-teams.md#playstyles) in those battles, and gets new usage statistics
+and tournament teams when it finds your Showdown folder.
+
 ## Step 1: download
 
 `scripts/update_replays.js` asks Showdown's website for the list of replays and saves each battle's

@@ -22,7 +22,7 @@ static double winRate(const BuiltTeam& team) { return team.practiceGames ? team.
 static bool isExceptional(const TeamBuilder& builder, std::vector<BuiltTeam>& strong, BuiltTeam& wacky, uint64_t seed) {
     std::vector<BuiltTeam> everyone = strong;
     everyone.push_back(wacky);
-    for (BuiltTeam& team : everyone) { team.practiceGames = 0; team.practiceWins = 0; }
+    for (BuiltTeam& team : everyone) { team.practiceGames = 0; team.practiceWins = 0; team.against = {}; }
     builder.practice(everyone, kTrial, seed);   // also sorts them, best first
     const auto same = [&](const BuiltTeam& team) { return team.members == wacky.members; };
     const auto found = std::find_if(everyone.begin(), everyone.end(), same);
@@ -56,7 +56,8 @@ std::vector<OwnTeam> buildOwnTeams(const Simulator& sim, const std::string& styl
         std::printf("  %s:", own.name.c_str());
         for (size_t i = 0; i < team.members.size(); i++)
             std::printf("%s %s", i ? "," : "", dex.species(dex.speciesIndex(own.sets[i].species)).name.c_str());
-        std::printf(" (won %.0f of %d practice battles)\n", team.practiceWins, team.practiceGames);
+        const std::string record = builder.record(team);
+        std::printf("\n      %s, won %.0f of %d practice battles%s%s\n", playstyleName(builder.playstyle(team)), team.practiceWins, team.practiceGames, record.empty() ? "" : ", ", record.c_str());
         out.push_back(own);
     };
 
