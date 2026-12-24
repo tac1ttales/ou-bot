@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -317,26 +318,79 @@ static State flipped(State s) {
     return s;
 }
 
+// What one player has seen of the other team, by slot. A simpler version of BattleView for practice.
+class Fog {
+public:
+    Fog(const Dex& dex, const SetPredictor& sets) : dex_(dex), sets_(sets) {}
+
+    // Call with every choice of the watched side, before it happens.
+    void watch(const Side& side, Choice c) {
+        if (side.active < 0 || !c.isMove() || c.code == Choice::kStruggle) return;
+        used_[static_cast<size_t>(side.active)][static_cast<size_t>(c.slot())] = true;
+    }
+    // The position as it might be: moves we saw, HP and status are real, the rest is a guess.
+    State guess(State s, Rng& rng) const {
+        for (size_t i = 0; i < 6; i++) {
+            Mon& m = s.sides[1].mons[i];
+            if (m.species < 0 || !m.alive()) continue;
+            Evidence seen;
+            seen.species = dex_.species(m.species).id;
+            for (size_t k = 0; k < 4; k++) if (used_[i][k] && m.moves[k].id >= 0) seen.moves.push_back(dex_.move(m.moves[k].id).id);
+            seen.itemGone = m.item == Item::None;
+            if (m.terastallized) seen.tera = m.teraType;
+            const Mon guess = buildMon(dex_, sets_.sample(seen, rng));
+            if (guess.species != m.species) continue;           // it has changed its forme
+            m.hp = static_cast<int16_t>(std::max(1, m.hp * guess.maxhp / m.maxhp));
+            m.maxhp = guess.maxhp;
+            m.stats = guess.stats;
+            m.ability = guess.ability;
+            if (m.item != Item::None) { m.item = guess.item; m.berry = guess.berry; }
+            if (!m.terastallized) m.teraType = guess.teraType;
+            size_t next = 0;
+            for (size_t k = 0; k < 4; k++) {
+                if (used_[i][k]) continue;
+                while (next < 4 && std::any_of(m.moves.begin(), m.moves.end(), [&](const MoveSlot& x) { return &x != &m.moves[k] && used_[i][static_cast<size_t>(&x - m.moves.data())] && x.id == guess.moves[next].id; })) next++;
+                m.moves[k] = next < 4 ? guess.moves[next++] : MoveSlot{};
+            }
+        }
+        return s;
+    }
+
+private:
+    const Dex& dex_;
+    const SetPredictor& sets_;
+    std::array<std::array<bool, 4>, 6> used_{};
+};
+
 double masteryGame(const Simulator& sim, const std::vector<FullSet>& ours, const std::vector<FullSet>& theirs, const Mastery* mastery, SearchOptions search,
-                   uint64_t seed, std::vector<State>* positions, std::vector<Moment>* moments) {
+                   uint64_t seed, const SetPredictor* sets, std::vector<State>* positions, std::vector<Moment>* moments) {
     Rng rng(seed);
     State s;
     for (size_t i = 0; i < ours.size(); i++) s.sides[0].mons[i] = buildMon(sim.dex(), ours[i]);
     for (size_t i = 0; i < theirs.size(); i++) s.sides[1].mons[i] = buildMon(sim.dex(), theirs[i]);
-    search.threads = search.worldsPerThread = 1;     // nothing is hidden, so there is only one world
+    constexpr int kGuesses = 4;
+    search.threads = 1;
+    search.worldsPerThread = sets ? kGuesses : 1;    // when nothing is hidden, there is only one world
+    if (sets) search.iterations /= kGuesses;
+    std::array<std::optional<Fog>, 2> fog;           // what we, and they, have seen
+    if (sets) for (auto& f : fog) f.emplace(sim.dex(), *sets);
     const auto learned = mastery ? mastery->judge(sim.dex(), search.weights) : nullptr;
     auto choose = [&](const State& view, bool us) {
         const ChoiceList options = sim.legalChoices(view, 0);
         if (options.count == 1) return options.list[0];
         search.seed = rng.next();
         search.team = us ? learned : nullptr;
-        const ActionResult best = ::search(sim, [&view](Rng&) { return view; }, search).actions.at(0);
-        if (us && moments && view.sides[0].active >= 0) moments->push_back({{view}, best.choice, best.value, 0});
+        search.rootChoices.assign(options.begin(), options.end());
+        const auto& seen = fog[us ? 0 : 1];
+        std::vector<State> worlds;
+        const ActionResult best = ::search(sim, [&](Rng& r) { worlds.push_back(seen ? seen->guess(view, r) : view); return worlds.back(); }, search).actions.at(0);
+        if (us && moments && view.sides[0].active >= 0) moments->push_back({worlds, best.choice, best.value, 0});
         return best.choice;
     };
     for (int step = 0; step < 400 && !s.over(); step++) {
         if (positions && step > 0) positions->push_back(s);
         const Choice a = choose(s, true), b = choose(flipped(s), false);
+        if (sets) { fog[0]->watch(s.sides[1], b); fog[1]->watch(s.sides[0], a); }
         sim.step(s, a, b, rng);
     }
     return s.over() ? s.result() : 0.5;   // still going after 400 steps: call it a draw
@@ -370,7 +424,12 @@ Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::v
                 Rng rng(seed);
                 std::vector<State> positions;
                 std::vector<Moment> moments;
-                const double won = masteryGame(sim, team, field[static_cast<size_t>(rng.below(static_cast<int>(field.size())))], round ? &soFar : nullptr, search, seed, &positions, &moments);
+                const double won = masteryGame(sim, team, field[static_cast<size_t>(rng.below(static_cast<int>(field.size())))], round ? &soFar : nullptr, search, seed, o.sets, &positions, &moments);
+                if (o.sets) {
+                    // In a real battle the judge sees guesses, so it must learn to work with those.
+                    positions.clear();
+                    for (const Moment& m : moments) positions.push_back(m.worlds.back());
+                }
                 const bool heldOut = game % 5 == 0;       // whole battles, never half of one
                 std::vector<Example> seen;
                 for (const State& s : positions)
@@ -379,6 +438,7 @@ Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::v
                 if (won == 0 && !heldOut && o.study.turns > 0) {
                     SearchOptions deep = search;
                     deep.seed = rng.next();
+                    if (o.sets) deep.iterations /= static_cast<int>(moments.empty() ? 1 : moments[0].worlds.size());
                     if (round) deep.team = soFar.judge(dex, search.weights);
                     for (const Finding& f : studyLoss(sim, moments, deep, o.study)) {
                         seen.push_back({unknowns.describe(dex, moments[f.moment].worlds[0], search.weights), static_cast<float>(f.truth), kLessonVotes, false});

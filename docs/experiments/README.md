@@ -5,8 +5,10 @@ Every strength claim in this project points to an entry here.
 | Date | Question | Result |
 | --- | --- | --- |
 | 2026-12-24 | [Is the bot ahead of Foul Play now?](2026-12-24-foul-play-final.md) | Yes: 67 won, 33 lost |
+| 2026-12-24 | [Does the neural network do better against Foul Play?](2026-12-24-foul-play-network.md) | No difference: 67 won, 33 lost, the same as without it |
+| 2026-12-24 | [Do practicing a team and studying losses make the bot stronger?](2026-12-24-mastery-and-lessons.md) | Not proven: 314 won, 286 lost with practiced teams |
 | 2026-12-24 | [Which new features did not prove themselves?](2026-12-24-features-left-off.md) | Extra time, mastered teams, hiding surprises and, so far, the neural network. They are off |
-| 2026-12-24 | [Can it play five long games without losing on time?](2026-12-24-battle-clock.md) | One was lost at turn 222. Fixed, but not yet tested in a game that long |
+| 2026-12-24 | [Can it play five long games without losing on time?](2026-12-24-battle-clock.md) | One was lost at turn 222. After the fix, no loss up to about turn 300 |
 | 2026-12-24 | [Which new parts help when the sets are hidden?](2026-12-24-hidden-sets.md) | Scouting, human replays and the long-term plan. Together 133 won, 77 lost against the version before |
 | 2026-12-24 | [Do replays of battles between people make the bot stronger?](2026-12-24-human-replays.md) | A little, as a guide for the search: about 54% of 1,900 |
 | 2026-12-24 | [Does thinking about the whole battle make the bot stronger?](2026-12-24-game-plan.md) | Yes: 505 won, 394 lost, 1 tied |

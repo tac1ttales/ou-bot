@@ -27,8 +27,8 @@ One full round of training on the final version found nothing better. The part o
 
 ## What it means
 
-- Extra time, mastered teams and hiding surprises show no clear gain.
-- The neural network is slightly ahead of the learned formula. It stays off because it had not played Foul Play, or at 3 seconds per choice, when this was written.
+- Extra time, mastered teams ([full results](2026-12-24-mastery-and-lessons.md)) and hiding surprises show no clear gain.
+- The neural network is slightly ahead of the learned formula. But against Foul Play both won [67 of 100](2026-12-24-foul-play-network.md), so it stays off. It has not been tested at 3 seconds per choice.
 
 ## What it does not show
 

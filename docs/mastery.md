@@ -39,7 +39,8 @@ the two still fit together. A neural network that judges positions replaces both
 ## How it works
 
 1. **Practice.** Our team plays random teams from the list in our own simulator. The opponent uses the
-   general weights only. Every position and the winner are noted.
+   general weights only. Every position and the winner are noted. As in a real battle, neither side sees
+   the other's items, moves and spreads until they show: both guess. `--hidden no` turns that off.
 2. **Study the losses.** In each lost battle it goes back to the three turning points and thinks 16 times
    longer about them ([lessons.md](lessons.md)).
 3. **Learn.** The same method as in training looks for extra points that would have predicted all this
@@ -57,4 +58,8 @@ each other, so that nobody can prepare for all of them.
 
 `data/mastery/gen9ou` has practice numbers for three of these four teams. The stall team has none yet.
 
-Does it work? Not clearly, so it is off by default. See [the features left off](experiments/2026-12-24-features-left-off.md).
+## Does it work?
+
+Not proven, so it is off unless you ask for it. In battles where both sides see everything it helps clearly.
+Under real conditions most of that disappears. All results are in
+[the experiment](experiments/2026-12-24-mastery-and-lessons.md).
