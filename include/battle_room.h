@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "bot.h"
+#include "opponent_memory.h"
 #include "teams.h"
 
 struct Decision {
@@ -30,6 +31,7 @@ struct BattleRecord {
     std::vector<Decision> choices;
     std::string ourTeam;           // packed, as sent to the server
     std::vector<SeenMon> theirs;   // what the opponent showed
+    std::string recognized;        // what we remembered about them, for people
 };
 
 class BattleRoom {
@@ -39,12 +41,14 @@ public:
     // ending the program. For the ladder, where other battles may be running.
     BattleRoom(const Dex& dex, Bot& bot, std::string room, std::string username, std::vector<FullSet> team, bool keepGoing = false);
 
+    void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // may be null
     void handle(const std::vector<std::string>& lines, const Send& send);
     bool finished() const { return finished_; }
     BattleRecord& record() { return record_; }
 
 private:
     void handleLine(const std::string& line, const Send& send);
+    void remember();
     void decide(const Send& send);
     void readRating(const std::string& html);
     void finish(const std::string& winner);
@@ -56,6 +60,7 @@ private:
     bool keepGoing_;
     std::optional<BattleView> view_;  // optional, so it can be started afresh
     BattleRecord record_;
-    bool finished_ = false, answered_ = true, usedDefault_ = false;
+    const OpponentMemory* memory_ = nullptr;
+    bool remembered_ = false, finished_ = false, answered_ = true, usedDefault_ = false;
     size_t logged_ = 0, alreadyLogged_ = 0;   // to skip repeated lines after a reconnection
 };

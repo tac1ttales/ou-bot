@@ -299,6 +299,13 @@ FullSet SetPredictor::draw(const Template& t, const Evidence& seen, Rng& rng) co
     return out;
 }
 
+double SetPredictor::moveShare(const std::string& species, const std::string& move) const {
+    const Ladder* ladder = ladderFor(species);
+    if (!ladder) return 0;
+    const auto it = ladder->moves.find(move);
+    return it == ladder->moves.end() ? 0 : it->second;
+}
+
 FullSet SetPredictor::sample(const Evidence& seen, Rng& rng, bool handPickedOnly) const {
     const int seenSpecies = dex_.speciesIndex(seen.species);
     if (seenSpecies >= 0 && dex_.species(seenSpecies).isMega) {

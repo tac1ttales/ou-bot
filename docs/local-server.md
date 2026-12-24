@@ -154,6 +154,9 @@ The bot's window shows every challenge. If it refuses one, it says why there and
 "Somebody is already using the name" means that another copy of the bot is still running, or that
 you picked its name in the browser.
 
+The bot saves these games in `logs/games` and remembers you from them.
+[memory.md](memory.md) explains what it keeps and how to switch that off.
+
 **Later.** Every saved log can become a page that you open with a double click and step
 through:
 

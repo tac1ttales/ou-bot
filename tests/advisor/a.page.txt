@@ -1,0 +1,378 @@
+Format:
+[Gen 9] OU
+HP Percentage Mod: HP is shown in percentages
+Endless Battle Clause: Forcing endless battles is banned
+Species Clause: Limit one of each Pokémon
+OHKO Clause: OHKO moves are banned
+Evasion Items Clause: Evasion items are banned
+Evasion Moves Clause: Evasion moves are banned
+Evasion Abilities Clause: Evasion abilities are banned
+Sleep Moves Clause: Sleep-inducing moves are banned
+playboiconnie-wfn1's team:
+Alomomola / Corviknight / Dragapult / Lokix / Ursaluna / Weezing-Galar
+Rival-wfn1's team:
+Garganacl / Sinistcha / Ting-Lu / Lokix / Landorus-Therian / Ogerpon
+
+Battle started between playboiconnie-wfn1 and Rival-wfn1!
+
+Go! Ursaluna!
+
+Rival-wfn1 sent out Landorus (Landorus-Therian)!
+[The opposing Landorus's Intimidate]
+Ursaluna's Attack fell!
+
+Turn 1
+
+The opposing Landorus used Earthquake!
+(Ursaluna lost 42.1% of its health!)
+
+Ursaluna used Swords Dance!
+Ursaluna's Attack rose sharply!
+Ursaluna was burned by the Flame Orb!
+
+Turn 2
+
+The opposing Landorus used Earthquake!
+(Ursaluna lost 49.6% of its health!)
+
+Ursaluna used Facade!
+(The opposing Landorus lost 100% of its health!)
+
+The opposing Landorus fainted!
+Ursaluna was hurt by its burn!
+
+Rival-wfn1 sent out Lokix!
+
+Turn 3
+
+Ursaluna, come back!
+Go! Alomomola!
+
+The opposing Lokix used Knock Off!
+(Alomomola lost 35.6% of its health!)
+The opposing Lokix was hurt by the Rocky Helmet!
+The opposing Lokix knocked off Alomomola's Rocky Helmet!
+
+Turn 4
+
+The opposing Lokix used Knock Off!
+(Alomomola lost 25.8% of its health!)
+
+Alomomola used Flip Turn!
+(The opposing Lokix lost 24% of its health!)
+
+Alomomola went back to playboiconnie-wfn1!
+Go! Lokix!
+
+Turn 5
+
+Rival-wfn1 withdrew Lokix!
+Rival-wfn1 sent out Garganacl!
+
+Lokix used Knock Off!
+(The opposing Garganacl lost 48% of its health!)
+Lokix knocked off the opposing Garganacl's Leftovers!
+
+Turn 6
+
+Lokix used Knock Off!
+(The opposing Garganacl lost 31% of its health!)
+
+The opposing Garganacl used Recover!
+The opposing Garganacl had its HP restored.
+
+Turn 7
+
+Lokix used Knock Off!
+(The opposing Garganacl lost 29% of its health!)
+
+The opposing Garganacl used Salt Cure!
+It's super effective!
+(Lokix lost 40.3% of its health!)
+Lokix is being salt cured!
+Lokix is hurt by Salt Cure!
+
+Turn 8
+
+Lokix, come back!
+Go! Alomomola!
+
+The opposing Garganacl used Salt Cure!
+(Alomomola lost 8.4% of its health!)
+Alomomola is being salt cured!
+Alomomola is hurt by Salt Cure!
+
+Turn 9
+
+Alomomola used Flip Turn!
+It's super effective!
+(The opposing Garganacl lost 19% of its health!)
+
+Alomomola went back to playboiconnie-wfn1!
+Go! Lokix!
+
+The opposing Garganacl used Salt Cure!
+It's super effective!
+(Lokix lost 45.2% of its health!)
+Lokix is being salt cured!
+Lokix is hurt by Salt Cure!
+
+Lokix fainted!
+
+Go! Dragapult!
+
+Turn 10
+
+Dragapult used Draco Meteor!
+(The opposing Garganacl lost 23% of its health!)
+Dragapult's Sp. Atk harshly fell!
+
+The opposing Garganacl fainted!
+
+Rival-wfn1 sent out Sinistcha!
+
+Turn 11
+
+Dragapult, come back!
+Go! Corviknight!
+[Corviknight's Pressure]
+Corviknight is exerting its pressure!
+
+The opposing Sinistcha used Calm Mind!
+The opposing Sinistcha's Sp. Atk rose!
+The opposing Sinistcha's Sp. Def rose!
+
+Turn 12
+
+The opposing Sinistcha used Shadow Ball!
+(Corviknight lost 34.5% of its health!)
+Corviknight's Sp. Def fell!
+
+Corviknight used Brave Bird!
+It's super effective!
+(The opposing Sinistcha lost 54% of its health!)
+Corviknight was damaged by the recoil!
+Corviknight restored a little HP using its Leftovers!
+
+Turn 13
+
+The opposing Sinistcha used Strength Sap!
+Corviknight's Attack fell!
+The opposing Sinistcha had its HP restored.
+
+Corviknight used Roost!
+Corviknight had its HP restored.
+(Corviknight loses Flying type this turn.)
+
+Turn 14
+
+The opposing Sinistcha used Shadow Ball!
+(Corviknight lost 49.8% of its health!)
+
+Corviknight used U-turn!
+(The opposing Sinistcha lost 7% of its health!)
+
+Corviknight went back to playboiconnie-wfn1!
+Go! Dragapult!
+
+Turn 15
+
+Dragapult used Shadow Ball!
+It's super effective!
+(The opposing Sinistcha lost 78% of its health!)
+The opposing Sinistcha's Sp. Def fell!
+
+The opposing Sinistcha used Shadow Ball!
+It's super effective!
+(Dragapult lost 100% of its health!)
+
+Dragapult fainted!
+
+Go! Ursaluna!
+
+Turn 16
+
+Ursaluna used Headlong Rush!
+It's not very effective...
+(The opposing Sinistcha lost 15% of its health!)
+Ursaluna's Defense fell!
+Ursaluna's Sp. Def fell!
+
+The opposing Sinistcha fainted!
+Ursaluna was hurt by its burn!
+
+Ursaluna fainted!
+
+Go! Weezing (Weezing-Galar)!
+
+Rival-wfn1 sent out Lokix!
+[Weezing's Neutralizing Gas]
+Neutralizing gas filled the area!
+
+Turn 17
+
+The opposing Lokix used U-turn!
+It's not very effective...
+(Weezing lost 8.1% of its health!)
+
+The opposing Lokix went back to Rival-wfn1!
+Rival-wfn1 sent out Ting-Lu!
+
+Weezing used Sludge Bomb!
+It's not very effective...
+(The opposing Ting-Lu lost 7% of its health!)
+The opposing Ting-Lu was poisoned!
+Weezing restored a little HP using its Leftovers!
+The opposing Ting-Lu restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 18
+
+[Weezing's Neutralizing Gas]
+The effects of the neutralizing gas wore off!
+[The opposing Ting-Lu's Vessel of Ruin]
+The opposing Ting-Lu's Vessel of Ruin weakened the Sp. Atk of all surrounding Pokémon!
+
+Weezing, come back!
+Go! Corviknight!
+[Corviknight's Pressure]
+Corviknight is exerting its pressure!
+
+The opposing Ting-Lu used Ruination!
+(Corviknight lost 25% of its health!)
+The opposing Ting-Lu restored a little HP using its Leftovers!
+Corviknight restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 19
+
+The opposing Ting-Lu used Earthquake!
+It doesn't affect Corviknight...
+
+Corviknight used Roost!
+Corviknight had its HP restored.
+(Corviknight loses Flying type this turn.)
+The opposing Ting-Lu restored a little HP using its Leftovers!
+Corviknight restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 20
+
+The opposing Ting-Lu used Ruination!
+(Corviknight lost 43.8% of its health!)
+
+Corviknight used Brave Bird!
+(The opposing Ting-Lu lost 21% of its health!)
+Corviknight was damaged by the recoil!
+The opposing Ting-Lu restored a little HP using its Leftovers!
+Corviknight restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 21
+
+The opposing Ting-Lu used Ruination!
+Corviknight avoided the attack!
+
+Corviknight used Roost!
+Corviknight had its HP restored.
+(Corviknight loses Flying type this turn.)
+The opposing Ting-Lu restored a little HP using its Leftovers!
+Corviknight restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 22
+
+The opposing Ting-Lu used Ruination!
+(Corviknight lost 48.8% of its health!)
+
+Corviknight used Brave Bird!
+(The opposing Ting-Lu lost 20% of its health!)
+Corviknight was damaged by the recoil!
+The opposing Ting-Lu restored a little HP using its Leftovers!
+Corviknight restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 23
+
+The opposing Ting-Lu used Earthquake!
+It doesn't affect Corviknight...
+
+Corviknight used Roost!
+Corviknight had its HP restored.
+(Corviknight loses Flying type this turn.)
+The opposing Ting-Lu restored a little HP using its Leftovers!
+Corviknight restored a little HP using its Leftovers!
+The opposing Ting-Lu was hurt by poison!
+
+Turn 24
+
+The opposing Ting-Lu used Ruination!
+(Corviknight lost 50% of its health!)
+
+Corviknight used U-turn!
+It's super effective!
+(The opposing Ting-Lu lost 9% of its health!)
+
+The opposing Ting-Lu fainted!
+Corviknight went back to playboiconnie-wfn1!
+Go! Weezing (Weezing-Galar)!
+[Weezing's Neutralizing Gas]
+Neutralizing gas filled the area!
+Weezing restored a little HP using its Leftovers!
+
+Rival-wfn1 sent out Ogerpon (Ogerpon-Teal)!
+
+Turn 25
+
+The opposing Ogerpon used Knock Off!
+It's not very effective...
+(Weezing lost 11.1% of its health!)
+The opposing Ogerpon knocked off Weezing's Leftovers!
+
+Weezing used Sludge Bomb!
+It's super effective!
+(The opposing Ogerpon lost 62% of its health!)
+
+Turn 26
+
+The opposing Ogerpon used U-turn!
+It's not very effective...
+(Weezing lost 3.9% of its health!)
+
+The opposing Ogerpon went back to Rival-wfn1!
+Rival-wfn1 sent out Lokix!
+
+Weezing used Sludge Bomb!
+(The opposing Lokix lost 52% of its health!)
+
+Turn 27
+
+The opposing Lokix used U-turn!
+It's not very effective...
+(Weezing lost 9.0% of its health!)
+
+The opposing Lokix went back to Rival-wfn1!
+Rival-wfn1 sent out Ogerpon (Ogerpon-Teal)!
+
+Weezing used Sludge Bomb!
+It's super effective!
+(The opposing Ogerpon lost 38% of its health!)
+
+The opposing Ogerpon fainted!
+
+Rival-wfn1 sent out Lokix!
+
+Turn 28
+
+(The opposing Lokix has Terastallized into the Bug-type!)
+
+The opposing Lokix used Leech Life!
+It's not very effective...
+(Weezing lost 12.0% of its health!)
+Weezing had its energy drained!
+
+Weezing used Sludge Bomb!
+(The opposing Lokix lost 15% of its health!)
+
+The opposing Lokix fainted!
+playboiconnie-wfn1 won the battle!

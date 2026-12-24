@@ -84,7 +84,7 @@ struct Node {
 
 class Tree {
 public:
-    Tree(const Simulator& sim, const State& root, const SearchOptions& options) : sim_(sim), root_(root), exploration_(options.exploration), scale_(options.evalScale), teraReserve_(options.teraReserve) {
+    Tree(const Simulator& sim, const State& root, const SearchOptions& options, const ChoiceList& expected) : sim_(sim), root_(root), expected_(expected), exploration_(options.exploration), scale_(options.evalScale), teraReserve_(options.teraReserve) {
         for (Choice c : options.rootChoices) if (allowed_.count < 14) allowed_.add(c);
         nodes_.reserve(20000);
         nodes_.emplace_back();
@@ -100,7 +100,7 @@ public:
             // Dice rolls can lead to different legal moves in the same node, so the
             // options are recomputed on every visit ("open loop" search).
             const Choice a = select(nodes_[node], node == 0 && allowed_.count ? allowed_ : sim_.legalChoices(s, 0), 0),
-                         b = select(nodes_[node], sim_.legalChoices(s, 1), 1);
+                         b = select(nodes_[node], node == 0 && expected_.count ? expected_ : sim_.legalChoices(s, 1), 1);
             path_.push_back({node, a.code, b.code});
             sim_.step(s, a, b, rng);
             const uint16_t key = static_cast<uint16_t>(a.code << 8 | b.code);
@@ -153,7 +153,7 @@ private:
 
     const Simulator& sim_;
     State root_;
-    ChoiceList allowed_;
+    ChoiceList allowed_, expected_;
     double exploration_;
     double scale_, teraReserve_;
     std::vector<Node> nodes_;
@@ -179,7 +179,7 @@ SearchResult search(const Simulator& sim, const WorldSampler& sample, const Sear
         Tally& tally = tallies[id];
         for (int w = 0; w < options.worldsPerThread; w++) {
             const State world = sample(rng);
-            Tree tree(sim, world, options);
+            Tree tree(sim, world, options, options.expected ? options.expected(world, sim.legalChoices(world, 1), rng) : ChoiceList{});
             const auto deadline = start + std::chrono::microseconds(1000LL * options.milliseconds * (w + 1) / options.worldsPerThread);
             while (options.iterations ? tree.iterations() < options.iterations : Clock::now() < deadline)
                 for (int i = 0; i < 64; i++) tree.iterate(rng);

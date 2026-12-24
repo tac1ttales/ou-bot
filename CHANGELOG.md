@@ -20,4 +20,6 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - `accept` explains why it refuses a challenge.
 - Set guesses based on ladder statistics.
 - The bot saves its Terastallization longer.
+- Memory of opponents between games, and a team choice that takes it into account.
+- `advisor`, a separate program that suggests moves from pasted battle text.
 - Sample teams, and guides for the local server and for playing Foul Play.

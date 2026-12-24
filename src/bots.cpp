@@ -54,6 +54,7 @@ public:
         o.seed = rng_.next();
         o.rootChoices.clear();
         for (const auto& option : options) o.rootChoices.push_back(option.choice);
+        o.expected = [&](const State& world, const ChoiceList& legal, Rng& rng) { return view.expected(world, legal, rng); };
         const SearchResult result = search(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o);
         view.rememberSpeeds(view.sampleWorld(sets_, rng_));
 
@@ -69,6 +70,9 @@ public:
                 break;
             }
         }
+        const ActionResult picked = vary(result.actions);
+        for (size_t i = 0; i < options.size(); i++)
+            if (options[i].choice == picked.choice) return i;
         for (const ActionResult& action : result.actions)
             for (size_t i = 0; i < options.size(); i++)
                 if (options[i].choice == action.choice) return i;
@@ -76,6 +80,21 @@ public:
     }
 
 private:
+    // One of the choices that are about as good as the best one, each as often as it was searched.
+    ActionResult vary(const std::vector<ActionResult>& actions) {
+        std::vector<ActionResult> close;
+        double total = 0;
+        for (const ActionResult& a : actions) {
+            if (a.share < options_.varyShare * actions[0].share || a.value < actions[0].value - kNearlyEqual) continue;
+            close.push_back(a);
+            total += a.share;
+        }
+        double left = rng_.unit() * total;
+        for (const ActionResult& a : close) if ((left -= a.share) < 0) return a;
+        return actions.empty() ? ActionResult{} : actions[0];
+    }
+
+    static constexpr double kNearlyEqual = 0.02;   // win chance that we give up at most
     const Simulator& sim_;
     const SetPredictor& sets_;
     SearchOptions options_;

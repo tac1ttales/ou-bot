@@ -17,6 +17,8 @@ Every decision and result is recorded, including the ones that don't work out.
 | Win rates against simple bots | Done |
 | Battles against Foul Play, a strong open bot | Behind so far: 20 won and 30 lost against its usual setup |
 | Builds its own strong and wacky teams | Done, see [team building](docs/meta-teams.md) |
+| Remembers opponents between games | Done, see [opponent memory](docs/memory.md) |
+| Suggests moves for a game you play yourself | Done, not tried on public Showdown, see [the advisor](docs/advisor.md) |
 | Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md) |
 | Public ladder | [Ready to try](docs/ladder.md), once the bot account is registered |
 
@@ -59,6 +61,7 @@ cd build && ctest && cd ..                                # tests, a few seconds
 ./build/oubot accept                                      # play it yourself in a browser
 ./build/oubot accept --style wacky                        # with odd teams: strong, wacky or mix
 ./build/oubot ladder --games 3                             # rated games, local unless you say otherwise
+./build/advisor                                           # move advice from pasted battle text
 ./build/metatool report                                   # what people play right now
 node scripts/make_replay.js replay.html logs/*.log        # watch saved battles
 ```
@@ -98,6 +101,8 @@ with MinGW, but that version has not been run yet.
 | `src/login.cpp` | signs in to the public server |
 | `src/game_data.cpp` | saves finished battles as data |
 | `src/meta.cpp`, `src/teambuilder.cpp`, `src/own_teams.cpp` | read what people play and build teams for it |
+| `src/opponent_memory.cpp` | remembers opponents and recognizes teams |
+| `src/log_reader.cpp`, `src/advisor.cpp` | suggests moves for a battle you play yourself |
 | `src/teams.cpp`, `src/main.cpp` | team files and the command line |
 
 ## Known limits
@@ -127,6 +132,8 @@ with MinGW, but that version has not been run yet.
 | [Rated games](docs/ladder.md) | How do I register the bot and play on the ladder? |
 | [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
+| [Opponent memory](docs/memory.md) | What does it remember about players, and does that help? |
+| [The advisor](docs/advisor.md) | How do I get move suggestions, and when may I use them? |
 | [Champions OU](docs/champions-ou.md) | How does Champions differ from Gen 9 OU? |
 | [Repository layout](docs/layout.md) | Where does a file go? |
 | [Changelog](CHANGELOG.md) | What changed in each version? |
@@ -134,6 +141,8 @@ with MinGW, but that version has not been run yet.
 ## Playing fair
 
 Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder --public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
+
+The [advisor](docs/advisor.md) is for unrated games against a friend who knows about it and agrees. It is never for the ladder, tournaments or strangers. It only reads text that you paste, and has no connection to Showdown.
 
 ## Credits
 

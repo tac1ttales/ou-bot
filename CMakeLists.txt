@@ -15,7 +15,8 @@ add_library(oubot_core STATIC
   src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp src/search.cpp
   src/set_predictor.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/battle_room.cpp
-  src/client.cpp src/game_data.cpp)
+  src/client.cpp src/game_data.cpp src/opponent_memory.cpp
+  src/log_reader.cpp src/advisor.cpp)
 target_include_directories(oubot_core PUBLIC include)
 target_link_libraries(oubot_core PUBLIC Threads::Threads)
 # Only the public server needs encryption, so the bot also builds without OpenSSL.
@@ -42,11 +43,14 @@ target_link_libraries(meta_core PUBLIC oubot_core)
 
 add_executable(oubot src/main.cpp)
 target_link_libraries(oubot PRIVATE meta_core)
+# Suggests moves from pasted battle text. See docs/advisor.md.
+add_executable(advisor src/advisor_main.cpp)
+target_link_libraries(advisor PRIVATE oubot_core)
 add_executable(metatool src/meta_main.cpp)
 target_link_libraries(metatool PRIVATE meta_core)
 
 enable_testing()
-foreach(name damage simulator champions battle_room)
+foreach(name damage simulator champions battle_room memory advisor)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE oubot_core)
   add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})

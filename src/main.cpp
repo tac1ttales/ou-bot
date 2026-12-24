@@ -37,8 +37,10 @@ options (defaults in brackets)
   --explore N       search exploration constant x100 [30]
   --scale N         evaluation scale, see search.h [90]
   --tera N          points for keeping Terastallization in reserve [45]
+  --vary N          pick at random among choices searched at least N% as much as the best
+                    one and nearly as good, to be harder to read; 100 = never [100]
   --guess WAY       how to guess hidden sets: ladder (statistics) or written [ladder]
-  --vs-ms, --vs-explore, --vs-scale, --vs-tera, --vs-worlds, --vs-guess
+  --vs-ms, --vs-explore, --vs-scale, --vs-tera, --vs-vary, --vs-worlds, --vs-guess
                     the same settings for the arena opponent
   --worlds N        sampled opponent teams per thread [4]
   --parallel N      arena battles at the same time [1]
@@ -53,7 +55,12 @@ options (defaults in brackets)
   --format NAME     gen9ou or gen9championsou [gen9ou]
   --data DIR        game data [data/gen9 or data/champions, to match the format]
   --logs DIR        save every battle there: its log, a line in battles.csv and
-                    the bot's decisions in games.jsonl [ladder: logs/ladder]
+                    the bot's decisions in games.jsonl
+                    [ladder: logs/ladder, accept and challenge: logs/games, arena: off]
+  --memory DIR      remember opponents from the games saved in this folder and the folders
+                    inside it, or "off" [logs, arena: off]
+  --counter yes     arena: pick our team with --memory, as accept and challenge do [no]
+  --known-teams on  recognize published teams at team preview [on, arena: off]
   --seed N          seed for teams and sampling [1; teams it builds differ every time]
 
 ladder options
@@ -121,24 +128,118 @@ public:
     }
 
     std::vector<FullSet> pick(const std::string& spec, Rng& rng) const {
-        auto any = [&](const auto& list) -> const auto& { return list[static_cast<size_t>(rng.below(static_cast<int>(list.size())))]; };
-        if (spec == "build") return any(built_).sets;
         if (spec == "random") return sets_.randomTeam(rng);
-        if (!std::filesystem::is_directory(spec)) return loadTeam(spec);
+        const auto all = choices(spec);
+        return all[static_cast<size_t>(rng.below(static_cast<int>(all.size())))];
+    }
+
+    // The team for a real opponent. It should do well against what they usually bring, and be
+    // one that they haven't seen lately. opponent is "" when we can't know who it will be.
+    std::vector<FullSet> pickFor(const std::string& opponent, const std::string& spec, Rng& rng, const OpponentMemory* memory) {
+        if (spec == "random") return sets_.randomTeam(rng);
+        const auto all = choices(spec);
+        const auto games = memory && !opponent.empty() ? memory->games(opponent) : std::vector<OpponentMemory::Game>();
+        std::vector<std::string> shown = used_;      // against anyone in this run, then against this player
+        for (const auto& game : games) shown.push_back(game.ourTeam);
+        std::vector<double> score = games.empty() || all.size() < 2 ? std::vector<double>(all.size(), 0.5) : practice(all, games, *memory, opponent, rng);
+        double total = 0;
+        for (size_t i = 0; i < all.size(); i++) {
+            const auto last = std::find(shown.rbegin(), shown.rend(), packTeam(sim_.dex(), all[i]));
+            // Shown in the last game costs as much as winning 25% less often, two games ago half that.
+            if (last != shown.rend()) score[i] -= 0.25 / static_cast<double>(last - shown.rbegin() + 1);
+            // Usually the best one, but not always: a win chance 20 points higher is picked 5 times as often.
+            score[i] = std::exp(8 * score[i]);
+            total += score[i];
+        }
+        double left = rng.unit() * total;
+        size_t pick = 0;
+        while (pick + 1 < all.size() && (left -= score[pick]) >= 0) pick++;
+        used_.push_back(packTeam(sim_.dex(), all[pick]));
+        return all[pick];
+    }
+
+private:
+    // How often each of our teams beats the teams this player used before, in quick battles
+    // inside the simulator. Takes about a second.
+    std::vector<double> practice(const std::vector<std::vector<FullSet>>& teams, const std::vector<OpponentMemory::Game>& games, const OpponentMemory& memory,
+                                 const std::string& opponent, Rng& rng) const {
+        constexpr int kRounds = 32, kThinking = 128;
+        std::vector<std::vector<FullSet>> theirs;
+        for (int round = 0; round < kRounds; round++) {
+            // The latest game counts most, the one before two thirds of that, and so on.
+            size_t game = games.size() - 1;
+            while (game > 0 && rng.unit() < 0.4) game--;
+            std::vector<std::string> species;
+            for (const Evidence& e : games[game].team) species.push_back(e.species);
+            const auto recall = memory.recall(opponent, species);
+            std::vector<FullSet> team;
+            for (const Evidence& e : games[game].team) {
+                Evidence known = e;
+                for (const auto& [name, sets] : recall.sets)
+                    if (sim_.dex().species(std::max(0, sim_.dex().speciesIndex(e.species))).base == name) known = sets[0].seen;
+                known.species = e.species;
+                team.push_back(sets_.sample(known, rng));
+            }
+            theirs.push_back(team);
+        }
+        std::vector<double> wins(teams.size() * kRounds);
+        std::atomic<size_t> next{0};
+        const uint64_t seed = rng.next();
+        auto worker = [&] {
+            for (size_t job; (job = next++) < wins.size();)
+                wins[job] = practiceBattle(sim_, teams[job / kRounds], theirs[job % kRounds], kThinking, seed + job);
+        };
+        std::vector<std::thread> threads;
+        for (unsigned i = 1; i < std::max(1u, std::thread::hardware_concurrency()); i++) threads.emplace_back(worker);
+        worker();
+        for (std::thread& t : threads) t.join();
+        std::vector<double> out(teams.size(), 0);
+        for (size_t job = 0; job < wins.size(); job++) out[job / kRounds] += wins[job] / kRounds;
+        return out;
+    }
+
+    const Options& o_;
+    const Simulator& sim_;
+    const SetPredictor& sets_;
+    std::vector<std::vector<FullSet>> choices(const std::string& spec) const {
+        std::vector<std::vector<FullSet>> out;
+        if (spec == "build") {
+            for (const OwnTeam& team : built_) out.push_back(team.sets);
+            return out;
+        }
+        if (!std::filesystem::is_directory(spec)) return {loadTeam(spec)};
         std::vector<std::string> files;
         for (const auto& entry : std::filesystem::directory_iterator(spec))
             if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
         if (files.empty()) throw std::runtime_error("no .txt team files in " + spec);
         std::sort(files.begin(), files.end());   // folder order differs between systems
-        return loadTeam(any(files));
+        for (const std::string& file : files) out.push_back(loadTeam(file));
+        return out;
     }
 
-private:
-    const Options& o_;
-    const Simulator& sim_;
-    const SetPredictor& sets_;
     std::vector<OwnTeam> built_;
+    std::vector<std::string> used_;   // packed teams of this run, oldest first
 };
+
+// Reads the games against earlier opponents and the published teams. fallback "off" means that
+// both stay off unless asked for: in the arena most teams are published ones, so knowing those
+// would make the bot look stronger than it is.
+static std::unique_ptr<OpponentMemory> loadMemory(const Options& o, const Dex& dex, const std::string& fallback) {
+    const std::string folder = o.get("memory", fallback), known = o.get("known-teams", fallback == "off" ? "off" : "on");
+    if (folder == "off" && known == "off") return nullptr;
+    auto memory = std::make_unique<OpponentMemory>(dex);
+    const int games = folder == "off" ? 0 : memory->load(folder);
+    const int teams = known == "off" ? 0 : memory->loadPublished("data/meta/" + std::string(dex.rules().format));
+    std::printf("memory: %d earlier games, %d published teams\n", games, teams);
+    return memory;
+}
+
+static void remember(OpponentMemory* memory, const BattleRecord& r) {
+    if (!memory || r.me < 0) return;
+    OpponentMemory::Game game{"", r.ourTeam, {}, readPlay(r.log, 1 - r.me)};
+    for (const SeenMon& mon : r.theirs) game.team.push_back(mon.seen);
+    memory->add(r.opponent, std::move(game));
+}
 
 static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, SearchOptions search) {
     const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
@@ -151,6 +252,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
     TeamPicker teams(o, sim, sets);
     teams.prepare(ourSpec);
     teams.prepare(theirSpec);
+    const auto memory = loadMemory(o, dex, "off");
     auto teamFor = [&](const std::string& spec, int game, int salt) {
         Rng rng(seed * 100003 + game * 17 + salt);
         return teams.pick(spec, rng);
@@ -166,6 +268,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.evalScale = o.number("vs-scale", static_cast<int>(so.evalScale));
                 so.worldsPerThread = o.number("vs-worlds", so.worldsPerThread);
                 so.teraReserve = o.number("vs-tera", static_cast<int>(so.teraReserve));
+                so.varyShare = o.number("vs-vary", static_cast<int>(so.varyShare * 100 + 0.5)) / 100.0;
                 so.exploration = o.number("vs-explore", static_cast<int>(so.exploration * 100)) / 100.0;
                 auto them = makeBot(o.get("vs", "maxdamage"), sim, theirSets, so);
                 const std::string host = o.get("host", "localhost");
@@ -176,9 +279,15 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 Client a(dex, us.get(), {host, port}, ourName, dex.rules().format.data());
                 Client b(dex, them.get(), {host, port}, theirName, dex.rules().format.data());
                 a.onStart = [&](const std::string& room) { printAddress(host, port, room); };
+                a.useMemory(memory.get());
                 a.login();
                 b.login();
-                const std::vector<FullSet> ourTeam = teamFor(ourSpec, game, 1);
+                std::vector<FullSet> ourTeam = teamFor(ourSpec, game, 1);
+                if (o.get("counter", "no") == "yes") {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    Rng rng(so.seed);
+                    ourTeam = teams.pickFor(theirName, ourSpec, rng, memory.get());
+                }
                 const std::vector<FullSet> theirTeam = teamFor(theirSpec, game, 2);
                 a.setTeam(ourTeam);
                 b.setTeam(theirTeam);
@@ -194,6 +303,8 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 opponent.join();
                 if (!error.empty() || !otherError.empty()) throw std::runtime_error(error + " / " + otherError);
                 std::lock_guard<std::mutex> lock(mutex);   // one thread at a time from here on
+                for (const BattleRecord* record : {&r, &other})
+                    for (const std::string& line : splitString(record->log, '\n')) if (line.rfind("|error|", 0) == 0) std::printf("%s: %s\n", r.room.c_str(), line.c_str());
                 saveGame(o.get("logs", ""), dex, r, {"arena", us->name(), them->name(), search.milliseconds, packTeam(dex, theirTeam)});
                 total.wins += r.result == 1;
                 total.losses += r.result == 0;
@@ -269,7 +380,9 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         // Kept in memory only, to log in again when the connection breaks.
         prove = [=, password = askPassword(name)](const std::string& challenge) { return getAssertion(loginServer.host, loginServer.port, name, password, challenge); };
     }
+    const auto memory = loadMemory(o, dex, "logs");
     Client client(dex, nullptr, server, name, format, prove);
+    client.useMemory(memory.get());
     client.login();
     std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
     std::signal(SIGINT, onInterrupt);
@@ -280,7 +393,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     };
     Rng rng(o.values.count("seed") ? search.seed : std::random_device{}());
     int played = 0, wins = 0;
-    plan.nextTeam = [&] { return teams.pick(teamSpec, rng); };
+    plan.nextTeam = [&] { return teams.pickFor("", teamSpec, rng, memory.get()); };
     plan.nextBot = [&] {
         search.seed = rng.next();
         return makeBot(o.get("bot", "search"), sim, sets, search);
@@ -288,6 +401,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     plan.stopping = [] { return interrupts > 0; };
     plan.onFinish = [&](BattleRecord& r) {
         saveGame(logs, dex, r, {isPublic ? "public ladder" : "local ladder", o.get("bot", "search"), r.opponent, search.milliseconds, ""});
+        remember(memory.get(), r);
         played++;
         wins += r.result == 1;
         std::printf("game %d: %s in %d turns (%s)", played, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.ending.c_str());
@@ -336,6 +450,7 @@ int main(int argc, char** argv) try {
     search.seed = static_cast<uint64_t>(o.number("seed", 1));
     search.evalScale = o.number("scale", 90);
     search.teraReserve = o.number("tera", 45);
+    search.varyShare = o.number("vary", 100) / 100.0;
     search.exploration = o.number("explore", 30) / 100.0;
 
     if (command == "ladder") return ladder(o, dex, sim, sets, search);
@@ -348,6 +463,8 @@ int main(int argc, char** argv) try {
         TeamPicker teams(o, sim, sets);
         teams.prepare(teamSpec);
         Client client(dex, bot.get(), {o.get("host", "localhost"), o.number("port", 8000)}, name, dex.rules().format.data());
+        const auto memory = loadMemory(o, dex, "logs");
+        client.useMemory(memory.get());
         client.onStart = [&](const std::string& room) { printAddress(o.get("host", "localhost"), o.number("port", 8000), room); };
         client.login();
         std::printf("logged in as %s\n", name.c_str());
@@ -355,15 +472,19 @@ int main(int argc, char** argv) try {
         if (command == "accept")
             std::printf("Ready. In the browser, find the user %s and challenge it. Choose the format %s first (the page starts\n"
                         "on Random Battle), and one of your own teams for it.\n", name.c_str(), title.c_str());
-        Rng rng(search.seed);
+        Rng rng(o.values.count("seed") ? search.seed : std::random_device{}());
+        const std::string logs = o.get("logs", "logs/games");
+        // Who challenges us is only known when it happens, so accept picks the team then.
+        client.teamFor = [&](const std::string& opponent) { return teams.pickFor(opponent, teamSpec, rng, memory.get()); };
         for (int i = 0; i < o.number("games", 10); i++) {
-            client.setTeam(teams.pick(teamSpec, rng));
+            if (command == "challenge") client.setTeam(client.teamFor(user));
             std::fflush(stdout);
             // Some bots miss a challenge that arrives while they are still leaving the last battle.
             if (command == "challenge" && i > 0) std::this_thread::sleep_for(std::chrono::seconds(3));
             const BattleRecord r = command == "accept" ? client.accept(user) : client.challenge(user);
-            saveGame(o.get("logs", ""), dex, r, {command, bot->name(), r.opponent, search.milliseconds, ""});
-            std::printf("game %d: %s in %d turns, rejected choices: %d, slowest decision %.0f ms\n", i + 1, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.rejected, r.slowestMs);
+            remember(memory.get(), r);
+            saveGame(logs, dex, r, {command, bot->name(), r.opponent, search.milliseconds, ""});
+            std::printf("game %d: %s in %d turns, rejected choices: %d, slowest decision %.0f ms. Saved in %s\n", i + 1, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.rejected, r.slowestMs, logs.c_str());
         }
         return 0;
     }

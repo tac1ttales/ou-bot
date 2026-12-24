@@ -64,14 +64,15 @@ The bot then builds its teams, searches, and prints an address where you can wat
 | `--pause N` | seconds between two searches; at least 15, as Showdown allows 12 in 3 minutes | 20 |
 | `--ms N` | thinking time per choice, in milliseconds | 500 |
 | `--logs DIR` | where the games are saved | `logs/ladder` |
+| `--memory DIR` | where it remembers opponents from; see [memory.md](memory.md) | `logs` |
 
 Start with one game at a time. Games at the same time share the processor and wait for each
 other's thinking, so five games take longer per turn, but each choice still gets its full time.
 
 ## The data it saves
 
-Every finished game adds to the folder. `arena`, `accept` and `challenge` save the same files when
-you give them `--logs`, so local and public games can be used together.
+Every finished game adds to the folder. `accept` and `challenge` save the same files, and `arena` does when
+you give it `--logs`, so local and public games can be used together.
 
 | File | Contents |
 | --- | --- |

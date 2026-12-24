@@ -52,7 +52,7 @@ static std::string toJson(const Dex& dex, const BattleRecord& r, const GameInfo&
         << ",\"source\":" << quoted(info.source) << ",\"bot\":" << quoted(info.bot) << ",\"ms\":" << info.milliseconds
         << ",\"side\":" << quoted(r.me == 1 ? "p2" : "p1") << ",\"result\":" << r.result << ",\"ending\":" << quoted(r.ending) << ",\"turns\":" << r.turns
         << ",\"rating_before\":" << numberOrNull(r.ratingBefore) << ",\"rating_after\":" << numberOrNull(r.ratingAfter)
-        << ",\"opponent\":" << quoted(info.opponent) << ",\"opponent_rating\":" << numberOrNull(r.opponentRating) << ",\"team\":" << quoted(r.ourTeam);
+        << ",\"opponent\":" << quoted(r.opponent) << ",\"opponent_rating\":" << numberOrNull(r.opponentRating) << ",\"team\":" << quoted(r.ourTeam);
     if (!info.opponentTeam.empty()) out << ",\"opponent_team\":" << quoted(info.opponentTeam);
 
     // Only what the battle showed. An empty item or ability means it was never seen.

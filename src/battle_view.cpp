@@ -546,6 +546,99 @@ std::vector<BattleView::Option> BattleView::options() const {
     return out;
 }
 
+std::string BattleView::baseOf(const std::string& species) const {
+    const int index = dex_.speciesIndex(species);
+    return index >= 0 ? dex_.species(index).base : species;
+}
+
+std::vector<std::string> BattleView::theirSpecies() const {
+    std::vector<std::string> out;
+    if (me_ >= 0) for (const SeenMon& m : sides_[1 - me_].mons) out.push_back(m.seen.species);
+    return out;
+}
+
+ChoiceList BattleView::expected(const State& world, const ChoiceList& legal, Rng& rng) const {
+    ChoiceList out;
+    if (preview()) {
+        double left = rng.unit();
+        const auto species = theirSpecies();
+        for (Choice c : legal) {
+            if (!c.isSwitch() || c.slot() >= static_cast<int>(species.size())) continue;
+            const auto it = recall_.leads.find(baseOf(species[c.slot()]));
+            if (it != recall_.leads.end() && (left -= it->second) < 0) { out.add(c); return out; }
+        }
+        return out;
+    }
+    const int ours = world.sides[0].active, theirs = world.sides[1].active;
+    if (!recall_.turns || ours < 0 || theirs < 0 || world.sides[0].needSwitch || world.sides[1].needSwitch) return out;
+    auto wants = [&](Choice c, const std::string& action) {
+        if (action == "switch") return c.isSwitch();
+        return c.isMove() && c.code != Choice::kStruggle && dex_.move(world.sides[1].mon().moves[c.slot()].id).id == action;
+    };
+    // The same two Pokemon faced each other before: once is a weak hint, five times a habit.
+    // When the bot played itself twice with the same teams, it repeated its choice half the time.
+    const auto it = recall_.actions.find({dex_.species(world.sides[0].mon().species).base, dex_.species(world.sides[1].mon().species).base});
+    if (it != recall_.actions.end()) {
+        int total = 0;
+        for (const auto& [action, times] : it->second) total += times;
+        if (rng.unit() < total / (total + 5.0)) {
+            int pick = rng.below(total);
+            for (const auto& [action, times] : it->second) {
+                if ((pick -= times) >= 0) continue;
+                for (Choice c : legal) if (wants(c, action)) out.add(c);
+                return out;
+            }
+        }
+    }
+    // Otherwise go by how often this player switches at all. One or two games say little about that.
+    if (recall_.games >= 3 && rng.unit() < 0.5 * recall_.turns / (recall_.turns + 60.0)) {
+        const bool switches = rng.unit() * recall_.turns < recall_.switches;
+        for (Choice c : legal) if (c.isSwitch() == switches) out.add(c);
+    }
+    return out;
+}
+
+// Adds the set we saw earlier to what this battle shows. Each part may have changed, so each is
+// kept only some of the time, and parts that this battle contradicts are left out.
+Evidence BattleView::withRecall(const Evidence& seen, Rng& rng) const {
+    const auto it = recall_.sets.find(baseOf(seen.species));
+    if (it == recall_.sets.end()) return seen;
+    const Recall::Set& known = it->second[static_cast<size_t>(rng.below(static_cast<int>(it->second.size())))];
+    const Evidence& old = known.seen;
+    Recall::Keep keep = known.keep;
+    Evidence out = seen;
+
+    // A move that doesn't fit any more, or another item, shows that the set was changed.
+    int differences = !out.item.empty() && !old.item.empty() && out.item != old.item;
+    if (old.moves.size() == 4) for (const std::string& move : seen.moves) differences += !contains(old.moves, move);
+    for (int i = 0; i < differences; i++) { keep.item *= 0.7; keep.tera *= 0.7; keep.moves *= 0.7; }
+
+    for (const std::string& move : old.moves)
+        if (out.moves.size() < 4 && !contains(out.moves, move) && rng.unit() < keep.moves) out.moves.push_back(move);
+    const bool choice = old.item == "choiceband" || old.item == "choicescarf" || old.item == "choicespecs";
+    const bool impossible = (seen.notBoots && old.item == "heavydutyboots") || (seen.notChoice && choice) || (seen.notVest && old.item == "assaultvest");
+    if (out.item.empty() && !impossible && rng.unit() < keep.item) out.item = old.item;
+    if (out.ability.empty() && rng.unit() < keep.item) out.ability = old.ability;
+    if (out.tera == Type::None && rng.unit() < keep.tera) out.tera = old.tera;
+    return out;
+}
+
+// Who sets Stealth Rock now that the Pokemon that did it was replaced? -1 = nobody we can name.
+int BattleView::newRocksUser(const SetPredictor& sets, Rng& rng) const {
+    if (rng.unit() >= recall_.rocksMoved) return -1;
+    const SideView& theirs = sides_[1 - me_];
+    std::vector<double> weights;
+    double total = 0;
+    for (const SeenMon& m : theirs.mons) {
+        if (contains(m.seen.moves, "stealthrock")) return -1;
+        weights.push_back(m.seen.moves.size() < 4 ? sets.moveShare(m.seen.species, "stealthrock") : 0);
+        total += weights.back();
+    }
+    double left = rng.unit() * total;
+    for (size_t i = 0; i < weights.size(); i++) if (weights[i] > 0 && (left -= weights[i]) < 0) return static_cast<int>(i);
+    return -1;
+}
+
 State BattleView::sampleWorld(const SetPredictor& sets, Rng& rng) const {
     State s;
     const SideView& mine = sides_[me_];
@@ -566,12 +659,14 @@ State BattleView::sampleWorld(const SetPredictor& sets, Rng& rng) const {
     Side& b = s.sides[1];
     b = theirs.live;
     b.active = -1;
+    const int rocksUser = recall_.rocksMoved > 0 ? newRocksUser(sets, rng) : -1;
     size_t slot = 0;
     for (size_t i = 0; i < theirs.mons.size(); i++) {
         const bool isActive = static_cast<int>(i) == theirs.active;
         if (slot >= 6) { if (!isActive) continue; slot = 5; }
         const SeenMon& seen = theirs.mons[i];
-        Evidence evidence = seen.seen;
+        Evidence evidence = recall_.sets.empty() ? seen.seen : withRecall(seen.seen, rng);
+        if (static_cast<int>(i) == rocksUser && evidence.moves.size() < 4 && !contains(evidence.moves, "stealthrock")) evidence.moves.push_back("stealthrock");
         if (!seen.tempSpecies.empty()) { evidence = Evidence{}; evidence.species = seen.tempSpecies; }
         Mon m = buildMon(dex_, sets.sample(evidence, rng));
         m.hp = static_cast<int16_t>(seen.fainted ? 0 : std::max(1.0, std::round(seen.hp * m.maxhp)));

@@ -52,12 +52,24 @@ int main(int argc, char** argv) {
     room.handle(lines(opening), send);            // the same again, as after a reconnection
     check(count(room.record().log, "|turn|1\n") == 1, "repeated lines are logged once");
     room.handle(lines(">battle-gen9ou-1\n|error|[Invalid choice] There's nothing to choose"), send);
+    room.handle(lines(">battle-gen9ou-1\n|error|The timer is already off."), send);
     check(room.record().rejected == 0 && sent.size() == 1, "an answer that arrived twice is not an illegal choice");
     room.handle(lines(">battle-gen9ou-1\n|move|p1a: Chomp|Earthquake|p2a: Great Tusk\n|c|stranger|hello\n|-message|A \"quoted\" name forfeited.\n|win|My Bot"), send);
     check(room.finished() && room.record().result == 1 && room.record().ending == "forfeit", "knows how the battle ended");
     check(room.record().log.find("hello") == std::string::npos, "chat is not saved");
     room.handle(lines(">battle-gen9ou-1\n|raw|A \"quoted\" name's rating: 1234 &rarr; <strong>1210</strong><br />\n|raw|My Bot's rating: 1100 &rarr; <strong>1124</strong><br />"), send);
     check(room.record().ratingBefore == 1100 && room.record().ratingAfter == 1124 && room.record().opponentRating == 1234, "reads the ratings");
+
+    // The next battle against the same player: the memory has to be used at the first decision.
+    OpponentMemory memory(dex);
+    OpponentMemory::Game earlier{"2026-01-01", "", {}, {}};
+    for (const SeenMon& mon : room.record().theirs) earlier.team.push_back(mon.seen);
+    memory.add("a QUOTED name", earlier);
+    BattleRoom next(dex, bot, "battle-gen9ou-1", "My Bot", loadTeam(root + "/teams/balance.txt"));
+    next.useMemory(&memory);
+    next.handle(lines(opening), send);
+    next.handle(lines(request), send);
+    check(next.record().log.find("1 earlier games against this player") != std::string::npos, "recognizes the player and the team");
 
     const std::string dir = (std::filesystem::temp_directory_path() / "oubot_test_data").string();
     std::filesystem::remove_all(dir);

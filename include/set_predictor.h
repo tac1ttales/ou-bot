@@ -45,6 +45,8 @@ public:
     explicit SetPredictor(const Dex& dex, bool useLadder = true);
     // handPickedOnly leaves out sets assembled from usage statistics, which may not be legal together.
     FullSet sample(const Evidence& seen, Rng& rng, bool handPickedOnly = false) const;
+    // How often this Pokemon has the move on the ladder, from 0 to 1.
+    double moveShare(const std::string& species, const std::string& move) const;
     // Complete random team of Battle Factory OU sets, for test opponents.
     std::vector<FullSet> randomTeam(Rng& rng) const;
 

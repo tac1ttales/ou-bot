@@ -6,7 +6,7 @@
 
 struct GameInfo {
     std::string source;            // arena, challenge, public ladder, ...
-    std::string bot, opponent;
+    std::string bot, opponent;     // for battles.csv; games.jsonl always has the player's name
     int milliseconds = 0;          // thinking time per decision
     std::string opponentTeam;      // packed; only known when we chose it ourselves
 };

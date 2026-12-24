@@ -23,7 +23,12 @@ struct SearchOptions {
     double exploration = 0.3;   // UCB constant
     double evalScale = 90;      // see evaluate()
     double teraReserve = 45;    // see evaluate()
+    // Being hard to read: choices searched at least this often, compared with the best one, and
+    // with nearly the same win chance are picked at random. 1 = always the best one.
+    double varyShare = 1;
     uint64_t seed = 1;
+    // When set, asked once per world which of its choices the opponent is expected to use now.
+    std::function<ChoiceList(const State&, const ChoiceList&, Rng&)> expected;   // empty list = any
     std::vector<Choice> rootChoices;   // what the server allows us now; empty = ask the simulator
 };
 

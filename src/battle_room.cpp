@@ -37,6 +37,7 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
         alreadyLogged_ = std::max(alreadyLogged_, logged_);
         logged_ = 0;
         view_.emplace(dex_);
+        remembered_ = false;
         view_->setOwnTeam(team_);
         return;
     }
@@ -50,6 +51,8 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
         return;
     }
     if (cmd == "error") {
+        // Errors about anything else than our choice, such as the clock, need no answer.
+        if (line.find(" choice]") == std::string::npos) return;
         // Said when an answer arrives twice, which happens after a reconnection.
         if (line.find("nothing to choose") != std::string::npos || line.find("too late") != std::string::npos) return;
         record_.rejected++;
@@ -100,9 +103,24 @@ void BattleRoom::readRating(const std::string& html) {
     record_.ratingAfter = std::atoi(html.c_str() + strong + 8);
 }
 
+// Compares the opposing team with the ones we know. Called at the first decision, because only
+// then do we know both the team and which side we are.
+void BattleRoom::remember() {
+    remembered_ = true;
+    if (!memory_) return;
+    auto recall = memory_->recall(record_.opponent, view_->theirSpecies());
+    if (record_.recognized.empty() && !recall.sets.empty()) {
+        record_.recognized = "team recognized: " + std::to_string(recall.shared) + " of 6 Pokemon as in " + recall.source;
+        if (recall.games) record_.recognized += "; " + std::to_string(recall.games) + " earlier games against this player";
+        record_.log += "## " + record_.recognized + "\n";
+    }
+    view_->setRecall(std::move(recall));
+}
+
 void BattleRoom::decide(const Send& send) {
     std::string command = "default";
     try {
+        if (!remembered_) remember();
         const auto options = view_->options();
         const auto start = std::chrono::steady_clock::now();
         bot_.lastThought.clear();

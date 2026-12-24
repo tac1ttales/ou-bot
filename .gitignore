@@ -26,6 +26,9 @@ server/
 # Teams the bot builds when it starts
 teams/built/
 
+# Teams given to the advisor
+teams/advisor/
+
 # Editors and systems
 .vs/
 .vscode/

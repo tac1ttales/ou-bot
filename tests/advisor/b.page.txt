@@ -1,0 +1,312 @@
+Format:
+[Gen 9] OU
+HP Percentage Mod: HP is shown in percentages
+Endless Battle Clause: Forcing endless battles is banned
+Species Clause: Limit one of each Pokémon
+OHKO Clause: OHKO moves are banned
+Evasion Items Clause: Evasion items are banned
+Evasion Moves Clause: Evasion moves are banned
+Evasion Abilities Clause: Evasion abilities are banned
+Sleep Moves Clause: Sleep-inducing moves are banned
+playboiconnie-ahn1's team:
+Gholdengo / Gliscor / Moltres / Ogerpon / Samurott-Hisui / Zamazenta-*
+Rival-ahn1's team:
+Samurott-Hisui / Iron Crown / Hatterene / Rillaboom / Garganacl / Moltres
+
+Battle started between playboiconnie-ahn1 and Rival-ahn1!
+
+Go! Zamazenta!
+
+Rival-ahn1 sent out Rillaboom!
+[Zamazenta's Dauntless Shield]
+Zamazenta's Defense rose!
+[The opposing Rillaboom's Grassy Surge]
+Grass grew to cover the battlefield!
+
+Turn 1
+
+Zamazenta used Body Press!
+(The opposing Rillaboom lost 65% of its health!)
+
+The opposing Rillaboom used Wood Hammer!
+(Zamazenta lost 67.7% of its health!)
+The opposing Rillaboom was damaged by the recoil!
+Zamazenta's HP was restored.
+Zamazenta restored a little HP using its Leftovers!
+The opposing Rillaboom's HP was restored.
+
+Turn 2
+
+Rival-ahn1 withdrew Rillaboom!
+Rival-ahn1 sent out Moltres!
+
+Zamazenta used Body Press!
+It's not very effective...
+(The opposing Moltres lost 17% of its health!)
+Zamazenta's HP was restored.
+Zamazenta restored a little HP using its Leftovers!
+
+Turn 3
+
+Zamazenta used Substitute!
+Zamazenta put in a substitute!
+(Zamazenta lost 24.9% of its health!)
+
+The opposing Moltres used Flamethrower!
+Zamazenta's substitute faded!
+Zamazenta's HP was restored.
+Zamazenta restored a little HP using its Leftovers!
+
+Turn 4
+
+Zamazenta, come back!
+Go! Samurott (Samurott-Hisui)!
+
+The opposing Moltres used Flamethrower!
+It's not very effective...
+(Samurott lost 29.6% of its health!)
+Samurott's HP was restored.
+
+Turn 5
+
+Samurott used Aqua Cutter!
+It's super effective!
+(The opposing Moltres lost 70% of its health!)
+
+The opposing Moltres used U-turn!
+It's super effective!
+(Samurott lost 36.8% of its health!)
+
+The opposing Moltres went back to Rival-ahn1!
+Rival-ahn1 sent out Samurott (Samurott-Hisui)!
+Samurott's HP was restored.
+The grass disappeared from the battlefield.
+
+Turn 6
+
+The opposing Samurott used Ceaseless Edge!
+It's not very effective...
+(Samurott lost 26.5% of its health!)
+Spikes were scattered on the ground all around your team!
+
+Samurott used Ceaseless Edge!
+It's not very effective...
+(The opposing Samurott lost 30% of its health!)
+Spikes were scattered on the ground all around the opposing team!
+
+Turn 7
+
+Samurott, come back!
+Go! Zamazenta!
+Zamazenta was hurt by the spikes!
+
+The opposing Samurott used Ceaseless Edge!
+It's not very effective...
+(Zamazenta lost 18.2% of its health!)
+Spikes were scattered on the ground all around your team!
+Zamazenta restored a little HP using its Leftovers!
+
+Turn 8
+
+The opposing Samurott used Ceaseless Edge!
+It's not very effective...
+(Zamazenta lost 17.8% of its health!)
+Spikes were scattered on the ground all around your team!
+
+Zamazenta used Body Press!
+It's super effective!
+(The opposing Samurott lost 70% of its health!)
+
+The opposing Samurott fainted!
+Zamazenta restored a little HP using its Leftovers!
+
+Rival-ahn1 sent out Hatterene!
+The opposing Hatterene was hurt by the spikes!
+
+Turn 9
+
+Zamazenta used Crunch!
+(The opposing Hatterene lost 20% of its health!)
+
+The opposing Hatterene used Calm Mind!
+The opposing Hatterene's Sp. Atk rose!
+The opposing Hatterene's Sp. Def rose!
+Zamazenta restored a little HP using its Leftovers!
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Turn 10
+
+Zamazenta used Crunch!
+(The opposing Hatterene lost 18% of its health!)
+
+The opposing Hatterene used Calm Mind!
+The opposing Hatterene's Sp. Atk rose!
+The opposing Hatterene's Sp. Def rose!
+Zamazenta restored a little HP using its Leftovers!
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Turn 11
+
+Zamazenta, come back!
+Go! Moltres!
+
+The opposing Hatterene used Draining Kiss!
+It's not very effective...
+(Moltres lost 17.2% of its health!)
+Moltres had its energy drained!
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Turn 12
+
+Moltres used Flamethrower!
+(The opposing Hatterene lost 20% of its health!)
+
+The opposing Hatterene used Stored Power!
+(Moltres lost 65.3% of its health!)
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Turn 13
+
+Moltres used U-turn!
+(The opposing Hatterene lost 12% of its health!)
+
+Moltres went back to playboiconnie-ahn1!
+Go! Samurott (Samurott-Hisui)!
+
+The opposing Hatterene used Draining Kiss!
+It's super effective!
+(Samurott lost 19.6% of its health!)
+Samurott had its energy drained!
+
+Samurott fainted!
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Go! Dragapult x (Gholdengo)!
+
+Turn 14
+
+(The opposing Hatterene has Terastallized into the Water-type!)
+
+Dragapult x used Shadow Ball!
+(The opposing Hatterene lost 19% of its health!)
+
+The opposing Hatterene used Stored Power!
+It's not very effective...
+(Dragapult x lost 41.1% of its health!)
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Turn 15
+
+Dragapult x, come back!
+Go! Zamazenta!
+Zamazenta was hurt by the spikes!
+
+Zamazenta fainted!
+The opposing Hatterene used Stored Power!
+But it failed!
+The opposing Hatterene restored a little HP using its Leftovers!
+
+Go! Ogerpon (Ogerpon-Teal)!
+
+Turn 16
+
+Rival-ahn1 withdrew Hatterene!
+Rival-ahn1 sent out Moltres!
+
+Ogerpon used Ivy Cudgel!
+It's not very effective...
+(The opposing Moltres lost 9% of its health!)
+
+Turn 17
+
+Rival-ahn1 withdrew Moltres!
+Rival-ahn1 sent out Iron Crown!
+The opposing Iron Crown was hurt by the spikes!
+
+Ogerpon used Knock Off!
+It's super effective!
+(The opposing Iron Crown lost 68% of its health!)
+Ogerpon knocked off the opposing Iron Crown's Assault Vest!
+
+Turn 18
+
+Rival-ahn1 withdrew Iron Crown!
+Rival-ahn1 sent out Garganacl!
+The opposing Garganacl was hurt by the spikes!
+
+Ogerpon used Ivy Cudgel!
+It's super effective!
+(The opposing Garganacl lost 61% of its health!)
+The opposing Garganacl restored a little HP using its Leftovers!
+
+Turn 19
+
+The opposing Garganacl used Protect!
+The opposing Garganacl protected itself!
+
+Ogerpon used Ivy Cudgel!
+The opposing Garganacl protected itself!
+The opposing Garganacl restored a little HP using its Leftovers!
+
+Turn 20
+
+The opposing Garganacl used Protect!
+But it failed!
+
+Ogerpon used Ivy Cudgel!
+It's super effective!
+(The opposing Garganacl lost 39% of its health!)
+
+The opposing Garganacl fainted!
+
+Rival-ahn1 sent out Moltres!
+
+Turn 21
+
+Ogerpon used Ivy Cudgel!
+It's not very effective...
+(The opposing Moltres lost 4% of its health!)
+
+The opposing Moltres fainted!
+
+Rival-ahn1 sent out Iron Crown!
+The opposing Iron Crown was hurt by the spikes!
+
+Turn 22
+
+Ogerpon used Ivy Cudgel!
+It's not very effective...
+(The opposing Iron Crown lost 8% of its health!)
+
+The opposing Iron Crown fainted!
+
+Rival-ahn1 sent out Rillaboom!
+The opposing Rillaboom was hurt by the spikes!
+[The opposing Rillaboom's Grassy Surge]
+Grass grew to cover the battlefield!
+
+Turn 23
+
+The opposing Rillaboom used Grassy Glide!
+It's not very effective...
+(Ogerpon lost 36.5% of its health!)
+
+Ogerpon used Ivy Cudgel!
+It's not very effective...
+(The opposing Rillaboom lost 8% of its health!)
+
+The opposing Rillaboom fainted!
+Ogerpon's HP was restored.
+
+Rival-ahn1 sent out Hatterene!
+The opposing Hatterene was hurt by the spikes!
+
+Turn 24
+
+Ogerpon used Ivy Cudgel!
+It's super effective!
+A critical hit!
+(The opposing Hatterene lost 58% of its health!)
+
+The opposing Hatterene fainted!
+playboiconnie-ahn1 won the battle!

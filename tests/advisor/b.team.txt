@@ -1,0 +1,60 @@
+Gholdengo @ Heavy-Duty Boots
+Ability: Good as Gold
+Tera Type: Fairy
+EVs: 248 HP / 76 Def / 184 Spe
+Bold Nature
+IVs: 0 Atk
+- Dazzling Gleam
+- Nasty Plot
+- Recover
+- Shadow Ball
+
+Gliscor @ Toxic Orb
+Ability: Poison Heal
+Tera Type: Water
+EVs: 244 HP / 12 Def / 252 SpD
+Careful Nature
+- Earthquake
+- Protect
+- Stealth Rock
+- Toxic
+
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+EVs: 248 HP / 40 Def / 208 SpD / 12 Spe
+Calm Nature
+- Flamethrower
+- Roar
+- Roost
+- U-turn
+
+Ogerpon @ Heavy-Duty Boots
+Ability: Defiant
+Tera Type: Grass
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Encore
+- Ivy Cudgel
+- Knock Off
+- Synthesis
+
+Samurott-Hisui @ Heavy-Duty Boots
+Ability: Sharpness
+Tera Type: Poison
+EVs: 252 Atk / 4 SpD / 252 Spe
+Adamant Nature
+- Aqua Cutter
+- Ceaseless Edge
+- Sucker Punch
+- Taunt
+
+Zamazenta @ Leftovers
+Ability: Dauntless Shield
+Tera Type: Steel
+EVs: 56 Atk / 200 Def / 252 Spe
+Jolly Nature
+- Body Press
+- Crunch
+- Iron Defense
+- Substitute

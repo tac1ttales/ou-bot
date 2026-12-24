@@ -44,6 +44,22 @@ public:
     // and without them the stats after a Mega Evolution could only be guessed.
     void setOwnTeam(std::vector<FullSet> team) { ownTeam_ = std::move(team); }
 
+    // What earlier battles taught us about this player and this team; see opponent_memory.h.
+    // Species are written without their forme.
+    struct Recall {
+        struct Keep { double item = 0, tera = 0, moves = 0; };   // chance that each part is unchanged
+        struct Set { Evidence seen; Keep keep; };
+        std::map<std::string, std::vector<Set>> sets;            // every world draws one of them
+        int shared = 0;                                          // Pokemon in common with the known team
+        std::string source;                                      // whose team it was
+        double rocksMoved = 0;                                   // chance that a new Pokemon sets Stealth Rock
+        std::map<std::string, double> leads;                     // chance to start with it
+        std::map<std::pair<std::string, std::string>, std::map<std::string, int>> actions;   // {ours, theirs}: move id or "switch"
+        int games = 0, turns = 0, switches = 0;                  // of this player
+    };
+    void setRecall(Recall recall) { recall_ = std::move(recall); }
+    std::vector<std::string> theirSpecies() const;
+
     const Json& request() const { return request_; }
     int me() const { return me_; }                   // 0 for p1, 1 for p2, -1 unknown
     int turn() const { return turn_; }
@@ -56,6 +72,10 @@ public:
 
     // One complete battle that fits everything seen so far; we are side 0.
     State sampleWorld(const SetPredictor& sets, Rng& rng) const;
+
+    // Which of the opponent's choices to expect now, going by how this player acted before.
+    // Drawn anew for each world, and often empty, which means "anything".
+    ChoiceList expected(const State& world, const ChoiceList& legal, Rng& rng) const;
 
     // Call when choosing a move, so the next turn's move order can bound the opponent's speed.
     void rememberSpeeds(const State& world);
@@ -73,10 +93,14 @@ private:
     void checkBoots();
     void inferSpeed(int side, const std::string& moveId);
     Mon myMon(size_t index) const;
+    std::string baseOf(const std::string& species) const;
+    Evidence withRecall(const Evidence& seen, Rng& rng) const;
+    int newRocksUser(const SetPredictor& sets, Rng& rng) const;
 
     const Dex& dex_;
     Json request_;
     std::vector<FullSet> ownTeam_;
+    Recall recall_;
     int me_ = -1, turn_ = 0;
     std::array<SideView, 2> sides_;
     Weather weather_ = Weather::None;

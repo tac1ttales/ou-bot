@@ -38,6 +38,9 @@ public:
     // Searches for rated games until the plan is done, reconnecting when needed.
     void ladder(const LadderPlan& plan);
 
+    void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // what earlier battles taught us
+    // Picks the team for a challenger, now that we know who it is. Used by accept.
+    std::function<std::vector<FullSet>(const std::string& opponent)> teamFor;
     std::function<void(const std::string& room)> onStart;   // called when a battle begins
 
 private:
@@ -53,5 +56,6 @@ private:
     std::unique_ptr<WebSocket> socket_;
     std::string username_, format_, packedTeam_;
     Prove prove_;
+    const OpponentMemory* memory_ = nullptr;
     std::vector<FullSet> team_;
 };
