@@ -30,4 +30,9 @@ On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [
 
 ## Alongside: Pokémon Champions
 
-- [ ] Find out whether a bot is possible and allowed there, and what it could share with this one
+The [target format](decisions/0004-champions-format.md) is Champions OU on Showdown, until the project owner says otherwise.
+
+- [x] Stats, PP, shown HP and status odds are written and match Showdown's simulator
+- [ ] The shared simulator supports Mega Evolution (waits for the OU simulator)
+- [ ] Moves, abilities and items that changed in Champions are handled
+- [ ] It finishes a batch of local Champions battles, with win rates recorded

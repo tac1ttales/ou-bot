@@ -1,0 +1,60 @@
+Aegislash (M) @ Choice Band  
+Ability: Stance Change  
+Level: 50  
+EVs: 2 HP / 32 Atk / 32 Spe  
+Adamant Nature  
+- Close Combat  
+- Iron Head  
+- Poltergeist  
+- Shadow Sneak  
+
+Corviknight (M) @ Leftovers  
+Ability: Pressure  
+Level: 50  
+EVs: 32 HP / 2 Atk / 32 SpD  
+Sassy Nature  
+- Brave Bird  
+- Defog  
+- Roost  
+- U-turn  
+
+Garchomp (M) @ Rocky Helmet  
+Ability: Rough Skin  
+Level: 50  
+EVs: 32 HP / 32 Def / 2 SpD  
+Relaxed Nature  
+- Dragon Tail  
+- Earthquake  
+- Flamethrower  
+- Stealth Rock  
+
+Hydreigon (M) @ Choice Scarf  
+Ability: Levitate  
+Level: 50  
+EVs: 2 HP / 32 SpA / 32 Spe  
+Timid Nature  
+- Dark Pulse  
+- Draco Meteor  
+- Flash Cannon  
+- U-turn  
+
+Latios (M) @ Latiosite  
+Ability: Levitate  
+Level: 50  
+EVs: 2 Atk / 32 SpA / 32 Spe  
+Hasty Nature  
+- Draco Meteor  
+- Earthquake  
+- Mystical Fire  
+- Psyshock  
+
+Primarina (M) @ Assault Vest  
+Ability: Torrent  
+Level: 50  
+EVs: 26 HP / 32 SpA / 8 Spe  
+Modest Nature  
+- Flip Turn  
+- Moonblast  
+- Psychic Noise  
+- Sparkling Aria  
+

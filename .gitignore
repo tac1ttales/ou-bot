@@ -26,3 +26,6 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+
+# Test program built in the root folder
+/test_rules

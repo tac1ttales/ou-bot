@@ -14,7 +14,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | C++ bot that finishes local OU battles | In progress |
 | Win rates against baseline bots | Not started |
 | Public ladder | Not started, needs a registered bot account |
-| Pokémon Champions bot | Being looked into |
+| Pokémon Champions bot | [Rules](docs/champions-ou.md) written and tested; it cannot play battles yet |
 
 The full plan is in the [roadmap](docs/roadmap.md).
 
@@ -24,7 +24,14 @@ None yet. A result is added here only when it has an entry in [experiments](docs
 
 ## Build and run
 
-Instructions will be added with the first working version of the code.
+There is no playable bot yet. The one finished piece is the rules layer, which holds the numbers that differ between Gen 9 OU and Champions OU. You need a C++20 compiler, such as g++ 13, to test it:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Iinclude tests/test_rules.cpp -o test_rules
+./test_rules tests/rules_fixture.txt
+```
+
+It compares our rules with 6,191 answers recorded from Showdown's own simulator, and should end with `0 failed`.
 
 ## Finding your way around
 
@@ -35,6 +42,7 @@ Instructions will be added with the first working version of the code.
 | [Decisions](docs/decisions/README.md) | Why was it built this way? |
 | [Experiments](docs/experiments/README.md) | How strong is it, and how was that measured? |
 | [Research](docs/research/existing-bots.md) | How do other bots do it? |
+| [Champions OU rules](docs/champions-ou.md) | How does Champions differ from Gen 9 OU? |
 | [Repository layout](docs/layout.md) | Where does a file go? |
 | [Changelog](CHANGELOG.md) | What changed in each version? |
 
@@ -45,5 +53,7 @@ Showdown allows bots on the public ladder only if they are registered. This bot 
 ## Credits
 
 Built with help from Claude, Anthropic's AI assistant. The bots and papers this project learns from are credited in the [research notes](docs/research/existing-bots.md).
+
+The sample Champions team is "AoA Mega Latios Offense" by clt125 and ultraman1, from the [pkmn/smogon](https://github.com/pkmn/smogon) data repository (MIT).
 
 This is an unofficial fan project. It is not affiliated with Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown.
