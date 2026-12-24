@@ -19,6 +19,7 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 The approach here is [still open](decisions/0003-bot-approach.md).
 
 - [ ] It clearly beats Foul Play and Kakuna in local battles
+- [ ] A team builder follows the current meta and recent usage, and makes both strong meta teams and original, wacky ones
 
 ## 4. The public ladder
 
@@ -33,6 +34,6 @@ On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [
 The [target format](decisions/0004-champions-format.md) is Champions OU on Showdown, which is 6v6 singles.
 
 - [x] Stats, PP, shown HP and status odds are written and match Showdown's simulator
-- [ ] The shared simulator supports Mega Evolution (waits for the OU simulator)
+- [ ] The shared simulator supports Mega Evolution (works in development, not merged yet)
 - [ ] Moves, abilities and items that changed in Champions are handled
-- [ ] It finishes a batch of local Champions battles, with win rates recorded
+- [x] It finishes a batch of local Champions battles, with [win rates recorded](experiments/2026-12-24-champions-baselines.md)

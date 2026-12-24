@@ -4,7 +4,7 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
-| | No experiments yet | |
+| 2026-12-24 | [Can it play Champions OU, and beat simple bots?](2026-12-24-champions-baselines.md) | Yes: 90 of 100 against a strongest-attack bot. Weak opponents only |
 
 To add one, copy [the template](template.md).
 

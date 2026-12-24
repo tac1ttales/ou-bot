@@ -4,7 +4,8 @@ This is Showdown's 6v6 singles format for Pokémon Champions. [Why this format](
 
 What the bot needs to know to play `gen9championsou` instead of `gen9ou`.
 The client, battle tracker, simulator and search will be shared with the OU bot. They are
-not in this repository yet, so the bot cannot play Champions battles so far.
+not in this repository yet, but a development version already
+[plays complete Champions battles](experiments/2026-12-24-champions-baselines.md) locally.
 Checked against Pokemon Showdown's source of 23 December 2026 (Regulation M-D).
 
 | | Gen 9 OU | Champions OU |

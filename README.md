@@ -4,7 +4,7 @@ A Pokémon bot, written in C++, that plays Pokémon Showdown's Gen 9 OU singles 
 
 Every decision and result is recorded, including the ones that don't work out.
 
-> **Status: early development.** There are no battle results yet. The bot has not played on the public ladder.
+> **Status: early development.** The first battles are against very simple bots on a local server. The bot has not played on the public ladder.
 
 ## Where things stand
 
@@ -14,17 +14,22 @@ Every decision and result is recorded, including the ones that don't work out.
 | C++ bot that finishes local OU battles | In progress |
 | Win rates against baseline bots | Not started |
 | Public ladder | Not started, needs a registered bot account |
-| Pokémon Champions bot | [Rules](docs/champions-ou.md) written and tested; it cannot play battles yet |
+| Pokémon Champions bot | [Rules](docs/champions-ou.md) written and tested. It plays full local battles in development; that code is not in this repository yet |
 
 The full plan is in the [roadmap](docs/roadmap.md).
 
 ## Results
 
-None yet. A result is added here only when it has an entry in [experiments](docs/experiments/README.md) that says how it was measured.
+| Format | Opponent | Won | Measured in |
+| --- | --- | --- | --- |
+| Champions OU | Picks the strongest attack each turn | 90 of 100 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
+| Champions OU | Chooses at random | 40 of 40 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
+
+Both opponents are weak, so this does not show how the bot does against people. A result is added here only when it has an entry in [experiments](docs/experiments/README.md) that says how it was measured.
 
 ## Build and run
 
-There is no playable bot yet. The one finished piece is the rules layer, which holds the numbers that differ between Gen 9 OU and Champions OU. You need a C++20 compiler, such as g++ 13, to test it:
+The playable bot is not in this repository yet. The one piece here so far is the rules layer, which holds the numbers that differ between Gen 9 OU and Champions OU. You need a C++20 compiler, such as g++ 13, to test it:
 
 ```sh
 g++ -std=c++20 -Wall -Wextra -Iinclude tests/test_rules.cpp -o test_rules
