@@ -39,7 +39,7 @@ enum Fact {
 };
 static_assert(FCount == kMonFacts);
 
-Matchups::Matchups(const Dex& dex, const State& root) : plan_(dex, root), hits_{}, facts_{}, heals_{} {
+Matchups::Matchups(const Dex& dex, const State& root) : plan_(dex, root), hits_{}, singles_{}, facts_{}, heals_{} {
     for (int side = 0; side < 2; side++) {
         const Side& me = root.sides[side];
         for (int i = 0; i < 6; i++) {
@@ -99,7 +99,8 @@ Matchups::Matchups(const Dex& dex, const State& root) : plan_(dex, root), hits_{
                 if (t && u && !me.mons[i].terastallized && !foe.mons[j].terastallized) continue;   // look() never asks for it
                 enter(1 - side, j, u);
                 Hit& hit = hits_[side][i][t][j][u];
-                for (const MoveSlot& slot : me.mons[i].moves) {
+                for (size_t k = 0; k < 4; k++) {
+                    const MoveSlot& slot = me.mons[i].moves[k];
                     if (slot.id < 0) continue;
                     const MoveData& move = dex.move(slot.id);
                     if (!move.damaging() || move.selfdestruct || move.special == Special::fakeout || move.special == Special::firstimpression) continue;
@@ -111,9 +112,13 @@ Matchups::Matchups(const Dex& dex, const State& root) : plan_(dex, root), hits_{
                     const bool physical = r.category == Category::Physical;
                     float& best = physical ? hit.physical : hit.special;
                     best = std::max(best, share);
+                    const bool now = t == me.mons[i].terastallized;
+                    Hit& single = singles_[side][i][j][u][k];
+                    if (now) (physical ? single.physical : single.special) = share;
                     if (move.priority > 0) {
                         float& quick = physical ? hit.quickPhysical : hit.quickSpecial;
                         quick = std::max(quick, share);
+                        if (now) (physical ? single.quickPhysical : single.quickSpecial) = share;
                     }
                 }
             }
@@ -154,6 +159,7 @@ void Network::look(const Dex& dex, const State& s, const Matchups& matchups, Net
             n.speed = m.stats[SPE];
             if (active) {
                 n.speed = effectiveSpeed(s, side);
+                if (knowsLocks) n.lock = me.choiceLock;
                 n.physical = boostFactor(me.boosts[ATK]);
                 n.special = boostFactor(me.boosts[SPA]);
                 n.takesPhysical = 1 / boostFactor(me.boosts[DEF]);
@@ -204,7 +210,8 @@ void Network::look(const Dex& dex, const State& s, const Matchups& matchups, Net
     auto attack = [&](int side, int i, int j, float* out) {
         const Form &a = now[side][i], &d = now[1 - side][j];
         const float physical = a.physical * d.takesPhysical, special = a.special * d.takesSpecial, left = 1 / d.hp;
-        const Matchups::Hit& hit = matchups.hit(side, i, a.tera, j, d.tera);
+        // Terastallizing during the search changes a locked move's damage a little. That is left out.
+        const Matchups::Hit& hit = a.lock >= 0 ? matchups.single(side, i, j, d.tera, a.lock) : matchups.hit(side, i, a.tera, j, d.tera);
         const float best = std::max(hit.physical * physical, hit.special * special) * left;
         const float quick = std::max(hit.quickPhysical * physical, hit.quickSpecial * special) * left;
         out[0] = std::min(best, 1.0f);
@@ -212,7 +219,7 @@ void Network::look(const Dex& dex, const State& s, const Matchups& matchups, Net
         out[2] = best >= 0.5f;
         out[3] = std::min(quick, 1.0f);
         out[4] = out[0];                      // the same if the attacker Terastallizes
-        if (a.mayTera && !a.tera) {
+        if (a.mayTera && !a.tera && a.lock < 0) {
             const Matchups::Hit& after = matchups.hit(side, i, true, j, d.tera);
             out[4] = std::min(1.0f, std::max(after.physical * physical, after.special * special) * left);
         }
@@ -383,7 +390,7 @@ std::shared_ptr<const NetworkMemory> Network::remember(const Dex& dex, const Sta
 // A text file: the formula's weights, then "table" and all numbers in order.
 void Network::save(const std::string& path, const std::string& comment) const {
     std::ofstream out(path);
-    out << "# " << comment << "\nsize " << kNumbers << "\nscale " << scale << "\n";
+    out << "# " << comment << "\nsize " << kNumbers << "\nscale " << scale << "\nlocks " << knowsLocks << "\n";
     char text[80];
     for (size_t i = 0; i < kFirstFact + kFormulaFacts; i++) {
         std::snprintf(text, sizeof text, "%-20s %.4f\n", weightName(i), formula.points[i]);
@@ -414,6 +421,7 @@ Network Network::load(const std::string& path) {
         if (!(words >> value)) throw std::runtime_error("network line not understood: " + line);
         if (name == "size") size = static_cast<size_t>(value);
         else if (name == "scale") net.scale = value;
+        else if (name == "locks") net.knowsLocks = value != 0;
         else for (size_t i = 0; i < kWeights; i++) if (name == weightName(i)) net.formula.points[i] = value;
     }
     if (size != kNumbers) throw std::runtime_error(path + " was made for a network of another size; train it again");

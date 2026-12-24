@@ -4,11 +4,16 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-24 | [Does learning their sets from damage help?](2026-12-24-damage-clues.md) | Much better guesses, and a small gain: 766 won, 672 lost, 2 tied |
+| 2026-12-24 | [Should the bot rely on strong teams?](2026-12-24-strong-teams.md) | Yes: 293 of 500 against the old mix with wacky teams. No wacky team was good enough in five builds |
+| 2026-12-24 | [How does the bot do against Metamon's Kakuna?](2026-12-24-kakuna.md) | Ahead: 69 won, 31 lost |
+| 2026-12-24 | [Can the bot learn by itself which moves to think about first?](2026-12-24-move-network.md) | About as well as from people: 1,521 won, 1,471 lost |
+| 2026-12-24 | [Does searching with hidden sets make the bot stronger?](2026-12-24-scouting.md) | Scouting yes: 755 won, 612 lost, 4 tied. Hiding no |
 | 2026-12-24 | [Is the bot ahead of Foul Play now?](2026-12-24-foul-play-final.md) | Yes: 67 won, 33 lost |
 | 2026-12-24 | [Does the neural network do better against Foul Play?](2026-12-24-foul-play-network.md) | No difference: 67 won, 33 lost, the same as without it |
 | 2026-12-24 | [Do practicing a team and studying losses make the bot stronger?](2026-12-24-mastery-and-lessons.md) | Not proven: 314 won, 286 lost with practiced teams |
 | 2026-12-24 | [Which new features did not prove themselves?](2026-12-24-features-left-off.md) | Extra time, mastered teams, hiding surprises and, so far, the neural network. They are off |
-| 2026-12-24 | [Can it play five long games without losing on time?](2026-12-24-battle-clock.md) | One was lost at turn 222. After the fix, no loss up to about turn 300 |
+| 2026-12-24 | [Can it play five long games without losing on time?](2026-12-24-battle-clock.md) | One was lost at turn 222. After the fix, one finished after 363 turns, and four were past turn 295 without a loss on time |
 | 2026-12-24 | [Which new parts help when the sets are hidden?](2026-12-24-hidden-sets.md) | Scouting, human replays and the long-term plan. Together 133 won, 77 lost against the version before |
 | 2026-12-24 | [Do replays of battles between people make the bot stronger?](2026-12-24-human-replays.md) | A little, as a guide for the search: about 54% of 1,900 |
 | 2026-12-24 | [Does thinking about the whole battle make the bot stronger?](2026-12-24-game-plan.md) | Yes: 505 won, 394 lost, 1 tied |

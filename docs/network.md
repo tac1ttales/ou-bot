@@ -9,7 +9,8 @@ added up. The neural network is a second way to answer the same question. It is 
 The formula adds up facts one at a time. The network looks at *combinations*, in four steps:
 
 1. **Pairs.** Every Pokémon of ours meets every Pokémon of theirs. How much of its HP does our
-   best attack take? Is it a knockout? Who is faster? Who can heal?
+   best attack take? Is it a knockout? Who is faster? Who can heal? A Pokémon that a Choice
+   item has locked into one move only counts with that move.
 2. **Pokémon.** Each Pokémon sums up its pairs, looks separately at the one in battle against it,
    and adds its own state: HP, status, the hazards it would step on, what its moves can do.
 3. **Sides.** Each side sums up its Pokémon and adds facts such as boosts and screens.
@@ -52,6 +53,24 @@ While the network is on, the weights are not used at all, so nothing counts twic
   everything here. Gains measured that way shrink a lot in real battles, where teams are hidden,
   so an arena match has the last word.
 
+## The second network: what to think about first
+
+The search can't try everything, so a guide tells it where to start. Normally that is what strong
+people do (`--guide 30`, see [human replays](human-replays.md)). `--moves on` swaps that guide for a
+small network. It starts as an exact copy of the human guide, then learns from the bot's own long
+searches where the guide points the wrong way.
+
+It learned from 200,000 positions that the first network's practice had already produced, so it cost
+no extra battles. It clearly beats having no guide (585 to 415), but not the human guide (1,521 to
+1,471), so it is off. See [the experiment](experiments/2026-12-24-move-network.md).
+
+```
+./build/nettool moves --from positions.bin --out my-moves.txt
+./build/oubot arena --vs search --team teams/smogon --vs-team teams/smogon --games 100 --parallel 2 --threads 1 --ms 300 --moves my-moves.txt --vs-moves human
+```
+
+It needs the human guide's file, so it works for Gen 9 OU only.
+
 ## The code
 
 | File | Contents |
@@ -61,4 +80,6 @@ While the network is on, the weights are not used at all, so nothing counts twic
 | `src/network_trainer.cpp` | practice battles and learning. `addSlopes` is the heart of it |
 | `src/network_main.cpp` | the `nettool` program |
 | `tests/test_network.cpp` | swapping the sides must turn the answer around, and the slopes must be right |
+| `src/move_network.cpp` | the second network: asking it, and teaching it |
+| `data/networks/gen9ou-moves.txt` | the numbers the second network learned |
 | `data/networks/gen9ou.txt` | the numbers it learned |

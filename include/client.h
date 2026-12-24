@@ -44,6 +44,7 @@ public:
     void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // what earlier battles taught us
     // Picks the team for a challenger, now that we know who it is. Used by accept.
     std::function<std::vector<FullSet>(const std::string& opponent)> teamFor;
+    BotCheck::Ask askIfBot;   // finds out whether an opponent is a registered bot; empty on a local server
     std::function<void(const std::string& room)> onStart;   // called when a battle begins
 
 private:

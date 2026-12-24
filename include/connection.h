@@ -31,3 +31,5 @@ private:
 
 // Sends a form to https://host:port/path and returns the body of the answer.
 std::string httpsPost(const std::string& host, int port, const std::string& path, const std::string& form);
+// Asks for https://host:port/path and returns the body of the answer.
+std::string httpsGet(const std::string& host, int port, const std::string& path);

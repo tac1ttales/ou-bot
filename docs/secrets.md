@@ -3,7 +3,7 @@
 In a real battle, neither side knows everything. You see the opponent's six Pokémon, but not their
 moves, items or Tera types, and they don't see yours. Two switches make ou-bot's search take
 that seriously. Scouting (`--scout 8`) is on by default. Hiding our surprises (`--hide`) is off, because
-its match was too close to call: 113 to 102.
+it did not help in our matches: 253 to 257 with sample teams, 250 to 282 with wacky ones.
 
 ## The problem
 

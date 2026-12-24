@@ -14,6 +14,7 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - Replay pages made from saved battles.
 - Tests for damage, rules, the simulator and Champions.
 - A team builder that reads Smogon's usage statistics and makes strong or wacky teams. The bot uses it by default, and `metatool` runs it separately.
+- The bot relies on strong teams. A wacky one joins only when it clearly beats them all in 400 new practice battles (`--style best`).
 - Tournament teams as a second source for the team builder. This has shown no measurable gain so far.
 - Rated games with `oubot ladder`. The public server stays off unless you turn it on and confirm that the bot is registered.
 - Every game can be saved as data for programs, in `games.jsonl`.
@@ -28,7 +29,9 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - Scouting: the search values moves that reveal the opponent's sets (`--scout`).
 - Off by default: mastered teams and lessons from losses, a profile of the opponent, hiding surprises, extra time on close turns, and a small neural network ([why](docs/experiments/2026-12-24-features-left-off.md)).
 - Damage clues: the bot compares every hit with what each guessed set would do or take, and keeps the guesses that fit ([damage-clues.md](docs/damage-clues.md)).
+- A second small network that suggests which moves to look at first (`--moves`), off by default.
 - Sample teams, and guides for the local server and for playing Foul Play.
+- Saved ladder games say whether the opponent was a registered bot (`opponent_bot`).
 
 ### Changed
 

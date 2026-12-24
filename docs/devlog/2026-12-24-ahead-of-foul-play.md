@@ -11,7 +11,7 @@
 
 ## Problems
 
-- **A game lost on time.** With five very long games at once, one ran out of time at turn 222. The cause is [fixed](../experiments/2026-12-24-battle-clock.md), and in a repeat no game lost on time up to about turn 300.
+- **A game lost on time.** With five very long games at once, one ran out of time at turn 222. The cause is [fixed](../experiments/2026-12-24-battle-clock.md), and in a repeat no game had lost on time by about turn 300.
 - **Tests that misled.** When both sides could see everything, some features looked much better than they were in real battles. New quick battles hide the sets, as real ones do.
 - **A control that saved us.** Predicting the opponent from human data seemed to win 63% of games. A version with no human data won 63% too: the gain came from a change in the search rule.
 

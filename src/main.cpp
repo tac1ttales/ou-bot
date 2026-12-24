@@ -19,6 +19,7 @@
 #include "learn.h"
 #include "lessons.h"
 #include "login.h"
+#include "move_network.h"
 #include "network.h"
 #include "mastery.h"
 #include "mistakes.h"
@@ -78,9 +79,12 @@ options (defaults in brackets)
   --plan no         forget the long-term plan (see docs/game-plan.md) even when the weights use it [yes]
   --guide N         try what people would do first, learned from replays, with strength N/100;
                     see docs/human-replays.md [30, 0 = off]
+  --moves WHAT      which guide --guide follows: "human" (what strong players do), "on" (a small
+                    neural network that learned from the bot's own long searches) or the file of
+                    another one; see docs/network.md [human]
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
-  --vs-ms, --vs-network, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
+  --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
   --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-guess, --vs-weights, --vs-plan
                     the same settings for the arena opponent
   --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off" [off]
@@ -92,7 +96,8 @@ options (defaults in brackets)
   --team WHAT       our team: "build" (the bot makes its own), a team file, a folder
                     of team files, or "random" sets [build]
   --vs-team WHAT    the same for the arena opponent [random]
-  --style NAME      what to build: strong, wacky or mix [mix]
+  --style NAME      what to build: best (strong teams, plus a wacky one only when it clearly
+                    beats them all), strong, wacky or mix (half of each) [best]
   --build-count N   how many teams to build; each battle uses one of them [6]
   --name NAME       account name on the local server [playboiconnie]
   --user NAME       who to play; "accept" takes anyone when left out
@@ -223,7 +228,7 @@ public:
         if (spec != "build" || !built_.empty()) return;
         // Without --seed the teams are different every time.
         const uint64_t seed = o_.values.count("seed") ? static_cast<uint64_t>(o_.number("seed", 1)) : std::random_device{}() % 1000000;
-        built_ = buildOwnTeams(sim_, o_.get("style", "mix"), std::max(1, o_.number("build-count", 6)), seed, "teams/built/" + std::string(sim_.dex().rules().format));
+        built_ = buildOwnTeams(sim_, o_.get("style", "best"), std::max(1, o_.number("build-count", 6)), seed, "teams/built/" + std::string(sim_.dex().rules().format));
     }
 
     std::vector<FullSet> pick(const std::string& spec, Rng& rng) const {
@@ -340,7 +345,7 @@ static void remember(OpponentMemory* memory, const BattleRecord& r) {
     memory->add(r.opponent, std::move(game));
 }
 
-static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, SearchOptions search) {
+static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, const HumanModel& people, SearchOptions search) {
     const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
     const uint64_t seed = static_cast<uint64_t>(o.number("seed", 1));
     std::atomic<int> nextGame{0};
@@ -384,6 +389,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.ownPerson = o.number("vs-person", 0);
                 so.ownBold = o.number("vs-predicts", 0) / 100.0;
                 so.ownTemperature = o.number("vs-temperature", 0) / 100.0;
+                if (o.values.count("vs-moves")) chooseGuide(so, sim, people, o.get("vs-moves", "human"));
                 so.guideWeight = o.number("vs-guide", static_cast<int>(so.guideWeight * 100 + 0.5)) / 100.0;
                 so.exploration = o.number("vs-explore", static_cast<int>(so.exploration * 100 + 0.5)) / 100.0;
                 so.masteries = theirMasteries;
@@ -482,9 +488,11 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     // These two are only for testing the login against a stand-in on this machine.
     ServerAddress loginServer{o.get("login-host", ""), o.number("login-port", 443), true};
     if (!loginServer.host.empty()) server.tls = true;
+    ServerAddress website = loginServer;                // where the accounts' public pages are
     if (isPublic) {
         server = {"sim3.psim.us", 443, true};
         loginServer = {"play.pokemonshowdown.com", 443, true};
+        website = {"pokemonshowdown.com", 443, true};
     } else if (!isLocal(server.host) || (!loginServer.host.empty() && !isLocal(loginServer.host))) {
         throw std::runtime_error("only --public yes may leave this machine");
     }
@@ -500,6 +508,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     const auto memory = loadMemory(o, dex, "logs");
     Client client(dex, nullptr, server, name, format, prove);
     client.useMemory(memory.get());
+    if (!website.host.empty()) client.askIfBot = [website](const std::string& account) { return askIfBot(website.host, website.port, account); };
     client.login();
     std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
     std::signal(SIGINT, onInterrupt);
@@ -529,6 +538,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         std::printf("game %d: %s in %d turns (%s)", played, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.ending.c_str());
         if (r.ratingAfter) std::printf(", rating %d, was %d", r.ratingAfter, r.ratingBefore);
         if (r.lowestClock >= 0) std::printf(", never below %.0f s on the clock", r.lowestClock);
+        if (r.opponentIsBot) std::printf(", opponent: %s", *r.opponentIsBot ? "registered bot" : "no registered bot");
         std::printf(". %d of %d won. Saved in %s\n", wins, played, logs.c_str());
         std::fflush(stdout);
     };
@@ -689,6 +699,7 @@ int main(int argc, char** argv) try {
     if (useHumanGuide(search, sim, people)) {
         if (o.get("people", "yes") == "yes") search.people = [&](const State& s, int side, const ChoiceList& choices, int rating) { return people.chances(sim, s, side, choices, rating); };
         search.guideWeight = o.number("guide", kGuidePercent) / 100.0;
+        chooseGuide(search, sim, people, o.get("moves", "human"));
     } else if (o.number("guide", 0) > 0 || o.number("vs-guide", 0) > 0) {
         throw std::runtime_error("there is no model of how people play this format, so --guide cannot work");
     }
@@ -697,7 +708,7 @@ int main(int argc, char** argv) try {
     if (command == "master") return masterTeams(o, sim, sets, search);
     if (command == "train") return trainBot(o, sim, sets, search);
     if (command == "ladder") return ladder(o, dex, sim, sets, search);
-    if (command == "arena") return arena(o, dex, sim, sets, theirSets, search);
+    if (command == "arena") return arena(o, dex, sim, sets, theirSets, people, search);
     if (command == "accept" || command == "challenge") {
         search.masteries = masteriesFrom(o, search);
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search, paceFrom(o), influencesFrom(o, sim, search));
