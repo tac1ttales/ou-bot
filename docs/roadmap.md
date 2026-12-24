@@ -1,5 +1,7 @@
 # Roadmap
 
+The plan for ou-bot, the bot in this repository.
+
 Each milestone has a test that says when it is done. Tick a box only when the evidence is in the [devlog](devlog/README.md) or in [experiments](experiments/README.md).
 
 ## 1. A bot that finishes battles (in progress)

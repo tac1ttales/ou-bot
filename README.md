@@ -1,6 +1,6 @@
 # ou-bot
 
-A Pokémon bot, written in C++, that plays Pokémon Showdown's Gen 9 OU singles format. The long-term goal is the top of the OU ladder.
+ou-bot is a Pokémon bot, written in C++, that plays Pokémon Showdown's Gen 9 OU singles format. The long-term goal is the top of the OU ladder.
 
 Every decision and result is recorded, including the ones that don't work out.
 
