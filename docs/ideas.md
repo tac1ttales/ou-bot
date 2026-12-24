@@ -10,6 +10,7 @@ What we tried to make the bot stronger, and what came of it. An idea is only swi
 | [Long-term plan](experiments/2026-12-24-game-plan.md) | Who can win this battle late, and what stands in the way? | 505 won, 394 lost, 1 tied |
 | [Scouting](experiments/2026-12-24-scouting.md) | Value moves that make the opponent show something | 755 won, 612 lost, 4 tied |
 | [Guide from people](experiments/2026-12-24-human-replays.md) | First look at what people would do | about 54% of 1,900 |
+| [Damage clues](damage-clues.md) | A hit that is too strong or too weak tells you about their set | much better guesses; 766 won, 672 lost, 2 tied |
 | [Strong teams only](experiments/2026-12-24-strong-teams.md) | A wacky team plays only if it beats all the strong ones | 293 of 500 against the old mix |
 | More thinking time | 3 seconds per choice, or 8 on the ladder | twice the time wins about 60% |
 
@@ -23,11 +24,10 @@ What we tried to make the bot stronger, and what came of it. An idea is only swi
 
 ## Finished, and coming with the next version
 
-These are tested, but not in the code here yet.
+These are finished, but not in the code here yet.
 
 | Idea | In plain words | Result |
 | --- | --- | --- |
-| [Damage clues](damage-clues.md) | A hit that is too strong or too weak tells you about their set | much better guesses; 766 won, 672 lost, 2 tied |
 | [Playstyles](experiments/2026-12-24-playstyles.md) | Build teams for every style, and practice against each as often as people bring it | 538 of 1,000, probably a small gain |
 | Better guesses for unusual Pokémon | Handle Pokémon that are faster than their usual sets, or have no known sets | wrong speed guesses nearly gone in a check; no battles yet |
 

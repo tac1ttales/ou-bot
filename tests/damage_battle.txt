@@ -1,0 +1,255 @@
+@ours teams/smogon/07.txt
+@theirs teams/smogon/09.txt
+|request|{"side":{"id":"p1","pokemon":[]}}
+|poke|p1|Darkrai|
+|poke|p1|Dragonite, M|
+|poke|p1|Gholdengo|
+|poke|p1|Great Tusk|
+|poke|p1|Hatterene, F|
+|poke|p1|Raging Bolt|
+|poke|p2|Cinderace, M|
+|poke|p2|Great Tusk|
+|poke|p2|Kyurem|
+|poke|p2|Mandibuzz, F|
+|poke|p2|Ogerpon-Wellspring, F|
+|poke|p2|Slowking-Galar, M|
+|teampreview
+|start
+|switch|p1a: Darkrai|Darkrai|281/281
+|switch|p2a: Cinderace|Cinderace, M|100/100
+|turn|1
+|switch|p1a: Raging Bolt|Raging Bolt|406/406
+|move|p2a: Cinderace|Pyro Ball|p1a: Raging Bolt
+|-resisted|p1a: Raging Bolt
+|-damage|p1a: Raging Bolt|318/406
+|-heal|p1a: Raging Bolt|343/406|[from] item: Leftovers
+|upkeep
+|turn|2
+|move|p2a: Cinderace|Court Change||[still]
+|-start|p2a: Cinderace|typechange|Normal|[from] ability: Libero
+|-fail|p2a: Cinderace
+|move|p1a: Raging Bolt|Dragon Pulse|p2a: Cinderace
+|-damage|p2a: Cinderace|44/100
+|-heal|p1a: Raging Bolt|368/406|[from] item: Leftovers
+|upkeep
+|turn|3
+|move|p2a: Cinderace|Sucker Punch|p1a: Raging Bolt
+|-damage|p1a: Raging Bolt|305/406
+|move|p1a: Raging Bolt|Dragon Pulse|p2a: Cinderace
+|-damage|p2a: Cinderace|0 fnt
+|faint|p2a: Cinderace
+|-heal|p1a: Raging Bolt|330/406|[from] item: Leftovers
+|upkeep
+|switch|p2a: Ogerpon|Ogerpon-Wellspring, F|100/100
+|turn|4
+|move|p1a: Raging Bolt|Thunderclap|p2a: Ogerpon
+|-damage|p2a: Ogerpon|61/100
+|move|p2a: Ogerpon|Ivy Cudgel|p1a: Raging Bolt|[anim] Ivy Cudgel Water
+|-resisted|p1a: Raging Bolt
+|-damage|p1a: Raging Bolt|240/406
+|-heal|p1a: Raging Bolt|265/406|[from] item: Leftovers
+|upkeep
+|turn|5
+|switch|p2a: Slowking|Slowking-Galar, M|100/100
+|move|p1a: Raging Bolt|Thunderbolt|p2a: Slowking
+|-damage|p2a: Slowking|64/100
+|-heal|p1a: Raging Bolt|290/406|[from] item: Leftovers
+|upkeep
+|turn|6
+|switch|p2a: Great Tusk|Great Tusk|100/100
+|move|p1a: Raging Bolt|Dragon Pulse|p2a: Great Tusk
+|-damage|p2a: Great Tusk|33/100
+|-heal|p1a: Raging Bolt|315/406|[from] item: Leftovers
+|upkeep
+|turn|7
+|move|p2a: Great Tusk|Ice Spinner|p1a: Raging Bolt
+|-supereffective|p1a: Raging Bolt
+|-damage|p1a: Raging Bolt|155/406
+|move|p1a: Raging Bolt|Thunderbolt|p2a: Great Tusk
+|-immune|p2a: Great Tusk
+|-heal|p1a: Raging Bolt|180/406|[from] item: Leftovers
+|upkeep
+|turn|8
+|move|p2a: Great Tusk|Ice Spinner|p1a: Raging Bolt
+|-supereffective|p1a: Raging Bolt
+|-crit|p1a: Raging Bolt
+|-damage|p1a: Raging Bolt|0 fnt
+|faint|p1a: Raging Bolt
+|-end|p1a: Raging Bolt|Protosynthesis|[silent]
+|upkeep
+|switch|p1a: Darkrai|Darkrai|281/281
+|turn|9
+|move|p2a: Great Tusk|Ice Spinner|p1a: Darkrai
+|-damage|p1a: Darkrai|175/281
+|move|p1a: Darkrai|Psyshock|p2a: Great Tusk
+|-supereffective|p2a: Great Tusk
+|-damage|p2a: Great Tusk|0 fnt
+|faint|p2a: Great Tusk
+|-end|p2a: Great Tusk|Protosynthesis|[silent]
+|-heal|p1a: Darkrai|192/281|[from] item: Leftovers
+|upkeep
+|switch|p2a: Mandibuzz|Mandibuzz, F|100/100
+|turn|10
+|switch|p1a: Dragonite|Dragonite, M|323/323
+|move|p2a: Mandibuzz|U-turn|p1a: Dragonite
+|-resisted|p1a: Dragonite
+|-damage|p1a: Dragonite|312/323
+|switch|p2a: Slowking|Slowking-Galar, M|97/100|[from] U-turn
+|upkeep
+|turn|11
+|switch|p2a: Kyurem|Kyurem|100/100
+|-ability|p2a: Kyurem|Pressure
+|move|p1a: Dragonite|Outrage|p2a: Kyurem
+|-supereffective|p2a: Kyurem
+|-damage|p2a: Kyurem|0 fnt
+|faint|p2a: Kyurem
+|upkeep
+|switch|p2a: Slowking|Slowking-Galar, M|100/100
+|turn|12
+|move|p1a: Dragonite|Outrage|p2a: Slowking|[from] lockedmove
+|-damage|p2a: Slowking|30/100
+|-damage|p1a: Dragonite|259/323|[from] item: Rocky Helmet|[of] p2a: Slowking
+|move|p2a: Slowking|Future Sight|p1a: Dragonite
+|-start|p2a: Slowking|move: Future Sight
+|upkeep
+|turn|13
+|move|p1a: Dragonite|Outrage|p2a: Slowking|[from] lockedmove
+|-damage|p2a: Slowking|0 fnt
+|-damage|p1a: Dragonite|206/323|[from] item: Rocky Helmet|[of] p2a: Slowking
+|faint|p2a: Slowking
+|-start|p1a: Dragonite|confusion|[fatigue]
+|upkeep
+|switch|p2a: Ogerpon|Ogerpon-Wellspring, F|61/100
+|turn|14
+|switch|p2a: Mandibuzz|Mandibuzz, F|100/100
+|-activate|p1a: Dragonite|confusion
+|move|p1a: Dragonite|Outrage|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|44/100
+|-end|p1a: Dragonite|move: Future Sight
+|-crit|p1a: Dragonite
+|-damage|p1a: Dragonite|0 fnt
+|faint|p1a: Dragonite
+|upkeep
+|switch|p1a: Great Tusk|Great Tusk|434/434
+|turn|15
+|move|p1a: Great Tusk|Stealth Rock|p2a: Mandibuzz
+|-sidestart|p2: B|move: Stealth Rock
+|move|p2a: Mandibuzz|Foul Play|p1a: Great Tusk
+|-resisted|p1a: Great Tusk
+|-damage|p1a: Great Tusk|379/434
+|-damage|p2a: Mandibuzz|27/100|[from] item: Rocky Helmet|[of] p1a: Great Tusk
+|upkeep
+|turn|16
+|switch|p2a: Ogerpon|Ogerpon-Wellspring, F|61/100
+|-damage|p2a: Ogerpon|48/100|[from] Stealth Rock
+|move|p1a: Great Tusk|Ice Spinner|p2a: Ogerpon
+|-crit|p2a: Ogerpon
+|-damage|p2a: Ogerpon|5/100
+|upkeep
+|turn|17
+|move|p2a: Ogerpon|Play Rough|p1a: Great Tusk
+|-supereffective|p1a: Great Tusk
+|-damage|p1a: Great Tusk|183/434
+|-damage|p2a: Ogerpon|0 fnt|[from] item: Rocky Helmet|[of] p1a: Great Tusk
+|faint|p2a: Ogerpon
+|move|p1a: Great Tusk|Rapid Spin|p2: Ogerpon|[notarget]
+|-fail|p1a: Great Tusk
+|upkeep
+|switch|p2a: Mandibuzz|Mandibuzz, F|27/100
+|turn|18
+|move|p1a: Great Tusk|Headlong Rush|p2a: Mandibuzz
+|-immune|p2a: Mandibuzz
+|move|p2a: Mandibuzz|Toxic|p1a: Great Tusk
+|-status|p1a: Great Tusk|tox
+|-damage|p1a: Great Tusk|156/434 tox|[from] psn
+|upkeep
+|turn|19
+|-end|p1a: Great Tusk|Protosynthesis|[silent]
+|switch|p1a: Darkrai|Darkrai|192/281
+|move|p2a: Mandibuzz|Roost|p2a: Mandibuzz
+|-heal|p2a: Mandibuzz|77/100
+|-singleturn|p2a: Mandibuzz|move: Roost
+|-heal|p1a: Darkrai|209/281|[from] item: Leftovers
+|upkeep
+|turn|20
+|move|p1a: Darkrai|Psyshock|p2a: Mandibuzz
+|-immune|p2a: Mandibuzz
+|move|p2a: Mandibuzz|Toxic|p1a: Darkrai|[miss]
+|-miss|p2a: Mandibuzz|p1a: Darkrai
+|-heal|p1a: Darkrai|226/281|[from] item: Leftovers
+|upkeep
+|turn|21
+|move|p1a: Darkrai|Dark Pulse|p2a: Mandibuzz
+|-resisted|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|57/100
+|move|p2a: Mandibuzz|Foul Play|p1a: Darkrai
+|-resisted|p1a: Darkrai
+|-damage|p1a: Darkrai|184/281
+|-heal|p1a: Darkrai|201/281|[from] item: Leftovers
+|upkeep
+|turn|22
+|move|p1a: Darkrai|Dark Pulse|p2a: Mandibuzz
+|-resisted|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|39/100
+|move|p2a: Mandibuzz|Roost|p2a: Mandibuzz
+|-heal|p2a: Mandibuzz|89/100
+|-singleturn|p2a: Mandibuzz|move: Roost
+|-heal|p1a: Darkrai|218/281|[from] item: Leftovers
+|upkeep
+|turn|23
+|move|p1a: Darkrai|Psyshock|p2a: Mandibuzz
+|-immune|p2a: Mandibuzz
+|move|p2a: Mandibuzz|Toxic|p1a: Darkrai
+|-status|p1a: Darkrai|tox
+|-heal|p1a: Darkrai|235/281 tox|[from] item: Leftovers
+|-damage|p1a: Darkrai|218/281 tox|[from] psn
+|upkeep
+|turn|24
+|switch|p1a: Great Tusk|Great Tusk|156/434 tox
+|move|p2a: Mandibuzz|U-turn|p1a: Great Tusk
+|-resisted|p1a: Great Tusk
+|-damage|p1a: Great Tusk|140/434 tox
+|-damage|p2a: Mandibuzz|73/100|[from] item: Rocky Helmet|[of] p1a: Great Tusk
+|-damage|p1a: Great Tusk|113/434 tox|[from] psn
+|upkeep
+|turn|25
+|-end|p1a: Great Tusk|Protosynthesis|[silent]
+|switch|p1a: Hatterene|Hatterene, F|318/318
+|move|p2a: Mandibuzz|Foul Play|p1a: Hatterene
+|-damage|p1a: Hatterene|219/318
+|upkeep
+|turn|26
+|move|p2a: Mandibuzz|Toxic|p1a: Hatterene
+|move|p1a: Hatterene|Toxic|p2a: Mandibuzz|[from] ability: Magic Bounce
+|-status|p2a: Mandibuzz|tox
+|move|p1a: Hatterene|Nuzzle|p2a: Mandibuzz
+|-supereffective|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|68/100 tox
+|-damage|p2a: Mandibuzz|62/100 tox|[from] psn
+|upkeep
+|turn|27
+|move|p2a: Mandibuzz|Toxic|p1a: Hatterene
+|move|p1a: Hatterene|Toxic|p2a: Mandibuzz|[from] ability: Magic Bounce
+|-fail|p2a: Mandibuzz|tox
+|move|p1a: Hatterene|Nuzzle|p2a: Mandibuzz
+|-supereffective|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|57/100 tox
+|-damage|p2a: Mandibuzz|45/100 tox|[from] psn
+|upkeep
+|turn|28
+|move|p2a: Mandibuzz|Foul Play|p1a: Hatterene
+|-damage|p1a: Hatterene|122/318
+|move|p1a: Hatterene|Nuzzle|p2a: Mandibuzz
+|-supereffective|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|40/100 tox
+|-damage|p2a: Mandibuzz|22/100 tox|[from] psn
+|upkeep
+|turn|29
+|move|p2a: Mandibuzz|Foul Play|p1a: Hatterene
+|-damage|p1a: Hatterene|23/318
+|move|p1a: Hatterene|Nuzzle|p2a: Mandibuzz
+|-supereffective|p2a: Mandibuzz
+|-damage|p2a: Mandibuzz|18/100 tox
+|-damage|p2a: Mandibuzz|0 fnt|[from] psn
+|faint|p2a: Mandibuzz
+|win|A

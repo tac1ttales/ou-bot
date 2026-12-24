@@ -1,7 +1,5 @@
 # Learning their sets from damage
 
-> **Coming with the next version.** This is finished and tested, but the code in this repository does not have it yet.
-
 If your attack should knock out a Pokémon and it survives, it is bulkier than you thought. If it
 hits you far too hard, it probably has a Choice Band. Good players work this way, often with a damage
 calculator open next to the battle. The bot now does the same after every hit.

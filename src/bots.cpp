@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
@@ -80,6 +81,12 @@ public:
         o.theirBold = options_.theirBold * skill.trust() * skill.bold();
         double stakes = 1;
         for (const auto& influence : influences_) stakes = std::max(stakes, influence->stakes(view));
+        if (options_.readDamage) {      // takes a few milliseconds, which the search gives up
+            const auto start = std::chrono::steady_clock::now();
+            view.studyDamage(sets_, rng_);
+            const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+            o.milliseconds = std::max(o.milliseconds / 2, o.milliseconds - static_cast<int>(spent));
+        }
         const SearchResult result = pace_.think(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o, stakes, fewLeft(view), pace_.limitFor(view.timer));
         const State guess = view.sampleWorld(sets_, rng_);
         view.rememberSpeeds(guess);

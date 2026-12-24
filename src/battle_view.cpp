@@ -28,6 +28,14 @@ static std::string effectId(const std::string& text) {
     return toId(colon == std::string::npos ? text : text.substr(colon + 2));
 }
 
+template <typename T>
+static const T& pick(const std::vector<T>& v, Rng& rng) { return v[static_cast<size_t>(rng.below(static_cast<int>(v.size())))]; }
+
+constexpr size_t kMostClues = 12;      // per Pokemon; the newest ones
+constexpr int kFewGuesses = 200, kManyGuesses = 1000;   // sets to compare with the damage
+constexpr double kEnoughFit = 20;      // stop once about this many different guesses fit
+constexpr int kKeptGuesses = 60;       // how many the search draws from
+
 static void clearActive(Side& side) {   // what a switch wipes; hazards and screens stay
     side.boosts = {};
     side.vols = 0;
@@ -57,6 +65,7 @@ void BattleView::readHp(SeenMon& mon, const std::string& condition) {
     if (slash != std::string::npos) mon.hp = std::atof(hp.c_str()) / std::max(1.0, std::atof(hp.c_str() + slash + 1));
     else mon.hp = std::atof(hp.c_str()) / 100;
     if (contains(parts, "fnt")) { mon.hp = 0; mon.fainted = true; return; }
+    mon.hpSlack = slash != std::string::npos && std::atof(hp.c_str() + slash + 1) != 100 ? 0 : 0.01;
     const Status before = mon.status;
     mon.status = parts.size() > 1 ? statusFromId(parts[1]) : Status::None;
     if (mon.status != before) { mon.statusTurns = 0; mon.resting = false; }
@@ -64,8 +73,11 @@ void BattleView::readHp(SeenMon& mon, const std::string& condition) {
 
 void BattleView::switchIn(const std::vector<std::string>& p, bool replace) {
     checkBoots();
+    strike_ = {};
     const int s = sideOf(arg(p, 2));
     SideView& side = sides_[s];
+    // It only looked like another Pokemon (Illusion), so what its hits said was about the wrong one.
+    if (replace && side.active >= 0) side.mons[side.active].clues.clear();
     const std::string name = arg(p, 2).substr(std::min<size_t>(5, arg(p, 2).size()));
     const auto details = splitString(arg(p, 3), ',');
     const std::string species = toId(details[0]);
@@ -194,6 +206,8 @@ void BattleView::onMove(const std::vector<std::string>& p) {
     const std::string source = effectId(from);
     const bool own = from.empty() || source == "lockedmove";
     if (own) inferSpeed(s, id);
+    strike_ = {};
+    if (index >= 0 && damageIsClear(dex_.move(index))) strike_ = {s, index, 0, dex_.move(index).willCrit};
     side.acted = true;
     side.live.remove(Vol::Charging);
     side.live.remove(Vol::MustRecharge);
@@ -215,6 +229,86 @@ void BattleView::onMove(const std::vector<std::string>& p) {
         if (--side.live.lockedTurns == 0) side.live.remove(Vol::LockedMove);
     }
     if (move.selfVol == Vol::GlaiveRush) side.live.add(Vol::GlaiveRush);
+}
+
+// An attack just took HP from the active Pokemon of `target`, which had `before` of it.
+void BattleView::noteDamage(int target, double before) {
+    if (me_ < 0 || strike_.side < 0 || strike_.side == target) return;
+    const bool crit = strike_.crit;
+    strike_.hits++;
+    strike_.crit = dex_.move(strike_.move).willCrit;
+    const SideView &ours = sides_[me_], &foes = sides_[1 - me_];
+    if (ours.active < 0 || foes.active < 0 || ours.active >= 6 || foes.active >= 6) return;
+    const SeenMon &our = ours.mons[ours.active], &their = foes.mons[foes.active];
+    if (!our.tempSpecies.empty() || !their.tempSpecies.empty()) return;
+    // The game doesn't say which boosts Tera Stellar has used up.
+    if (sides_[strike_.side].mons[sides_[strike_.side].active].seen.tera == Type::Stellar) return;
+
+    const FullSet* own = nullptr;
+    for (const FullSet& set : ownTeam_) if (baseOf(set.species) == baseOf(our.seen.species)) own = &set;
+    const int species = dex_.speciesIndex(our.seen.species);
+    if (!own || species < 0 || dex_.speciesIndex(their.seen.species) < 0) return;
+    FullSet mine = *own;
+    if (mine.species != our.seen.species) {
+        mine.species = our.seen.species;
+        const auto& abilities = dex_.species(species).abilities;
+        if (!abilities.empty() && !contains(abilities, mine.ability)) mine.ability = abilities[0];
+    }
+    if (our.seen.itemGone) mine.item.clear();
+    else if (!our.seen.item.empty()) mine.item = our.seen.item;
+
+    auto state = std::make_shared<State>();
+    for (int k = 0; k < 2; k++) {
+        const SideView& view = k ? foes : ours;
+        Side& side = state->sides[k];
+        side = view.live;
+        side.active = static_cast<int8_t>(view.active);
+        for (size_t i = 0; i < view.mons.size() && i < 6; i++) {   // the bench only counts as alive or fainted
+            side.mons[i].species = static_cast<int16_t>(std::max(0, dex_.speciesIndex(view.mons[i].seen.species)));
+            side.mons[i].hp = view.mons[i].fainted ? 0 : 1;
+        }
+    }
+    auto dress = [](Mon& mon, const SeenMon& seen, double hp) {   // what the log showed about it
+        mon.hp = static_cast<int16_t>(std::max(1.0, std::round(hp * mon.maxhp)));
+        mon.status = seen.status;
+        mon.terastallized = seen.terastallized;
+        mon.timesHit = static_cast<uint8_t>(std::min(seen.timesHit, 6));
+        if (seen.tempTypes.empty()) return;
+        mon.types[0] = seen.tempTypes[0];
+        mon.types[1] = seen.tempTypes.size() > 1 ? seen.tempTypes[1] : Type::None;
+    };
+    const bool theyHit = target == me_;
+    state->sides[0].mon() = buildMon(dex_, mine);
+    dress(state->sides[0].mon(), our, theyHit ? before : our.hp);
+    dress(state->sides[1].mon(), their, theyHit ? their.hp : before);
+    setField(*state);
+
+    const SeenMon& hurt = theyHit ? our : their;
+    DamageClue clue;
+    clue.before = state;
+    clue.species = their.seen.species;
+    if (their.seen.itemGone) clue.item = "";
+    else if (!their.seen.item.empty()) clue.item = their.seen.item;
+    clue.hp = theyHit ? their.hp : before;
+    clue.newTypes = !their.tempTypes.empty();
+    clue.theyHit = theyHit;
+    clue.move = strike_.move;
+    clue.hit = strike_.hits;
+    clue.crit = crit;
+    clue.movedLast = sides_[target].acted;
+    // The server shows their HP in whole percents. In Gen 9 OU it rounds up, so 57% is anything
+    // above 56, up to 57, and 99% also covers "nearly full". In Champions it rounds down. Full HP is exact.
+    const double slack = hurt.hpSlack;
+    const bool down = dex_.rules().mod == "champions";
+    auto lowest = [&](double hp) { return hp >= 1 || down ? hp : hp - slack; };
+    auto highest = [&](double hp) { return hp >= 1 ? 1.0 : down || hp > 0.985 ? hp + slack : hp; };
+    clue.least = lowest(before) - highest(hurt.hp);
+    clue.most = highest(before) - lowest(hurt.hp);
+    // After a knockout, or when something may have saved its last bit of HP, we only know "at least".
+    if (hurt.fainted || hurt.hp <= 0.01) clue.most = 100;
+    std::vector<DamageClue>& clues = sides_[1 - me_].mons[foes.active].clues;
+    if (clues.size() >= kMostClues) clues.erase(clues.begin());
+    clues.push_back(std::move(clue));
 }
 
 void BattleView::onStart(const std::vector<std::string>& p) {
@@ -259,7 +353,7 @@ void BattleView::onStart(const std::vector<std::string>& p) {
 void BattleView::onEnd(const std::vector<std::string>& p) {
     const int s = sideOf(arg(p, 2));
     const std::string id = effectId(arg(p, 3));
-    if (id == "futuresight" || id == "doomdesire") { sides_[s].live.futureTurns = 0; return; }
+    if (id == "futuresight" || id == "doomdesire") { sides_[s].live.futureTurns = 0; strike_ = {}; return; }
     if (startsWith(id, "protosynthesis") || startsWith(id, "quarkdrive")) {
         sides_[s].live.remove(Vol::Paradox);
         sides_[s].live.paradoxStat = -1;
@@ -282,6 +376,7 @@ void BattleView::endOfTurn() {
                            &l.yawnTurns, &l.throatChopTurns, &l.healBlockTurns, &l.magnetRiseTurns, &l.syrupTurns, &l.futureTurns, &l.trapTurns, &l.confusionTurns})
             if (*t > 1) --*t;
         if (l.wishTurns) l.wishTurns--;
+        l.remove(Vol::Roost);
         if (l.turnsActive < 200) l.turnsActive++;
         if (side.active >= 0 && side.mons[side.active].status == Status::Toxic) side.mons[side.active].statusTurns++;
     }
@@ -289,6 +384,7 @@ void BattleView::endOfTurn() {
 
 void BattleView::handleLine(const std::string& line) {
     if (line.empty() || line[0] != '|') return;
+    studied_ = false;
     const auto p = splitString(line, '|');
     for (PlayReader& reader : readers_) reader.read(p);
     const std::string& cmd = p[1];
@@ -302,14 +398,16 @@ void BattleView::handleLine(const std::string& line) {
     if (cmd == "replace") { switchIn(p, true); return; }
     if (cmd == "turn") {
         turn_ = std::atoi(arg(p, 2).c_str());
+        strike_ = {};
         for (SideView& s : sides_) s.acted = false;
         firstMove_ = {};
         return;
     }
-    if (cmd == "upkeep") { endOfTurn(); return; }
+    if (cmd == "upkeep") { strike_ = {}; endOfTurn(); return; }
     if (cmd == "move") { onMove(p); return; }
     readSource(p);
     if (cmd == "-weather") {
+        if (contains(p, "[upkeep]")) strike_ = {};    // the turn's attacks are over
         const Weather w = weatherFromId(toId(arg(p, 2)));
         if (tagged(p, "[upkeep]").empty() && std::find(p.begin(), p.end(), "[upkeep]") == p.end()) { weather_ = w; weatherTurns_ = w == Weather::None ? 0 : 5; }
         return;
@@ -358,10 +456,13 @@ void BattleView::handleLine(const std::string& line) {
 
     if (cmd == "-damage" || cmd == "-heal" || cmd == "-sethp") {
         const std::string from = tagged(p, "[from] ");
+        const double before = mon->hp;
         readHp(*mon, arg(p, 3));
-        if (cmd == "-damage" && from.empty()) mon->timesHit++;
+        if (cmd == "-damage" && from.empty()) { noteDamage(s, before); mon->timesHit++; }
         if (from == "Stealth Rock" || from == "Spikes") { mon->seen.notBoots = true; rockCheck_[s] = -1; }
         if (from == "move: Healing Wish" || from == "move: Lunar Dance") live.healingWish = false;
+    } else if (cmd == "-crit") {
+        strike_.crit = true;
     } else if (cmd == "faint") {
         mon->hp = 0;
         mon->fainted = true;
@@ -378,6 +479,7 @@ void BattleView::handleLine(const std::string& line) {
     } else if (cmd == "cant") {
         sides_[s].acted = true;
         note_.valid = false;
+        strike_ = {};
         live.remove(Vol::MustRecharge);
         live.remove(Vol::Charging);
         live.remove(Vol::LockedMove);
@@ -413,16 +515,22 @@ void BattleView::handleLine(const std::string& line) {
         const std::string id = effectId(arg(p, 3));
         const int move = dex_.moveIndex(id);
         if (move >= 0 && dex_.move(move).stalling) live.protectStreak++;
+        if (id == "roost") live.add(Vol::Roost);     // it stands on the ground until the turn ends
     } else if (cmd == "-mustrecharge") {
         live.add(Vol::MustRecharge);
     } else if (cmd == "-prepare") {
         live.add(Vol::Charging);
     } else if (cmd == "-item") {
+        // Trick and similar bring a new item. What it held during earlier hits was then never shown.
+        const std::string from = tagged(p, "[from] ");
+        if (!from.empty() && from != "ability: Frisk") std::erase_if(mon->clues, [](const DamageClue& c) { return !c.item; });
         mon->seen.item = toId(arg(p, 3));
         mon->seen.itemGone = false;
         mon->seen.notChoice = false;          // it may have been swapped in by Trick
         mon->seen.notBoots = false;
     } else if (cmd == "-enditem") {
+        if (!strike_.hits) strike_ = {};      // a berry or Focus Sash changes the damage that comes next
+        for (DamageClue& clue : mon->clues) if (!clue.item) clue.item = toId(arg(p, 3));
         mon->seen.item.clear();
         mon->seen.itemGone = true;
         if (mon->seen.ability == "unburden") live.add(Vol::Unburden);
@@ -677,8 +785,10 @@ void BattleView::fillHidden(Side& side, const SideView& view, const SetPredictor
         const SeenMon& seen = view.mons[i];
         Evidence evidence = known(i);
         if (!seen.tempSpecies.empty()) { evidence = Evidence{}; evidence.species = seen.tempSpecies; }
-        Mon m = buildMon(dex_, sets.sample(evidence, rng));
-        if (clued && !seen.fainted) m = withClues(m, [&] { return buildMon(dex_, sets.sample(evidence, rng)); }, rng);
+        const bool explained = studied_ && !seen.likelySets.empty() && seen.tempSpecies.empty();
+        auto guess = [&] { return buildMon(dex_, explained ? pick(seen.likelySets, rng) : sets.sample(evidence, rng)); };
+        Mon m = guess();
+        if (clued && !seen.fainted) m = withClues(m, guess, rng);
         m.hp = static_cast<int16_t>(seen.fainted ? 0 : std::max(1.0, std::round(seen.hp * m.maxhp)));
         m.status = seen.status;
         m.statusTurns = static_cast<uint8_t>(std::min(seen.statusTurns, 15));
@@ -720,6 +830,34 @@ void BattleView::nameSlots(Side& side, const SideView& view) const {
     if (side.has(Vol::Substitute)) side.subHp = std::max<int16_t>(1, mon.maxhp / 4);
     if (side.wishHp < 0) side.wishHp = mon.maxhp / 2;
     side.movedThisTurn = view.acted;
+}
+
+void BattleView::studyDamage(const SetPredictor& sets, Rng& rng) {
+    if (me_ < 0) return;
+    for (SeenMon& mon : sides_[1 - me_].mons) {
+        mon.likelySets.clear();
+        if (mon.clues.empty() || mon.fainted) continue;
+        std::vector<FullSet> guesses;
+        std::vector<double> reach;             // running total of how well the guesses fit
+        double total = 0, squares = 0;
+        // A rare set needs more tries. total * total / squares counts the guesses that matter:
+        // 20 equally good ones give 20, and one good one among many bad ones gives 1.
+        for (int i = 0; i < kFewGuesses || (i < kManyGuesses && total * total < kEnoughFit * squares); i++) {
+            guesses.push_back(sets.sample(recall_.sets.empty() ? mon.seen : withRecall(mon.seen, rng), rng));
+            double fit = 1;
+            for (const DamageClue& clue : mon.clues) fit *= clue.chance(dex_, guesses.back());
+            reach.push_back(total += fit);
+            squares += fit * fit;
+        }
+        // Keep each guess as often as it deserves: evenly spaced marks along the running total.
+        const double start = rng.unit();
+        size_t at = 0;
+        for (int k = 0; k < kKeptGuesses; k++) {
+            while (at + 1 < guesses.size() && reach[at] < (k + start) * total / kKeptGuesses) at++;
+            mon.likelySets.push_back(guesses[at]);
+        }
+    }
+    studied_ = true;
 }
 
 State BattleView::sampleWatched(const SetPredictor& sets, Rng& rng, const std::function<Evidence(int, size_t)>& known) const {

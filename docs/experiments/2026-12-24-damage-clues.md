@@ -1,7 +1,5 @@
 # 2026-12-24: Does learning their sets from damage help?
 
-> **Coming with the next version.** This is finished and tested, but the code in this repository does not have it yet.
-
 ## Setup
 
 - **Our bot on both sides**, once with `--damage yes` and once with `--damage no`. Opponent memory and known teams off

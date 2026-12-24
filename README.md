@@ -110,6 +110,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `include/settings.h` | the settings it plays with |
 | `src/pace.cpp` | thinking time and the battle clock |
 | `src/set_predictor.cpp` | guesses hidden sets, makes random teams |
+| `src/damage_clues.cpp` | checks guessed sets against the damage seen so far |
 | `src/battle_view.cpp` | follows a real battle from its log |
 | `src/bots.cpp` | the three players: search, maxdamage, random |
 | `src/connection.cpp`, `src/websocket.cpp` | the connection to the server, encrypted or not |
@@ -136,7 +137,6 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
   which is too close to call.
 - Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
 - The simulator is simplified. Rare abilities and moves are missing or approximate.
-- Damage taken is not yet used to narrow down the opponent's set. [That is finished](docs/damage-clues.md) and comes with the next version.
 - How good a position is comes from a formula with about 50 numbers. The numbers are learned from
   self-play, but a person chose what the formula looks at.
 
