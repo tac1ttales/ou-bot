@@ -1,0 +1,28 @@
+# Build output
+build/
+out/
+cmake-build-*/
+compile_commands.json
+*.o
+*.a
+*.so
+*.exe
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Battle logs and trained models
+logs/
+models/
+
+# Local Showdown server
+node_modules/
+/pokemon-showdown/
+
+# Editors and systems
+.vs/
+.vscode/
+.idea/
+.DS_Store
