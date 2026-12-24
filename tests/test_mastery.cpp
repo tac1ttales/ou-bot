@@ -70,6 +70,21 @@ int main(int argc, char** argv) {
         CHECK(all.size() == 1 && all[0].name == "test" && all[0].species == m.species && all[0].games == 120 && all[0].lessons == m.lessons);
         for (size_t i = 0; i < kWeights; i++) CHECK(std::abs(all[0].ours[i] - m.ours[i]) < 0.006);
         CHECK(std::abs(all[0].foes.begin()->second.hp - m.foes.begin()->second.hp) < 0.006);
+        // With hidden sets it learns something else, because both players have to guess.
+        o.sets = &sets;
+        const Mastery guessed = practiceTeam(sim, "test", a, {b}, search, o);
+        CHECK(guessed.games == 120 && guessed.lessons > 0 && guessed.ours != m.ours);
+        std::vector<Moment> moments;
+        masteryGame(sim, a, b, nullptr, search, 5, &sets, nullptr, &moments);
+        CHECK(!moments.empty() && moments[0].worlds.size() == 4);
+        // Our own side is never guessed, and neither is their species and share of HP.
+        for (const Moment& at : moments)
+            for (const State& w : at.worlds)
+                for (size_t i = 0; i < 6; i++) {
+                    const Mon &x = w.sides[0].mons[i], &y = at.worlds[0].sides[0].mons[i];
+                    CHECK(x.hp == y.hp && x.item == y.item && x.moves[3].id == y.moves[3].id);
+                    CHECK(w.sides[1].mons[i].species == at.worlds[0].sides[1].mons[i].species && w.sides[1].mons[i].alive() == at.worlds[0].sides[1].mons[i].alive());
+                }
         o.stopping = [] { return true; };
         CHECK(practiceTeam(sim, "test", a, {b}, search, o).games == 0);
         CHECK(loadMasteries((folder / "missing").string()).empty());

@@ -132,7 +132,8 @@ master options
   --save DIR        where to keep what it learns [data/mastery/<format>]
   --practice N      practice games per round [4000]
   --rounds N        later rounds already use what the earlier ones taught [2]
-  --steps N         search steps per choice [1024]
+  --steps N         search steps per choice [2048]
+  --hidden no       practice with open teams, which is faster but less like real battles [yes]
   --study N         turning points to study in each lost game, 0 = none [3]
   --cores N         as for train
 
@@ -546,7 +547,7 @@ static std::vector<Team> realTeams(const Dex& dex) {
 }
 
 // Practices with every team of a folder, or with one team file, and saves what it learned about each.
-static int masterTeams(const Options& o, const Simulator& sim, SearchOptions search) {
+static int masterTeams(const Options& o, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
     const std::string format(sim.dex().rules().format), source = o.get("team", "teams/mastered"), folder = o.get("save", "data/mastery/" + format);
     std::vector<std::string> files{source};
     if (std::filesystem::is_directory(source)) {
@@ -557,13 +558,15 @@ static int masterTeams(const Options& o, const Simulator& sim, SearchOptions sea
     const std::vector<Team> field = realTeams(sim.dex());
     if (field.empty()) throw std::runtime_error("no teams to practice against in data/meta/" + format);
     std::filesystem::create_directories(folder);
-    search.iterations = std::max(64, o.number("steps", 1024));
+    search.iterations = std::max(64, o.number("steps", 2048));
     PracticeOptions p;
     p.games = std::max(100, o.number("practice", p.games));
     p.rounds = std::max(1, o.number("rounds", p.rounds));
     p.study.turns = std::max(0, o.number("study", p.study.turns));
     p.threads = std::max(1, o.number("cores", static_cast<int>(std::thread::hardware_concurrency()) * 5 / 8));
     p.seed = search.seed;
+    if (!o.values.count("guide")) search.guideWeight = 0;    // it would make practice several times slower
+    if (o.get("hidden", "yes") == "yes") p.sets = &sets;
     p.say = [](const std::string& text) { std::printf("%s\n", text.c_str()); std::fflush(stdout); };
     std::signal(SIGINT, onInterrupt);
     p.stopping = [] { return interrupts > 0; };
@@ -691,7 +694,7 @@ int main(int argc, char** argv) try {
     }
     search.exploration = o.number("explore", kExplorePercent) / 100.0;
 
-    if (command == "master") return masterTeams(o, sim, search);
+    if (command == "master") return masterTeams(o, sim, sets, search);
     if (command == "train") return trainBot(o, sim, sets, search);
     if (command == "ladder") return ladder(o, dex, sim, sets, search);
     if (command == "arena") return arena(o, dex, sim, sets, theirSets, search);

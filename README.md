@@ -18,7 +18,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | Battles against Foul Play, a strong open bot | Ahead: 67 won and 33 lost with the newest version tested |
 | Learns from its own games | Done, see [training](docs/training.md) |
 | Learns from battles between people | Done, see [human replays](docs/human-replays.md) |
-| Small neural network | Built, off until it proves itself, see [the network](docs/network.md) |
+| Small neural network | Built, but off: it did [no better against Foul Play](docs/experiments/2026-12-24-foul-play-network.md) |
 | Builds its own strong and wacky teams | Done, see [team building](docs/meta-teams.md) |
 | Remembers opponents between games | Done, see [opponent memory](docs/memory.md) |
 | Suggests moves for a game you play yourself | Done, not tried on public Showdown, see [the advisor](docs/advisor.md) |

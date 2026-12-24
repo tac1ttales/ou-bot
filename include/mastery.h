@@ -48,6 +48,9 @@ struct PracticeOptions {
     int games = 4000;             // per round
     int rounds = 2;               // later rounds already play with what was learned
     int threads = 4;
+    // With sets, both players must guess the hidden parts of the other team, as in real battles.
+    // They then divide their search steps between a few guesses.
+    const SetPredictor* sets = nullptr;
     StudyOptions study{3, 16};    // of the lost battles; 0 turns = only learn from who won
     uint64_t seed = 1;
     std::function<void(const std::string&)> say;
@@ -59,8 +62,8 @@ struct PracticeOptions {
 Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::vector<FullSet>& team, const std::vector<std::vector<FullSet>>& field,
                      const SearchOptions& search, const PracticeOptions& options);
 
-// One battle in the simulator, both sides seeing everything. 1 = `ours` won. The other side always
+// One battle in the simulator. 1 = `ours` won. Without sets, both sides see everything. The other side always
 // uses the general weights; ours does too when mastery is null. Adds our decisions to `moments`,
 // and every position to `positions`, unless those are null.
 double masteryGame(const Simulator& sim, const std::vector<FullSet>& ours, const std::vector<FullSet>& theirs, const Mastery* mastery, SearchOptions search,
-                   uint64_t seed, std::vector<State>* positions = nullptr, std::vector<Moment>* moments = nullptr);
+                   uint64_t seed, const SetPredictor* sets = nullptr, std::vector<State>* positions = nullptr, std::vector<Moment>* moments = nullptr);

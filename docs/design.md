@@ -46,8 +46,8 @@ Information only flows down this table. A later step never changes an earlier on
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
 | Hiding our surprises | `--hide` | off | 113 to 102, too close to call |
 | Extra time on close turns, deeper endgames | `--pace`, `--endgame` | off | 84 to 89 |
-| Mastered teams, lessons from losses | `--mastery`, `--lessons` | off | 206 to 194, then 314 to 286 with new practice |
-| Neural network instead of the weights | `--network` | off | 1,496 to 1,311 with hidden sets (53%). Not yet tested against Foul Play or at 3 seconds. While it is on, the weights that `train` improves are not used |
+| Mastered teams, lessons from losses | `--mastery`, `--lessons` | off | 206 to 194, then 314 to 286 after practice with hidden sets: too close to call |
+| Neural network instead of the weights | `--network` | off | 1,496 to 1,311 with hidden sets (53%), but the same 67 to 33 against Foul Play as without it. While it is on, the weights that `train` improves are not used |
 | Expecting careless mistakes | `--careless` | off | no gain in three matches |
 | Expecting bold predictions | `--bold` | off | helps only against somebody who predicts a lot |
 

@@ -1,33 +1,33 @@
 # Extra points when the bot plays this team, on top of the general weights. See docs/mastery.md.
 team dragapult excadrill garganacl moltres tyranitar weezing
 games 6000
-lessons 6104
-ours   alive                   -0.62
-ours   hp                       9.50
-ours   burned_attacker          6.23
-ours   burned                  -4.88
-ours   paralyzed               -1.35
-ours   poisoned                 6.53
-ours   badly_poisoned           6.00
-ours   asleep                  -0.31
+lessons 6975
+ours   alive                   -5.59
+ours   hp                       1.73
+ours   burned_attacker          1.72
+ours   burned                   3.15
+ours   paralyzed               -2.58
+ours   poisoned                 0.22
+ours   badly_poisoned          11.42
+ours   asleep                   0.00
 ours   resting                  0.00
-ours   frozen                  -5.09
-ours   has_item                -4.00
-ours   stealth_rock            -4.81
-ours   spikes                   1.19
-ours   toxic_spikes             8.56
-ours   sticky_web              26.76
-ours   attack_boost            -2.69
-ours   speed_boost              5.72
-ours   defense_boost           -3.15
-ours   spdef_boost              1.50
-ours   lowered_evasion         -0.83
+ours   frozen                   2.63
+ours   has_item                -4.11
+ours   stealth_rock            -0.94
+ours   spikes                  -0.36
+ours   toxic_spikes            10.27
+ours   sticky_web              15.87
+ours   attack_boost            -8.55
+ours   speed_boost              4.24
+ours   defense_boost            3.39
+ours   spdef_boost             -2.03
+ours   lowered_evasion         -0.79
 ours   substitute               0.00
-ours   leech_seed              -0.31
-ours   confused                -0.62
-ours   salt_cure                6.17
+ours   leech_seed              -0.05
+ours   confused                 0.14
+ours   salt_cure                5.09
 ours   yawn                     0.00
-ours   encored                  2.59
+ours   encored                  2.28
 ours   paradox                  0.00
 ours   reflect                  0.00
 ours   light_screen             0.00
@@ -35,136 +35,136 @@ ours   aurora_veil              0.00
 ours   tailwind                 0.00
 ours   wish_coming              0.00
 ours   healing_wish             0.00
-ours   future_sight_coming      7.61
-ours   can_terastallize       -13.54
-ours   active_hp                1.91
-ours   faster                  -3.81
-ours   type_advantage          -5.42
-ours   outspeeds_team          20.70
-ours   last_pokemon             1.36
-ours   must_replace            -4.47
-ours   team_type_advantage    -13.53
-ours   boost_when_healthy      -4.88
-ours   boost_when_faster      -11.58
-ours   plan_duels              -2.02
-ours   plan_answers            -5.92
-ours   plan_late_sweep        -25.43
-ours   plan_active_duel        -5.97
-theirs alive                    1.22
-theirs hp                      -5.61
-theirs burned_attacker          9.12
-theirs burned                  -6.86
+ours   future_sight_coming      6.70
+ours   can_terastallize       -19.74
+ours   active_hp               -0.07
+ours   faster                   2.35
+ours   type_advantage          -2.63
+ours   outspeeds_team          17.24
+ours   last_pokemon             1.65
+ours   must_replace            -7.31
+ours   team_type_advantage    -11.17
+ours   boost_when_healthy      -3.16
+ours   boost_when_faster       -2.61
+ours   plan_duels             -11.83
+ours   plan_answers            -8.77
+ours   plan_late_sweep        -26.01
+ours   plan_active_duel        -9.87
+theirs alive                   -6.98
+theirs hp                      -5.05
+theirs burned_attacker          7.66
+theirs burned                  -8.51
 theirs paralyzed                0.00
-theirs poisoned                -2.32
+theirs poisoned                 3.90
 theirs badly_poisoned           0.00
 theirs asleep                   0.00
-theirs resting                 -6.36
-theirs frozen                  -3.77
-theirs has_item                 2.12
-theirs stealth_rock            -1.13
+theirs resting                 -9.20
+theirs frozen                   7.19
+theirs has_item                 1.62
+theirs stealth_rock             2.03
 theirs spikes                   0.00
 theirs toxic_spikes             0.00
 theirs sticky_web               0.00
-theirs attack_boost             0.65
-theirs speed_boost             -2.95
-theirs defense_boost           -3.76
-theirs spdef_boost             -3.47
-theirs lowered_evasion          6.66
-theirs substitute              -1.51
+theirs attack_boost            -2.80
+theirs speed_boost              3.30
+theirs defense_boost           -8.39
+theirs spdef_boost             -6.47
+theirs lowered_evasion         -2.67
+theirs substitute              -1.39
 theirs leech_seed               0.00
-theirs confused                -0.71
-theirs salt_cure                9.27
+theirs confused                 1.13
+theirs salt_cure               14.20
 theirs yawn                     0.00
 theirs encored                  0.00
-theirs paradox                  0.99
-theirs reflect                  0.96
-theirs light_screen            -5.31
+theirs paradox                 -6.74
+theirs reflect                 -2.05
+theirs light_screen            -6.91
 theirs aurora_veil             -0.00
 theirs tailwind                 0.00
-theirs wish_coming             -6.65
-theirs healing_wish             1.47
+theirs wish_coming             -0.97
+theirs healing_wish             0.05
 theirs future_sight_coming      0.00
-theirs can_terastallize       -13.07
-theirs active_hp               -8.27
-theirs faster                   3.00
-theirs type_advantage           4.19
-theirs outspeeds_team          31.04
-theirs last_pokemon            15.86
-theirs must_replace            -6.64
-theirs team_type_advantage     12.92
-theirs boost_when_healthy       2.12
-theirs boost_when_faster       -1.57
-theirs plan_duels               7.49
-theirs plan_answers             0.64
-theirs plan_late_sweep          7.99
-theirs plan_active_duel        -0.90
-mine   dragapult               10.12   -12.29
-mine   excadrill              -12.54    11.06
-mine   garganacl                2.25    14.54
-mine   moltres                 -4.09     1.55
-mine   tyranitar               11.21    21.67
-mine   weezing                 -7.27   -21.02
-foe    alomomola               19.22    16.32
-foe    blissey                  4.96     3.66
-foe    ceruledge               23.18     2.64
-foe    cinderace               -5.76    -4.26
-foe    clefable                 6.27    10.71
-foe    clodsire                -2.51    -8.72
-foe    corviknight             -3.54    -9.37
-foe    cresselia                3.90    11.99
-foe    darkrai                 -3.46    -9.52
-foe    deoxys                 -13.00   -16.47
-foe    dondozo                 16.54    11.41
-foe    dragapult               -6.54    -4.77
-foe    dragonite                1.41   -15.54
-foe    enamorus                -8.02    -3.14
-foe    excadrill                5.67     5.53
-foe    garchomp               -17.46     4.05
-foe    garganacl               13.02    26.26
-foe    gholdengo               27.12    -0.22
-foe    glimmora                -5.34     3.95
-foe    gliscor                 -5.71    -1.72
-foe    greattusk               -9.60    -6.74
-foe    hatterene                1.26    -5.78
-foe    hawlucha                -3.42    -5.82
-foe    heatran                  9.37    22.84
-foe    hoopa                   -2.35    -3.21
-foe    hydrapple               23.08    16.50
-foe    ironcrown                8.82    13.55
-foe    ironmoth                -2.90   -14.41
-foe    irontreads              -9.52   -19.42
-foe    ironvaliant             -8.19    -1.28
-foe    kingambit               17.28     8.87
-foe    kyurem                  -8.55     6.20
-foe    landorus                -8.21    13.49
-foe    latios                  18.43    14.63
-foe    lokix                   15.24     8.50
-foe    manaphy                 25.11    19.29
-foe    mandibuzz                6.22     6.60
-foe    moltres                 11.68     9.76
-foe    ninetales               13.45    -0.06
-foe    ogerpon                -14.36   -13.30
-foe    pecharunt                7.78     1.28
-foe    primarina               -0.73     4.15
-foe    ragingbolt              -5.22     4.05
-foe    ribombee               -10.63    -6.00
-foe    rillaboom                1.63     3.95
-foe    samurott                -1.69    -7.46
-foe    sinistcha               16.52    21.02
-foe    skarmory                15.53    13.87
-foe    slitherwing             -3.26    -7.67
-foe    slowking                 1.36    -3.40
-foe    tinglu                   1.35    -3.04
-foe    tinkaton                -8.83   -13.68
-foe    torkoal                -12.08   -10.95
-foe    tornadus                 8.69     3.41
-foe    toxapex                  3.40    -1.37
-foe    tyranitar              -12.32    -7.15
-foe    ursaluna                 5.74    -1.23
-foe    venusaur                 8.51     7.99
-foe    walkingwake              4.33    12.82
-foe    weavile                  0.30     0.21
-foe    weezing                  5.49     1.91
-foe    zamazenta              -10.43    -7.34
-foe    zapdos                  10.88    14.83
-foe    zarude                 -11.36    -7.04
+theirs can_terastallize       -22.42
+theirs active_hp               -5.12
+theirs faster                   2.54
+theirs type_advantage           3.22
+theirs outspeeds_team          27.25
+theirs last_pokemon            10.75
+theirs must_replace            -4.86
+theirs team_type_advantage      2.21
+theirs boost_when_healthy       4.66
+theirs boost_when_faster       -3.00
+theirs plan_duels              -8.82
+theirs plan_answers           -18.59
+theirs plan_late_sweep         -2.52
+theirs plan_active_duel        -6.00
+mine   dragapult                4.30   -12.10
+mine   excadrill               -6.88    14.15
+mine   garganacl                8.51    18.02
+mine   moltres                  3.67    -7.21
+mine   tyranitar               15.89     7.73
+mine   weezing                -23.02   -15.11
+foe    alomomola               14.85     9.67
+foe    blissey                 -3.46    -7.80
+foe    ceruledge               19.65     7.65
+foe    cinderace               -8.28    -6.11
+foe    clefable                13.25    12.35
+foe    clodsire                 5.58    -4.76
+foe    corviknight              2.87     1.13
+foe    cresselia                0.50   -10.22
+foe    darkrai                 -8.93     3.01
+foe    deoxys                   3.05    -8.48
+foe    dondozo                -16.51   -16.90
+foe    dragapult               -1.23     0.57
+foe    dragonite               -5.80   -13.61
+foe    enamorus                -9.23    -1.18
+foe    excadrill               11.18     6.51
+foe    garchomp               -15.04     0.62
+foe    garganacl               11.55    15.98
+foe    gholdengo               21.79    16.54
+foe    glimmora                12.34    -5.18
+foe    gliscor                 -8.71     6.43
+foe    greattusk               -2.74    -4.76
+foe    hatterene                3.09     5.45
+foe    hawlucha                -2.10    -5.84
+foe    heatran                 22.68    26.43
+foe    hoopa                   -3.82    -1.92
+foe    hydrapple                3.54    -1.33
+foe    ironcrown               -0.96    12.15
+foe    ironmoth                -1.70    -3.80
+foe    irontreads             -11.52   -13.78
+foe    ironvaliant              1.89     3.75
+foe    kingambit               16.10     6.18
+foe    kyurem                   4.35    -1.78
+foe    landorus                -0.33     7.74
+foe    latios                   9.78     7.35
+foe    lokix                    8.60    -1.24
+foe    manaphy                 -1.61    -4.57
+foe    mandibuzz                4.00    11.29
+foe    moltres                 -3.20    -5.65
+foe    ninetales               10.04     6.65
+foe    ogerpon                -13.88     1.06
+foe    pecharunt                1.76     3.78
+foe    primarina              -13.40     3.28
+foe    ragingbolt               3.27     6.06
+foe    ribombee                13.32    -0.73
+foe    rillaboom               -5.07     3.48
+foe    samurott                 5.73   -14.80
+foe    sinistcha                8.19     7.77
+foe    skarmory                 0.52     3.44
+foe    slitherwing              0.75    -1.01
+foe    slowking               -11.64    -3.93
+foe    tinglu                  14.77    15.60
+foe    tinkaton               -20.22   -20.19
+foe    torkoal                 -2.03    -3.72
+foe    tornadus                20.43     6.75
+foe    toxapex                 -4.01    -5.65
+foe    tyranitar                6.88    10.37
+foe    ursaluna                -1.04     9.98
+foe    venusaur                -8.27    -6.36
+foe    walkingwake             10.98    -3.82
+foe    weavile                  7.77     7.35
+foe    weezing                  0.43    -0.32
+foe    zamazenta               -5.55    -4.64
+foe    zapdos                   1.73     4.80
+foe    zarude                  16.12    11.52
