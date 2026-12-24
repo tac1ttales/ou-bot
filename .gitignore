@@ -20,6 +20,7 @@ models/
 # Local Showdown server
 node_modules/
 /pokemon-showdown/
+server/
 
 # Editors and systems
 .vs/

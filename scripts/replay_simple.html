@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot battle replays</title>
+<style>
+:root { --bg:#f4f5f3; --card:#fff; --ink:#1c2420; --dim:#5d6862; --line:#d8ddd9; --accent:#1f6f5c; --good:#2f9e5f; --mid:#d39a1c; --low:#cf4536; }
+@media (prefers-color-scheme: dark) { :root { --bg:#141917; --card:#1d2421; --ink:#e8edea; --dim:#9aa7a0; --line:#34403a; --accent:#5cc2a6; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, sans-serif; }
+main { max-width:1080px; margin:0 auto; padding:16px; }
+header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; }
+h1 { font-size:18px; margin:0; }
+select, button { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:7px 12px; }
+select { max-width:100%; }
+button { cursor:pointer; }
+button:disabled { opacity:.4; cursor:default; }
+#play { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; min-width:84px; }
+.layout { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; }
+@media (max-width:760px) { .layout { grid-template-columns:minmax(0,1fr); } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
+.side + .side { border-top:1px solid var(--line); margin-top:12px; padding-top:12px; }
+.top { display:flex; justify-content:space-between; gap:8px; color:var(--dim); font-size:13px; }
+.active { display:flex; align-items:center; gap:12px; min-height:96px; }
+.active img { width:96px; height:96px; object-fit:contain; image-rendering:pixelated; }
+.info { flex:1; min-width:0; }
+.mon { font-size:18px; font-weight:600; }
+.bar { height:12px; border-radius:6px; background:var(--line); overflow:hidden; margin:5px 0; }
+.bar i { display:block; height:100%; transition:width .35s; }
+.tags { display:flex; flex-wrap:wrap; gap:4px; min-height:24px; }
+.tag { font-size:12px; border:1px solid var(--line); border-radius:4px; padding:1px 6px; }
+.team { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 10px; font-size:13px; margin-top:8px; }
+.team div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.team .gone { color:var(--dim); text-decoration:line-through; }
+.team .unseen { color:var(--dim); }
+.controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+#slider { width:100%; margin:10px 0 0; accent-color:var(--accent); }
+#now { min-height:72px; }
+#now p { margin:0 0 3px; }
+#log { height:330px; overflow:auto; font-size:13.5px; }
+#log h3 { font-size:13px; margin:10px 0 3px; color:var(--accent); }
+#log p { margin:0; padding:2px 6px; border-radius:4px; cursor:pointer; }
+#log p.current { background:var(--accent); color:var(--bg); }
+h2 { font-size:14px; margin:0 0 6px; }
+.option { display:grid; grid-template-columns:minmax(0,1fr) 76px 64px; gap:8px; font-size:13px; align-items:center; margin:4px 0; }
+.option.chosen { font-weight:600; }
+.option .bar { height:8px; margin:0; }
+.option .bar i { background:var(--accent); }
+.note { color:var(--dim); font-size:13px; margin:6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Bot battle replays</h1><select id="pick" aria-label="Battle"></select></header>
+<div class="layout">
+<div>
+  <div class="card" id="field"></div>
+  <div class="card">
+    <div class="controls">
+      <button id="play">Play</button>
+      <button id="prevTurn">Turn back</button><button id="back">Step back</button>
+      <button id="next">Step</button><button id="nextTurn">Next turn</button>
+      <select id="speed" aria-label="Speed"><option value="2200">Slow</option><option value="1200" selected>Normal</option><option value="500">Fast</option></select>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="Position in the battle">
+  </div>
+  <div class="card" id="now" aria-live="polite"></div>
+</div>
+<div>
+  <div class="card" id="thoughts"></div>
+  <div class="card" id="log"></div>
+</div>
+</div>
+</main>
+<script>
+const BATTLES = /*BATTLES*/[];
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const STATS = {atk:'Attack', def:'Defense', spa:'Sp. Atk', spd:'Sp. Def', spe:'Speed', accuracy:'Accuracy', evasion:'Evasion'};
+const STATUS = {brn:'burned', par:'paralyzed', psn:'poisoned', tox:'badly poisoned', slp:'asleep', frz:'frozen'};
+const clean = s => (s || '').replace(/^(move|item|ability|condition): /, '');
+
+// Reads one log into steps. Each step has the lines to show and a copy of the field at that moment.
+function parse(battle) {
+	const state = {turn:0, weather:'', terrain:'', sides:[side(), side()]};
+	const steps = [];
+	const names = ['Player 1', 'Player 2'];
+	let bot = -1, thought = null, step = null, winner = null;
+	function side() { return {mons:[], active:-1, boosts:{}, vol:[], hazards:{}}; }
+	const sideNo = ident => ident && ident[1] === '2' ? 1 : 0;
+	const nick = ident => ident ? ident.slice(ident.indexOf(': ') + 2) : '';
+	const who = ident => names[sideNo(ident)] + "'s " + nick(ident);
+	const mon = ident => state.sides[sideNo(ident)].mons.find(m => m.nick === nick(ident));
+	const push = text => { if (step) step.lines.push(text); };
+	const save = () => { if (step) { step.state = JSON.parse(JSON.stringify(state)); step.thought = thought; } };
+	const begin = text => { step = {lines: text ? [text] : [], turn: state.turn}; steps.push(step); };
+	const hp = (m, condition) => {
+		const [amount, status] = condition.split(' ');
+		const [a, b] = amount.split('/');
+		m.hp = status === 'fnt' ? 0 : Math.round(100 * a / (b || 100));
+		if (m.hp === 0 && status !== 'fnt') m.hp = 1;
+		m.status = status && status !== 'fnt' ? status : '';
+		m.fainted = status === 'fnt';
+	};
+	const reason = p => { const f = p.find(x => x.startsWith('[from] ')); return f ? ' (' + (STATUS[f.slice(7)] || clean(f.slice(7))) + ')' : ''; };
+	const baseOf = species => species.replace(/-\*$/, '');
+
+	for (const line of battle.log.split('\n')) {
+		if (line.startsWith('## ')) {
+			const m = /^## (.+?) chose (.+?)(?:; searched (\d+) positions: (.*))?$/.exec(line);
+			if (!m) continue;
+			const options = [...(m[4] || '').matchAll(/\[(.+?) (\d+)% of visits, win (\d+)%\]/g)].map(o => ({name:o[1], share:+o[2], win:+o[3]}));
+			thought = {bot:m[1], chosen:m[2], positions:+(m[3] || 0), options};
+			save();
+			continue;
+		}
+		const p = line.split('|');
+		const cmd = p[1], s = state.sides[sideNo(p[2])], m = p[2] && /^p[12]/.test(p[2]) ? mon(p[2]) : null;
+		switch (cmd) {   // every case updates the field first, then adds text
+		case 'player': if (p[3]) names[p[2] === 'p2' ? 1 : 0] = p[3]; break;
+		case 'poke': s.mons.push({nick:'', species:baseOf(p[3].split(',')[0]), hp:100, status:'', seen:false, fainted:false, tera:''}); break;
+		case 'teampreview': begin('Both players look at the two teams and pick who goes first.'); break;
+		case 'turn': state.turn = +p[2]; begin(`Turn ${p[2]} starts.`); break;
+		case 'switch': case 'drag': case 'replace': {
+			const species = p[3].split(',')[0];
+			let i = s.mons.findIndex(x => x.nick === nick(p[2]));
+			if (i < 0) i = s.mons.findIndex(x => !x.nick && (x.species === species || x.species.split('-')[0] === species.split('-')[0]));
+			if (i < 0) { s.mons.push({nick:'', status:'', tera:''}); i = s.mons.length - 1; }
+			Object.assign(s.mons[i], {nick:nick(p[2]), species, seen:true});
+			s.active = i; s.boosts = {}; s.vol = [];
+			hp(s.mons[i], p[4]);
+			begin(`${names[sideNo(p[2])]} ${cmd === 'drag' ? 'is forced to send in' : 'sends out'} ${species}.`);
+			break;
+		}
+		case 'detailschange': case '-formechange': if (m) m.species = p[3].split(',')[0]; push(`${who(p[2])} changes form.`); break;
+		case 'move': begin(`${who(p[2])} uses ${p[3]}.`); break;
+		case 'cant': begin(`${who(p[2])} can't move (${STATUS[p[3]] || clean(p[3])}).`); break;
+		case 'faint': if (m) { m.hp = 0; m.fainted = true; } begin(`${who(p[2])} faints.`); break;
+		case '-terastallize': if (m) m.tera = p[3]; begin(`${who(p[2])} terastallizes into the ${p[3]} type.`); break;
+		case '-damage': case '-heal': case '-sethp': if (m) {
+			const before = m.hp; hp(m, p[3]);
+			push(`${nick(p[2])} ${m.hp < before ? 'loses' : 'recovers'} ${Math.abs(m.hp - before)}% of its HP and is at ${m.hp}%${reason(p)}.`);
+		} break;
+		case '-status': if (m) m.status = p[3]; push(`${nick(p[2])} is ${STATUS[p[3]] || p[3]}.`); break;
+		case '-curestatus': if (m) m.status = ''; push(`${nick(p[2])} is cured.`); break;
+		case '-boost': case '-unboost': {
+			const by = cmd === '-boost' ? +p[4] : -p[4];
+			s.boosts[p[3]] = Math.max(-6, Math.min(6, (s.boosts[p[3]] || 0) + by));
+			if (+p[4]) push(`${nick(p[2])}'s ${STATS[p[3]]} ${by > 0 ? 'rises' : 'falls'} by ${p[4]}${reason(p)}.`);
+			break;
+		}
+		case '-setboost': s.boosts[p[3]] = +p[4]; push(`${nick(p[2])}'s ${STATS[p[3]]} is set to ${p[4]}.`); break;
+		case '-clearboost': case '-clearnegativeboost': s.boosts = cmd === '-clearboost' ? {} : Object.fromEntries(Object.entries(s.boosts).filter(b => b[1] > 0)); push(`${nick(p[2])}'s stat changes are reset.`); break;
+		case '-clearallboost': state.sides.forEach(x => { x.boosts = {}; }); push('All stat changes are reset.'); break;
+		case '-start': { const v = clean(p[3]).replace(/^(protosynthesis|quarkdrive)(\w+)$/, (_, a, b) => `${a === 'quarkdrive' ? 'Quark Drive' : 'Protosynthesis'}: ${STATS[b]}`); if (!s.vol.includes(v)) s.vol.push(v); push(`${nick(p[2])}: ${v} starts.`); break; }
+		case '-end': { const v = clean(p[3]); s.vol = s.vol.filter(x => x !== v && !x.startsWith(v + ':')); if (!p.includes('[silent]')) push(`${nick(p[2])}: ${v} ends.`); break; }
+		case '-sidestart': { const h = clean(p[3]); s.hazards[h] = (s.hazards[h] || 0) + 1; push(`${h} is up on ${names[sideNo(p[2])]}'s side.`); break; }
+		case '-sideend': { const h = clean(p[3]); delete s.hazards[h]; push(`${h} is gone from ${names[sideNo(p[2])]}'s side.`); break; }
+		case '-weather': { const w = p[2] === 'none' ? '' : p[2].replace(/([a-z])([A-Z])/g, '$1 $2'); if (w !== state.weather) push(w ? `The weather is now ${w}.` : 'The weather clears.'); state.weather = w; break; }
+		case '-fieldstart': case '-fieldend': { const f = clean(p[2]); if (f.includes('Terrain') || f === 'Trick Room') state.terrain = cmd === '-fieldstart' ? f : ''; push(`${f} ${cmd === '-fieldstart' ? 'starts' : 'ends'}.`); break; }
+		case '-supereffective': push("It's super effective."); break;
+		case '-resisted': push("It's not very effective."); break;
+		case '-immune': push(`It doesn't affect ${nick(p[2])}${reason(p)}.`); break;
+		case '-crit': push('A critical hit.'); break;
+		case '-miss': push('It misses.'); break;
+		case '-fail': push('It fails.'); break;
+		case '-hitcount': push(`Hit ${p[3]} times.`); break;
+		case '-ability': push(`${nick(p[2])}'s ability: ${p[3]}.`); break;
+		case '-item': push(`${nick(p[2])} has the item ${p[3]}.`); break;
+		case '-enditem': push(`${nick(p[2])}'s ${p[3]} is gone.`); break;
+		case '-activate': if (p[3]) push(`${p[2] ? nick(p[2]) + ': ' : ''}${clean(p[3])}.`); break;
+		case 'win': winner = p[2]; begin(`${p[2]} wins the battle.`); break;
+		case 'tie': begin('The battle is a tie.'); break;
+		}
+		save();
+	}
+	return {steps, names, winner, turns: state.turn};
+}
+
+const spriteId = species => {
+	const [base, ...forme] = species.split('-');
+	const id = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+	const joined = ['Ting-Lu', 'Chien-Pao', 'Wo-Chien', 'Chi-Yu', 'Porygon-Z', 'Ho-Oh', 'Jangmo-o', 'Hakamo-o', 'Kommo-o'];
+	return joined.includes(species) ? id(species) : id(base) + (forme.length ? '-' + id(forme.join('')) : '');
+};
+function drawSide(state, i, names) {
+	const s = state.sides[i], box = el('div', 'side'), m = s.mons[s.active];
+	const top = el('div', 'top');
+	top.append(el('span', '', names[i]), el('span', '', `${s.mons.filter(x => !x.fainted).length} of ${s.mons.length} left`));
+	const active = el('div', 'active');
+	if (m) {
+		const img = el('img'); img.alt = '';   // pictures come from Showdown when there is internet
+		img.onerror = () => img.remove();
+		img.src = `https://play.pokemonshowdown.com/sprites/gen5/${spriteId(m.species)}.png`;
+		const info = el('div', 'info'), bar = el('div', 'bar'), fill = el('i'), tags = el('div', 'tags');
+		fill.style.width = m.hp + '%';
+		fill.style.background = m.hp > 50 ? 'var(--good)' : m.hp > 20 ? 'var(--mid)' : 'var(--low)';
+		bar.append(fill);
+		if (m.status) tags.append(el('span', 'tag', STATUS[m.status] || m.status));
+		if (m.tera) tags.append(el('span', 'tag', 'Tera ' + m.tera));
+		for (const [stat, n] of Object.entries(s.boosts)) if (n) tags.append(el('span', 'tag', `${STATS[stat]} ${n > 0 ? '+' : ''}${n}`));
+		for (const v of s.vol) tags.append(el('span', 'tag', v));
+		info.append(el('div', 'mon', `${m.species}  ${m.hp}%`), bar, tags);
+		active.append(img, info);
+	} else active.append(el('div', 'note', 'Nobody on the field yet.'));
+	const team = el('div', 'team');
+	for (const x of s.mons) team.append(el('div', x.fainted ? 'gone' : x.seen ? '' : 'unseen', x.species + (x.seen && !x.fainted ? ` ${x.hp}%` : '')));
+	box.append(top, active, team);
+	const hazards = Object.entries(s.hazards);
+	if (hazards.length) box.append(el('p', 'note', 'On this side: ' + hazards.map(([h, n]) => n > 1 ? `${h} x${n}` : h).join(', ')));
+	return box;
+}
+
+let battle, at = 0, timer = null;
+function stop() { clearTimeout(timer); timer = null; $('play').textContent = 'Play'; }
+function tick() {
+	if (at >= battle.steps.length - 1) return stop();
+	show(at + 1);
+	timer = setTimeout(tick, +$('speed').value);
+}
+function show(i) {
+	at = Math.max(0, Math.min(battle.steps.length - 1, i));
+	const step = battle.steps[at], st = step.state;
+	const field = $('field'); field.replaceChildren();
+	const head = el('div', 'top');
+	head.append(el('strong', '', st.turn ? `Turn ${st.turn} of ${battle.turns}` : 'Before turn 1'), el('span', '', [st.weather, st.terrain].filter(Boolean).join(', ')));
+	field.append(head, drawSide(st, 1, battle.names), drawSide(st, 0, battle.names));
+	$('now').replaceChildren(...step.lines.map(l => el('p', '', l)));
+	$('slider').value = at;
+	$('back').disabled = $('prevTurn').disabled = at === 0;
+	$('next').disabled = $('nextTurn').disabled = at === battle.steps.length - 1;
+	const box = $('thoughts'); box.replaceChildren(el('h2', '', "Our bot's last decision"));
+	const t = step.thought;
+	if (t) {
+		box.append(el('p', 'note', `Chose: ${t.chosen}`));
+		for (const o of t.options) {
+			const row = el('div', 'option' + (o.name === t.chosen ? ' chosen' : '')), bar = el('div', 'bar'), fill = el('i');
+			fill.style.width = o.share + '%'; bar.append(fill);
+			row.append(el('span', '', o.name), bar, el('span', '', `win ${o.win}%`));
+			box.append(row);
+		}
+		if (t.positions) box.append(el('p', 'note', `It tried out ${t.positions.toLocaleString('en')} positions. A longer bar means it spent more time on that option. "Win" is its own guess at its chance to win.`));
+	} else box.append(el('p', 'note', 'No decision yet.'));
+	const log = $('log');
+	log.querySelector('.current')?.classList.remove('current');
+	const row = log.querySelector(`[data-step="${at}"]`);
+	if (row) { row.classList.add('current'); log.scrollTop = row.offsetTop - log.offsetTop - log.clientHeight / 2; }
+}
+function turnStart(direction) {
+	for (let i = at + direction; i >= 0 && i < battle.steps.length; i += direction)
+		if (i === 0 || i === battle.steps.length - 1 || /^Turn \d+ starts/.test(battle.steps[i].lines[0])) return i;
+	return at;
+}
+function load(i) {
+	stop();
+	battle = parsed[i];
+	const log = $('log'); log.replaceChildren(el('h2', '', 'What happened'));
+	battle.steps.forEach((s, n) => {
+		if (/^Turn \d+ starts/.test(s.lines[0])) log.append(el('h3', '', s.lines[0].replace(' starts.', '')));
+		const row = el('p', '', s.lines.join(' ')); row.dataset.step = n; row.onclick = () => { stop(); show(n); };
+		log.append(row);
+	});
+	$('slider').max = battle.steps.length - 1;
+	show(0);
+}
+const parsed = BATTLES.map(parse);
+parsed.forEach((b, i) => { const o = el('option', '', `${BATTLES[i].name}: ${b.winner ? b.winner + ' wins' : 'tie'}, ${b.turns} turns`); o.value = i; $('pick').append(o); });
+$('pick').onchange = () => load(+$('pick').value);
+$('play').onclick = () => { if (timer) return stop(); if (at === battle.steps.length - 1) show(0); $('play').textContent = 'Pause'; timer = setTimeout(tick, 300); };
+$('next').onclick = () => { stop(); show(at + 1); };
+$('back').onclick = () => { stop(); show(at - 1); };
+$('nextTurn').onclick = () => { stop(); show(turnStart(1)); };
+$('prevTurn').onclick = () => { stop(); show(turnStart(-1)); };
+$('slider').oninput = () => { stop(); show(+$('slider').value); };
+load(0);
+</script>
+</body>
+</html>

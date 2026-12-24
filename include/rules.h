@@ -72,6 +72,12 @@ struct Rules {
     std::array<double, 4> wake_chance;
     std::array<double, 3> thaw_chance;
 
+    // Smaller changes to single moves and abilities.
+    int salt_cure_divisor;           // Salt Cure takes 1/n of max HP, twice that from Water and Steel
+    int toxic_boost;                 // Toxic Boost multiplier, in 1/4096ths
+    int through_protect;             // damage of Unseen Fist and Piercing Drill into Protect, in 1/4096ths
+    bool rage_fist_resets;           // Rage Fist forgets the hits taken when its user leaves
+
     // `attempt` counts from 1.
     constexpr double wake_chance_on(int attempt) const { return at(wake_chance, attempt); }
     constexpr double thaw_chance_on(int attempt) const { return at(thaw_chance, attempt); }
@@ -105,6 +111,9 @@ struct Rules {
             out[s] = stat(static_cast<Stat>(s), base[s], training[s], nature, iv);
         return out;
     }
+
+    // The (2 * level / 5 + 2) term of the damage formula.
+    constexpr int level_factor() const { return 2 * level / 5 + 2; }
 
     // Highest PP a move can have. `base_pp` is the move's PP in Showdown's data
     // and `boostable` is false for the few moves marked noPPBoosts.
@@ -146,6 +155,10 @@ inline constexpr Rules kGen9OU{
     .full_paralysis_chance = 1.0 / 4,
     .wake_chance = {0.0, 1.0 / 3, 1.0 / 2, 1.0}, // 1, 2 or 3 turns lost, equally likely
     .thaw_chance = {0.2, 0.2, 0.2},
+    .salt_cure_divisor = 8,
+    .toxic_boost = 6144,
+    .through_protect = 4096,
+    .rage_fist_resets = false,
 };
 
 inline constexpr Rules kChampionsOU{
@@ -160,6 +173,17 @@ inline constexpr Rules kChampionsOU{
     .full_paralysis_chance = 1.0 / 8,
     .wake_chance = {0.0, 1.0 / 3, 1.0, 1.0}, // 1 turn lost (1/3) or 2 turns lost (2/3)
     .thaw_chance = {0.25, 0.25, 1.0},        // never loses more than 2 turns
+    .salt_cure_divisor = 16,
+    .toxic_boost = 8192,
+    .through_protect = 1024,
+    .rage_fist_resets = true,
 };
+
+// The ruleset played on a ladder, by Showdown's name for it.
+inline constexpr std::optional<Rules> find_rules(std::string_view format) {
+    for (const Rules& r : {kGen9OU, kChampionsOU})
+        if (r.format == format) return r;
+    return std::nullopt;
+}
 
 } // namespace rules

@@ -1,0 +1,54 @@
+// Plays out turns on a State. This is a simplified battle engine: it covers the
+// moves, abilities and items that matter in OU, and ignores rare interactions.
+#pragma once
+#include "damage.h"
+#include "state.h"
+
+class Simulator {
+public:
+    explicit Simulator(const Dex& dex) : dex_(dex) {}
+
+    // Every choice the side may make now. Always at least one (Pass when idle).
+    ChoiceList legalChoices(const State& s, int side) const;
+
+    // Advances until the next decision. When a U-turn or a faint asks for a
+    // replacement, the step ends there and the next step takes the switch.
+    void step(State& s, Choice first, Choice second, Rng& rng) const;
+
+    // Hidden costs of leaving: what a switch does to the incoming Pokemon.
+    void sendOut(State& s, int side, int slot, Rng& rng) const;
+
+    const Dex& dex() const { return dex_; }
+
+private:
+    void leave(State& s, int side, bool keepBoosts) const;
+    void onEntry(State& s, int side, Rng& rng) const;
+    void enterHazards(State& s, int side, Rng& rng) const;
+    void act(State& s, int side, Choice c, bool movesLast, Rng& rng) const;
+    bool canAct(State& s, int side, const MoveData& move, Rng& rng) const;
+    void useMove(State& s, int side, int moveId, bool movesLast, Rng& rng, bool bounced = false) const;
+    void damagingMove(State& s, int side, const MoveData& move, bool movesLast, Rng& rng) const;
+    void statusMove(State& s, int side, const MoveData& move, Rng& rng, bool bounced) const;
+    void secondaryEffects(State& s, int side, const MoveData& move, bool hitSub, Rng& rng) const;
+    void contactEffects(State& s, int side, const MoveData& move, Rng& rng) const;
+    void endOfTurn(State& s, Rng& rng) const;
+    void askForReplacements(State& s) const;
+    int priorityOf(const State& s, int side, Choice c) const;
+
+    void hurt(State& s, int side, int amount, bool indirect) const;
+    void heal(State& s, int side, int amount) const;
+    void checkBerries(State& s, int side) const;
+    void loseItem(State& s, int side) const;
+    void boost(State& s, int side, const Boosts& by, bool fromFoe) const;
+    bool setStatus(State& s, int side, Status st, int source, Rng& rng) const;
+    void addVol(State& s, int side, Vol v, int source, Rng& rng) const;
+    void setWeather(State& s, int side, Weather w) const;
+    void setTerrain(State& s, int side, Terrain t) const;
+    void refreshParadox(State& s, int side) const;
+    void useSeed(State& s, int side) const;
+    void useGimmick(State& s, int side, Rng& rng) const;
+    bool inBladeForme(const Mon& mon) const;
+    void forceOut(State& s, int side, Rng& rng) const;
+
+    const Dex& dex_;
+};

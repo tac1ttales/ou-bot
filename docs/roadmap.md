@@ -4,16 +4,17 @@ The plan for ou-bot, the bot in this repository.
 
 Each milestone has a test that says when it is done. Tick a box only when the evidence is in the [devlog](devlog/README.md) or in [experiments](experiments/README.md).
 
-## 1. A bot that finishes battles (in progress)
+## 1. A bot that finishes battles (done)
 
-- [ ] A Showdown server runs locally
-- [ ] The C++ bot connects, picks a legal OU team and chooses moves and switches
-- [ ] It finishes a batch of local battles with no crashes and no illegal choices
+- [x] A Showdown server runs locally
+- [x] The C++ bot connects, picks a legal OU team and chooses moves and switches
+- [x] It finishes a batch of local battles with no crashes and no illegal choices
 
 ## 2. A bot we can measure
 
-- [ ] Win rates against simple baseline bots are recorded
-- [ ] Foul Play and Metamon's Kakuna model run locally as stronger opponents
+- [x] Win rates against simple baseline bots are recorded
+- [x] Foul Play runs locally as a stronger opponent
+- [ ] Metamon's Kakuna model runs locally too
 - [ ] Any two versions of the bot can be compared with one command
 
 ## 3. A bot that is strong
@@ -36,6 +37,6 @@ On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [
 The [target format](decisions/0004-champions-format.md) is Champions OU on Showdown, which is 6v6 singles.
 
 - [x] Stats, PP, shown HP and status odds are written and match Showdown's simulator
-- [ ] The shared simulator supports Mega Evolution (works in development, not merged yet)
+- [x] The shared simulator supports Mega Evolution
 - [ ] Moves, abilities and items that changed in Champions are handled
 - [x] It finishes a batch of local Champions battles, with [win rates recorded](experiments/2026-12-24-champions-baselines.md)

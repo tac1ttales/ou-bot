@@ -8,4 +8,9 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 - Project documentation: README, roadmap, devlog, decision records, experiment template and research notes.
 - `include/rules.h`: stats, PP, shown HP percentages and status odds for Gen 9 OU and Champions OU, with a test against Showdown's simulator.
-- A sample Champions OU team.
+- The first playable bot: Monte Carlo tree search, a battle simulator, a damage calculator, opponent set prediction and a Showdown client, all in C++.
+- Gen 9 OU and Champions OU, chosen with `--format`.
+- Simple opponents to test against, batches with several battles at a time, and saved battle records.
+- Replay pages made from saved battles.
+- Tests for damage, rules, the simulator and Champions.
+- Sample teams, and guides for the local server and for playing Foul Play.

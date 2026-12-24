@@ -1,42 +1,98 @@
 # ou-bot
 
-ou-bot is a Pokémon bot, written in C++, that plays Pokémon Showdown's Gen 9 OU singles format. The long-term goal is the top of the OU ladder.
+ou-bot is a Pokémon bot, written in C++, that plays Gen 9 OU singles battles on Pokémon Showdown. It also plays Champions OU. The long-term goal is the top of the OU ladder.
+
+It searches ahead with Monte Carlo tree search, guesses what it can't see about the other team, and picks the choice that wins most often in its own simulations. It uses no third-party libraries: the JSON reader, the WebSocket connection, the damage maths and the battle simulator are all in `src/`.
 
 Every decision and result is recorded, including the ones that don't work out.
 
-> **Status: early development.** The first battles are against very simple bots on a local server. The bot has not played on the public ladder.
+> **Status: early development.** The bot plays full battles on a local server. It has not played on the public ladder.
 
 ## Where things stand
 
 | Part | Status |
 | --- | --- |
 | Research on existing bots | First pass done, see [existing bots](docs/research/existing-bots.md) |
-| C++ bot that finishes local OU battles | In progress |
-| Win rates against baseline bots | Not started |
+| C++ bot that finishes local OU battles | Done |
+| Win rates against simple bots | Done |
+| Battles against Foul Play, a strong open bot | First 50 played: 23 won, 27 lost |
+| Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md) |
 | Public ladder | Not started, needs a registered bot account |
-| Pokémon Champions bot | [Rules](docs/champions-ou.md) written and tested. It plays full local battles in development; that code is not in this repository yet |
 
 The full plan is in the [roadmap](docs/roadmap.md).
 
 ## Results
 
-| Format | Opponent | Won | Measured in |
-| --- | --- | --- | --- |
-| Champions OU | Picks the strongest attack each turn | 90 of 100 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
-| Champions OU | Chooses at random | 40 of 40 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
+All battles were on a local server, and no choice was refused.
 
-Both opponents are weak, so this does not show how the bot does against people. A result is added here only when it has an entry in [experiments](docs/experiments/README.md) that says how it was measured.
+| Format | Opponent | Won | Lost | Measured in |
+| --- | --- | --- | --- | --- |
+| Gen 9 OU | Foul Play, a strong search bot | 23 | 27 | [2026-12-24](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
+| Gen 9 OU | SimpleHeuristicsPlayer from poke-env | 38 | 2 | [2026-12-24](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
+| Gen 9 OU | Always the strongest hit | 40 | 0 | [2026-12-24](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
+| Gen 9 OU | Random choices | 40 | 0 | [2026-12-24](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
+| Champions OU | Always the strongest attack, random teams | 90 | 10 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
+| Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
+| Champions OU | Random choices | 40 | 0 | [2026-12-24](docs/experiments/2026-12-24-champions-baselines.md) |
+
+Fifty battles are too few to say whether ou-bot or Foul Play is better, and Foul Play was probably weaker than usual in this test. The other opponents are weak. None of this shows how the bot does against people.
+
+A result is added here only when it has an entry in [experiments](docs/experiments/README.md) that says how it was measured.
 
 ## Build and run
 
-The playable bot is not in this repository yet. The one piece here so far is the rules layer, which holds the numbers that differ between Gen 9 OU and Champions OU. You need a C++20 compiler, such as g++ 13, to test it:
+You need a C++20 compiler, CMake, and a local Showdown server.
+[docs/local-server.md](docs/local-server.md) explains both from zero, for Windows with WSL.
 
-```sh
-g++ -std=c++20 -Wall -Wextra -Iinclude tests/test_rules.cpp -o test_rules
-./test_rules tests/rules_fixture.txt
+```
+cmake -S . -B build
+cmake --build build -j4
+cd build && ctest && cd ..                                # tests, a few seconds
+
+./build/oubot arena --games 10 --logs logs                # against a simple bot
+./build/oubot arena --vs search --games 100 --parallel 5 --threads 1 --ms 300 --logs data1
+./build/oubot accept                                      # play it yourself in a browser
+node scripts/make_replay.js replay.html logs/*.log        # watch saved battles
 ```
 
-It compares our rules with 6,191 answers recorded from Showdown's own simulator, and should end with `0 failed`.
+`./build/oubot` without a command lists every option. The code also builds for Windows
+with MinGW, but that version has not been run yet.
+
+## How one decision is made
+
+1. `client.cpp` receives the battle log and our options from the server.
+2. `battle_view.cpp` keeps track of everything seen so far.
+3. `set_predictor.cpp` fills the gaps: for each hidden Pokémon it draws a likely set that
+   fits what was revealed. This gives several complete "worlds".
+4. `search.cpp` plays thousands of possible futures in each world, using `simulator.cpp`
+   and `damage.cpp`, and favours choices that keep working out.
+5. `client.cpp` sends the choice that got the most attention.
+
+## The code
+
+| File | What it does |
+| --- | --- |
+| `include/state.h` | what a battle looks like in memory |
+| `src/json.cpp`, `src/dex.cpp` | load species, moves and items from `data/` |
+| `include/rules.h` | what differs between formats |
+| `src/damage.cpp` | how much a move does |
+| `src/simulator.cpp` | plays one turn |
+| `src/search.cpp` | looks ahead and compares choices |
+| `src/set_predictor.cpp` | guesses hidden sets, makes random teams |
+| `src/battle_view.cpp` | follows a real battle from its log |
+| `src/bots.cpp` | the three players: search, maxdamage, random |
+| `src/websocket.cpp`, `src/client.cpp` | talk to the server |
+| `src/teams.cpp`, `src/main.cpp` | team files and the command line |
+
+## Known limits
+
+- The guessed sets come from Showdown's Battle Factory, not from what people play now. The
+  random opponents use the same pool, so results against them look better than they are.
+- The simulator is simplified. Rare abilities and moves are missing or approximate.
+- Damage taken is not yet used to narrow down the opponent's set.
+- In the lost battles against Foul Play it sometimes terastallized on turn 1 for little gain, and
+  it lost several very long battles.
+- How good a position is comes from a hand-made formula, not from learning.
 
 ## Finding your way around
 
@@ -47,18 +103,22 @@ It compares our rules with 6,191 answers recorded from Showdown's own simulator,
 | [Decisions](docs/decisions/README.md) | Why was it built this way? |
 | [Experiments](docs/experiments/README.md) | How strong is it, and how was that measured? |
 | [Research](docs/research/existing-bots.md) | How do other bots do it? |
-| [Champions OU rules](docs/champions-ou.md) | How does Champions differ from Gen 9 OU? |
+| [Local server](docs/local-server.md) | How do I run it on my own computer and watch it? |
+| [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
+| [Champions OU](docs/champions-ou.md) | How does Champions differ from Gen 9 OU? |
 | [Repository layout](docs/layout.md) | Where does a file go? |
 | [Changelog](CHANGELOG.md) | What changed in each version? |
 
 ## Playing fair
 
-Showdown allows bots on the public ladder only if they are registered. This bot will be tested on a local server, and will not join the public ladder until it is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
+Showdown allows bots on the public ladder only if they are registered. This program refuses to connect to anything but a local server, and will not join the public ladder until it is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
 
 ## Credits
 
 Built with help from Claude, Anthropic's AI assistant. The bots and papers this project learns from are credited in the [research notes](docs/research/existing-bots.md).
 
-The sample Champions team is "AoA Mega Latios Offense" by clt125 and ultraman1, from the [pkmn/smogon](https://github.com/pkmn/smogon) data repository (MIT).
+- Species, moves, items and Gen 9 sets are exported from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT).
+- Damage is tested against [Smogon's damage calculator](https://github.com/smogon/damage-calc) (MIT).
+- The Champions sets and usage statistics, and the 20 Smogon sample teams, come from [pkmn/smogon](https://github.com/pkmn/smogon) (MIT). So does the sample Champions team, "AoA Mega Latios Offense" by clt125 and ultraman1.
 
 This is an unofficial fan project. It is not affiliated with Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown.

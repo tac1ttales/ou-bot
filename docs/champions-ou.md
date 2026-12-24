@@ -1,11 +1,7 @@
-# Champions OU rules
+# Champions OU
 
-This is Showdown's 6v6 singles format for Pokémon Champions. [Why this format](decisions/0004-champions-format.md).
-
-What the bot needs to know to play `gen9championsou` instead of `gen9ou`.
-The client, battle tracker, simulator and search will be shared with the OU bot. They are
-not in this repository yet, but a development version already
-[plays complete Champions battles](experiments/2026-12-24-champions-baselines.md) locally.
+How the bot plays `gen9championsou`, and how that differs from `gen9ou`.
+Both formats use the same program: client, battle tracker, simulator and search.
 Checked against Pokemon Showdown's source of 23 December 2026 (Regulation M-D).
 
 | | Gen 9 OU | Champions OU |
@@ -24,18 +20,57 @@ Checked against Pokemon Showdown's source of 23 December 2026 (Regulation M-D).
 68 of the 525 usable moves also have different power, accuracy, type or PP, and
 others have different effects. That data comes from Showdown's `champions` mod.
 
-## Files
+## Build, test and play
 
-- [`include/rules.h`](../include/rules.h): the differences above, as one `Rules` value per format.
-- [`tests/test_rules.cpp`](../tests/test_rules.cpp): compares `rules.h` with Showdown's own answers.
-- [`tests/rules_fixture.txt`](../tests/rules_fixture.txt): those answers. Rebuild them with
-  `node scripts/make_rules_fixture.js <built pokemon-showdown> tests/rules_fixture.txt`
-  (takes a bit over a minute).
-- [`teams/champions_ou.txt`](../teams/champions_ou.txt): a sample team, "AoA Mega Latios Offense" by clt125
-  and ultraman1, taken from the [pkmn/smogon](https://github.com/pkmn/smogon) data repository (MIT). Showdown's team
-  checker accepts it. The "EVs" line holds stat points in this format.
+    cmake -B build && cmake --build build
+    ctest --test-dir build
+    ./build/oubot arena --format gen9championsou --bot search --vs maxdamage --team teams/champions_latios.txt --games 20
 
-## Run the test
+The last command needs a Pokemon Showdown server running on the same computer,
+started with `node pokemon-showdown start --no-security`.
 
-    g++ -std=c++20 -Wall -Wextra -Iinclude tests/test_rules.cpp -o test_rules
-    ./test_rules tests/rules_fixture.txt
+## Where the Champions parts are
+
+- `include/rules.h`: the rule differences above, one `Rules` value per format.
+- `src/simulator.cpp`: `changeForme` and `useGimmick` do Mega Evolution. The same
+  function switches Aegislash between its two stances.
+- `src/damage.cpp`: Mega Sol, Dragonize, Fairy Aura, Fire Mane, Aura Guard and
+  Piercing Drill, and the level 50 damage factor.
+- `data/champions/`: species, moves and items from Showdown, and `sets.json`,
+  the guesses for what an opponent may be carrying. Half of the weight goes to
+  Smogon's published sets and half to ladder statistics, both from
+  github.com/pkmn/smogon (MIT licence).
+- `teams/champions_latios.txt`: "AoA Mega Latios Offense" by clt125 and
+  ultraman1, from the same repository. The "EVs" line holds stat points.
+
+## What was checked
+
+- Rules: 6,191 cases against Showdown's simulator, all equal.
+- Damage: 6,000 random attacks against Showdown's simulator, lowest and highest
+  roll, all equal. The cases leave out critical hits, moves that depend on
+  earlier turns, two-turn moves, fixed damage, and some abilities and items
+  (listed in `scripts/make_champions_damage_cases.js`).
+- Simulator: 5,000 random battles all finish, and tests cover Mega Evolution,
+  Mega Sol, Aegislash and King's Shield.
+
+Battles on a local server, 0.2 seconds of thinking per move, 0 illegal choices:
+
+| Bot | Opponent | Teams | Result |
+|---|---|---|---|
+| search | strongest attack each turn | random for both | 90 of 100 won |
+| search | strongest attack each turn | Latios team against random | 39 of 40 won |
+| search | random choices | random for both | 40 of 40 won |
+
+Both opponents are weak. The attacking bot never Mega Evolves and never switches
+by choice, so these numbers say nothing yet about play against people.
+
+## Not modelled in the look-ahead
+
+Eject Button, Trace, Imposter, Illusion, Innards Out, Unnerve and Leppa Berry.
+The bot can still meet them in battle, but it does not plan for them.
+
+## Rebuild the data
+
+    node scripts/export_data.js <built pokemon-showdown> champions data/champions
+    node scripts/make_champions_sets.js <pkmn/smogon data/sets/championsou.json> <data/stats/gen9championsou.json>
+    node scripts/make_champions_damage_cases.js <built pokemon-showdown> 6000

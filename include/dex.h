@@ -1,0 +1,199 @@
+// Static game data (species, moves, items, type chart), loaded from data/<mod>/.
+#pragma once
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "rules.h"
+
+std::string toId(std::string_view text);   // "Great Tusk" -> "greattusk", as Showdown does
+
+enum class Type : uint8_t {
+    Normal, Fire, Water, Electric, Grass, Ice, Fighting, Poison, Ground, Flying, Psychic,
+    Bug, Rock, Ghost, Dragon, Dark, Steel, Fairy, Stellar, None
+};
+constexpr int kTypeCount = 20;
+Type typeFromName(std::string_view name);
+const char* typeName(Type t);
+
+enum class Category : uint8_t { Physical, Special, Status };
+enum class Status : uint8_t { None, Burn, Paralysis, Poison, Toxic, Sleep, Freeze };
+enum class Weather : uint8_t { None, Sun, Rain, Sand, Snow, HarshSun, HeavyRain };
+enum class Terrain : uint8_t { None, Electric, Grassy, Misty, Psychic };
+Status statusFromId(std::string_view id);
+Weather weatherFromId(std::string_view id);
+Terrain terrainFromId(std::string_view id);
+
+// Boost slots. The first five double as indexes into Mon::stats.
+enum Stat { ATK, DEF, SPA, SPD, SPE, ACC, EVA };
+constexpr int kBoosts = 7;
+
+// Abilities and items the simulator treats specially. Everything else is Other:
+// it still has a name in the dex, but has no effect in a simulated battle.
+#define OUBOT_ABILITIES(X) \
+    X(adaptability) X(aerilate) X(airlock) X(analytic) X(auraguard) X(aromaveil) X(arenatrap) X(armortail) X(battlearmor) X(beadsofruin) X(beastboost) \
+    X(berserk) X(blaze) X(bulletproof) X(chillingneigh) X(chlorophyll) X(clearbody) X(cloudnine) X(comatose) X(competitive) \
+    X(contrary) X(corrosion) X(cudchew) X(cursedbody) X(dauntlessshield) X(dazzling) X(defeatist) X(defiant) X(disguise) X(dragonize) X(dragonsmaw) \
+    X(drizzle) X(drought) X(dryskin) X(eartheater) X(eelevate) X(electricsurge) X(embodyaspectcornerstone) X(embodyaspecthearthflame) \
+    X(embodyaspectteal) X(embodyaspectwellspring) X(fairyaura) X(filter) X(firemane) X(flamebody) X(flashfire) X(fluffy) X(fullmetalbody) X(furcoat) \
+    X(galewings) X(galvanize) X(goodasgold) X(gooey) X(grassysurge) X(grimneigh) X(guarddog) X(guts) X(hadronengine) X(heatproof) X(heavymetal) \
+    X(hospitality) X(hugepower) X(hustle) X(hydration) X(hypercutter) X(icebody) X(iceface) X(icescales) X(immunity) X(infiltrator) X(innerfocus) X(insomnia) \
+    X(intimidate) X(intrepidsword) X(ironbarbs) X(ironfist) X(justified) X(keeneye) X(levitate) X(libero) X(lightningrod) X(limber) \
+    X(liquidvoice) X(longreach) X(magicbounce) X(magicguard) X(magnetpull) X(marvelscale) X(megalauncher) X(megasol) X(minus) X(mirrorarmor) X(mistysurge) \
+    X(moldbreaker) X(motordrive) X(moxie) X(multiscale) X(myceliummight) X(naturalcure) X(neuroforce) X(neutralizinggas) X(noguard) \
+    X(oblivious) X(opportunist) X(orichalcumpulse) X(overcoat) X(overgrow) X(owntempo) X(parentalbond) X(pastelveil) X(piercingdrill) X(pixilate) X(plus) X(poisonheal) \
+    X(poisonpoint) X(poisonpuppeteer) X(poisontouch) X(prankster) X(pressure) X(prismarmor) X(protean) X(protosynthesis) X(psychicsurge) X(punkrock) \
+    X(purepower) X(purifyingsalt) X(quarkdrive) X(queenlymajesty) X(quickfeet) X(reckless) X(refrigerate) X(regenerator) X(rockhead) \
+    X(rockypayload) X(roughskin) X(sandforce) X(sandrush) X(sandstream) X(sapsipper) X(scrappy) X(mindseye) X(serenegrace) X(shadowshield) \
+    X(shadowtag) X(sharpness) X(shedskin) X(sheerforce) X(shellarmor) X(shielddust) X(simple) X(skilllink) X(slowstart) X(slushrush) X(sniper) \
+    X(snowwarning) X(solarpower) X(solidrock) X(soundproof) X(specialorder) X(speedboost) X(spicyspray) X(stamina) X(stancechange) X(static_) X(steelworker) X(steelyspirit) X(stickyhold) \
+    X(stormdrain) X(strongjaw) X(sturdy) X(suctioncups) X(supremeoverlord) X(surgesurfer) X(swarm) X(sweetveil) X(swiftswim) X(swordofruin) \
+    X(synchronize) X(tabletsofruin) X(tanglinghair) X(technician) X(terashell) X(teravolt) X(thermalexchange) X(thickfat) X(tintedlens) X(torrent) X(toughclaws) \
+    X(toxicboost) X(toxicchain) X(toxicdebris) X(transistor) X(triage) X(turboblaze) X(unaware) X(unburden) X(unseenfist) X(vesselofruin) \
+    X(vitalspirit) X(voltabsorb) X(waterabsorb) X(waterbubble) X(watercompaction) X(waterveil) X(weakarmor) X(wellbakedbody) X(whitesmoke) X(windrider) X(wonderguard)
+
+#define OUBOT_ITEMS(X) \
+    X(airballoon) X(assaultvest) X(blacksludge) X(boosterenergy) X(brightpowder) X(chestoberry) X(choiceband) X(choicescarf) X(choicespecs) \
+    X(clearamulet) X(covertcloak) X(damprock) X(electricseed) X(eviolite) X(expertbelt) X(flameorb) X(focussash) X(grassyseed) X(heatrock) \
+    X(heavydutyboots) X(icyrock) X(ironball) X(leftovers) X(lifeorb) X(lightball) X(lightclay) X(loadeddice) X(lumberry) X(mentalherb) X(mistyseed) \
+    X(muscleband) X(powerherb) X(protectivepads) X(psychicseed) X(punchingglove) X(redcard) X(rockyhelmet) X(safetygoggles) X(scopelens) X(shedshell) \
+    X(shellbell) X(sitrusberry) X(smoothrock) X(souldew) X(terrainextender) X(throatspray) X(toxicorb) X(utilityumbrella) X(weaknesspolicy) \
+    X(whiteherb) X(widelens) X(wiseglasses) X(cornerstonemask) X(hearthflamemask) X(wellspringmask) \
+    X(silkscarf) X(charcoal) X(mysticwater) X(magnet) X(miracleseed) X(nevermeltice) X(blackbelt) X(poisonbarb) X(softsand) \
+    X(sharpbeak) X(twistedspoon) X(silverpowder) X(hardstone) X(spelltag) X(dragonfang) X(blackglasses) X(metalcoat) X(fairyfeather) \
+    X(chilanberry) X(occaberry) X(passhoberry) X(wacanberry) X(rindoberry) X(yacheberry) X(chopleberry) X(kebiaberry) X(shucaberry) \
+    X(cobaberry) X(payapaberry) X(tangaberry) X(chartiberry) X(kasibberry) X(habanberry) X(colburberry) X(babiriberry) X(roseliberry)
+
+#define X(name) name,
+enum class Ability : uint8_t { None, Other, OUBOT_ABILITIES(X) };
+enum class Item : uint8_t { None, Other, OUBOT_ITEMS(X) };
+#undef X
+Ability abilityFromId(std::string_view id);
+Item itemFromId(std::string_view id);
+const char* abilityId(Ability a);
+const char* itemId(Item i);
+
+// Conditions attached to the active Pokemon, removed when it leaves.
+enum class Vol : uint8_t {
+    None, Substitute, LeechSeed, Confusion, Taunt, Encore, Disable, Yawn, LockedMove, MustRecharge, Charging,
+    Protect, SpikyShield, BanefulBunker, BurningBulwark, SilkTrap, KingsShield, Endure, Flinch, PartialTrap, SaltCure, FlashFire,
+    Paradox, Unburden, NoRetreat, GlaiveRush, DestinyBond, Charge, FocusEnergy, Perish, MagnetRise, HealBlock, ThroatChop,
+    TarShot, SyrupBomb, Ingrain, AquaRing, Curse, SmackDown, ProteanUsed, TypeChanged, Torment, Roost, Count
+};
+Vol volFromId(std::string_view id);
+
+enum MoveFlag : uint32_t {
+    F_CONTACT = 1u << 0, F_PROTECT = 1u << 1, F_BYPASSSUB = 1u << 2, F_SOUND = 1u << 3, F_BULLET = 1u << 4, F_PUNCH = 1u << 5,
+    F_BITE = 1u << 6, F_SLICING = 1u << 7, F_WIND = 1u << 8, F_PULSE = 1u << 9, F_POWDER = 1u << 10, F_REFLECTABLE = 1u << 11,
+    F_HEAL = 1u << 12, F_CHARGE = 1u << 13, F_FUTURE = 1u << 14, F_CANTUSETWICE = 1u << 15, F_DEFROST = 1u << 16,
+};
+
+// Moves whose behaviour is not described by the data fields below.
+#define OUBOT_SPECIAL_MOVES(X) \
+    X(acrobatics) X(avalanche) X(barbbarrage) X(bellydrum) X(bodypress) X(boltbeak) X(brine) X(clangoroussoul) X(clearsmog) \
+    X(collisioncourse) X(counter) X(courtchange) X(curse) X(defog) X(direclaw) X(doubleshock) X(dragonenergy) X(electrodrift) X(electroball) \
+    X(electroshot) X(encore) X(endeavor) X(eruption) X(expandingforce) X(facade) X(fakeout) X(filletaway) X(finalgambit) X(firstimpression) X(fishiousrend) X(flowertrick) \
+    X(focuspunch) X(foulplay) X(freezedry) X(fusionbolt) X(fusionflare) X(grassknot) X(gravapple) X(growth) X(gyroball) X(haze) X(healbell) X(heatcrash) X(heavyslam) X(hex) X(hurricane) X(blizzard) \
+    X(icespinner) X(infernalparade) X(ivycudgel) X(knockoff) X(lastrespects) X(leechseed) X(lowkick) X(meteorbeam) X(mirrorcoat) X(moonlight) X(morningsun) \
+    X(mortalspin) X(painsplit) X(partingshot) X(perishsong) X(photongeyser) X(poltergeist) X(populationbomb) X(powertrip) X(psyblade) X(psychup) \
+    X(psychicnoise) X(ragefist) X(ragingbull) X(rapidspin) X(recover) X(rest) X(retaliate) X(revelationdance) X(revivalblessing) X(risingvoltage) X(roost) X(ruination) X(saltcure) X(shoreup) X(sleeptalk) \
+    X(solarbeam) X(solarblade) X(spitup) X(steelroller) X(stoneaxe) X(ceaselessedge) X(storedpower) X(strengthsap) X(suckerpunch) \
+    X(superfang) X(naturesmadness) X(switcheroo) X(synthesis) X(temperflare) X(stompingtantrum) X(terablast) X(terastarstorm) X(thunder) X(thunderclap) X(throatchop) X(tidyup) \
+    X(transform) X(trick) X(tripleaxel) X(triattack) X(upperhand) X(venoshock) X(waterspout) X(weatherball) X(wish) X(grassyglide) \
+    X(hydrosteam) X(hardpress) X(crushgrip) X(flail) X(reversal) X(payback) X(assurance) X(takeheart) X(aromatherapy) X(shellsidearm) X(burningjealousy) X(alluringvoice) X(struggle)
+#define X(name) name,
+enum class Special : uint8_t { None, OUBOT_SPECIAL_MOVES(X) };
+#undef X
+
+enum class SideCond : uint8_t { None, StealthRock, Spikes, ToxicSpikes, StickyWeb, Reflect, LightScreen, AuroraVeil, Tailwind, Safeguard, Mist };
+
+using Boosts = std::array<int8_t, kBoosts>;
+
+struct SecondaryEffect {
+    int chance = 100;
+    Status status = Status::None;
+    Vol vol = Vol::None;
+    bool hasBoosts = false, hasSelfBoosts = false;
+    Boosts boosts{}, selfBoosts{};
+};
+
+struct MoveData {
+    std::string id, name;
+    Special special = Special::None;
+    Type type = Type::Normal;
+    Category category = Category::Status;
+    int bp = 0;
+    int accuracy = 0;                 // 0 = never misses
+    int priority = 0;
+    int pp = 5;                       // after PP Ups
+    int critStage = 1;
+    uint32_t flags = 0;
+    bool willCrit = false, targetsSelf = false, targetsFoeSide = false, targetsField = false, forceSwitch = false, stalling = false, breaksProtect = false;
+    bool ignoreAbility = false, ignoreDefBoosts = false, sleepUsable = false, crash = false, mindBlown = false, sheerForce = false;
+    bool bodyPress = false, foulPlay = false, hitsDefense = false;   // Psyshock-style
+    bool selfdestruct = false, multiAccuracy = false;
+    int levelDamage = 0;              // Seismic Toss, Night Shade
+    int pivot = 0;                    // 1 U-turn style, 2 Shed Tail, 3 Baton Pass
+    int minHits = 1, maxHits = 1;
+    double drain = 0, recoil = 0, heal = 0;
+    Status status = Status::None;
+    Vol vol = Vol::None, selfVol = Vol::None;
+    SideCond sideCond = SideCond::None;
+    Weather weather = Weather::None;
+    Terrain terrain = Terrain::None;
+    bool trickRoom = false, healingWish = false;
+    bool hasBoosts = false, hasSelfBoosts = false;
+    Boosts boosts{}, selfBoosts{};
+    std::vector<SecondaryEffect> secondaries;
+    bool has(MoveFlag f) const { return flags & f; }
+    bool damaging() const { return category != Category::Status; }
+};
+
+struct SpeciesData {
+    std::string id, name, base, tier;
+    Type types[2] = {Type::None, Type::None};
+    std::array<int, 6> stats{};
+    double weight = 0;
+    std::vector<std::string> abilities;
+    bool nfe = false;
+    bool isMega = false;
+    std::string megaFrom, megaStone;  // for a Mega forme: who evolves into it, and with which item
+};
+
+struct ItemData {
+    std::string id, name;
+    Item code = Item::Other;
+    bool berry = false, choice = false;
+    int fling = 0;
+    std::vector<std::string> users;   // species that cannot lose this item
+    std::vector<std::pair<std::string, std::string>> megas;   // species id -> Mega forme id
+};
+
+
+class Dex {
+public:
+    Dex(const std::string& dataDir, const rules::Rules& ruleset = rules::kGen9OU);
+
+    const rules::Rules& rules() const { return rules_; }
+    // Lookups by id return -1 when the name is unknown.
+    int moveIndex(std::string_view id) const;
+    int speciesIndex(std::string_view id) const;
+    const MoveData& move(int index) const { return moves_[index]; }
+    const SpeciesData& species(int index) const { return species_[index]; }
+    const ItemData* item(std::string_view id) const;
+    rules::Nature nature(std::string_view id) const;   // neutral when unknown
+    double effectiveness(Type attack, Type defend) const { return chart_[int(attack)][int(defend)]; }
+    const std::string& dataDir() const { return dataDir_; }
+
+private:
+    std::string dataDir_;
+    rules::Rules rules_;
+    std::vector<MoveData> moves_;
+    std::vector<SpeciesData> species_;
+    std::vector<ItemData> items_;
+    std::unordered_map<std::string, int> moveIndex_, speciesIndex_, itemIndex_;
+    std::array<std::array<float, kTypeCount>, kTypeCount> chart_{};
+};

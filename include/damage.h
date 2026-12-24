@@ -1,0 +1,44 @@
+// Damage formula, following Showdown's order of operations and rounding.
+#pragma once
+#include "state.h"
+
+struct DamageResult {
+    int base = 0;          // damage before the random roll
+    int stab = 4096;       // modifiers in 1/4096ths, as the game stores them
+    double effectiveness = 1;
+    bool burned = false;
+    int finalMod = 4096;
+    int protectMod = 4096; // below 4096 when hitting through Protect at reduced power
+    int fixed = -1;        // Seismic Toss and similar: ignores everything above
+    Type type = Type::Normal;
+    Category category = Category::Physical;
+    bool contact = false;
+
+    // roll is 85..100
+    int at(int roll) const;
+};
+
+struct HitContext {
+    bool crit = false;
+    int hit = 1;                 // which hit of a multi-hit move
+    bool attackerMovesLast = false;
+    bool fullHpAtStart = true;   // Multiscale only softens the first hit
+    bool throughProtect = false; // Unseen Fist or Piercing Drill against Protect
+};
+
+// Abilities after Neutralizing Gas.
+Ability abilityOf(const State& s, int side);
+// The target's ability after Mold Breaker and similar.
+Ability targetAbility(const State& s, int attacker, const MoveData& move);
+Type moveType(const Dex& dex, const State& s, int attacker, const MoveData& move);
+bool isGrounded(const State& s, int side);
+bool hasType(const Mon& mon, const Side& side, Type t);
+Weather activeWeather(const State& s);
+// The weather as this side's own moves see it: Mega Sol always attacks as if in sun.
+Weather weatherForMoves(const State& s, int side);
+int boostedStat(int value, int stage);
+int effectiveSpeed(const State& s, int side);
+bool makesContact(const State& s, int attacker, const MoveData& move);
+bool canLoseItem(const Mon& mon);
+
+DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const MoveData& move, const HitContext& ctx = {});

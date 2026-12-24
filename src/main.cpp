@@ -1,0 +1,256 @@
+// Command line entry point. Run without arguments for help.
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <thread>
+
+#include "client.h"
+#include "teams.h"
+
+static const char* const kHelp = R"(usage: oubot <command> [options]
+
+commands
+  arena       play two bots against each other on a local server
+  accept      log in and accept challenges, so you can play the bot in a browser
+  challenge   log in and challenge --user
+  teams       print random packed teams (used to test team legality)
+
+options (defaults in brackets)
+  --bot KIND        search, maxdamage or random [search]
+  --vs KIND         arena opponent [maxdamage]
+  --games N         battles to play [10]
+  --ms N            thinking time per decision [500]
+  --threads N       search threads per bot [2]
+  --explore N       search exploration constant x100 [30]
+  --scale N         evaluation scale, see search.h [90]
+  --vs-ms, --vs-explore, --vs-scale   the same settings for the arena opponent
+  --worlds N        sampled opponent teams per thread [4]
+  --parallel N      arena battles at the same time [1]
+  --team FILE       team file, folder of teams, or "random" [teams/balance.txt]
+  --vs-team FILE    arena opponent's team, or "random" [random]
+  --name NAME       account name on the local server [playboiconnie]
+  --user NAME       who to play; "accept" takes anyone when left out
+  --host, --port    server address [localhost, 8000]
+  --format NAME     gen9ou or gen9championsou [gen9ou]
+  --data DIR        game data [data/gen9 or data/champions, to match the format]
+  --logs DIR        save every battle log there; arena also adds a line
+                    per battle to battles.csv (result, turns, teams)
+  --seed N          seed for team choice and sampling [1]
+)";
+
+struct Options {
+    std::map<std::string, std::string> values;
+    std::string get(const std::string& key, const std::string& fallback) const {
+        auto it = values.find(key);
+        return it == values.end() ? fallback : it->second;
+    }
+    int number(const std::string& key, int fallback) const {
+        auto it = values.find(key);
+        return it == values.end() ? fallback : std::stoi(it->second);
+    }
+};
+
+// Showdown requires bots to be registered before they play on the public server,
+// so this program only talks to a server on this machine or network.
+static bool isLocal(const std::string& host) {
+    return host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0 || host.rfind("192.168.", 0) == 0 || host.rfind("10.", 0) == 0;
+}
+
+// Four letters and digits that are different for every number below 36^4.
+static std::string shortCode(uint64_t n) {
+    std::string out;
+    for (int i = 0; i < 4; i++, n /= 36) out += "0123456789abcdefghijklmnopqrstuvwxyz"[n % 36];
+    return out;
+}
+
+struct Totals {
+    int wins = 0, losses = 0, ties = 0, rejected = 0, crashes = 0, turns = 0, decisions = 0;
+    double ms = 0, slowest = 0;
+};
+
+// Prints the address where a browser can watch the battle.
+static void printAddress(const std::string& host, int port, const std::string& room) {
+    std::printf("watch: http://%s:%d/%s\n", host.c_str(), port, room.c_str());
+    std::fflush(stdout);
+}
+
+static void saveLog(const std::string& dir, const BattleRecord& r) {
+    if (dir.empty()) return;
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/" + r.room + ".log") << r.log;
+}
+
+// One line per battle, so a script can find the battles it wants without opening every log.
+static void saveSummary(const std::string& dir, const BattleRecord& r, const std::string& bot, const std::string& vs, int ms, const std::string& team, const std::string& vsTeam) {
+    if (dir.empty()) return;
+    const std::string path = dir + "/battles.csv";
+    const bool isNew = !std::filesystem::exists(path);
+    std::ofstream out(path, std::ios::app);
+    if (isNew) out << "battle,result,turns,bot,opponent,ms_per_decision,rejected_choices,bot_team,opponent_team\n";
+    // Packed teams contain commas, so they are quoted.
+    out << r.room << ',' << (r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie") << ',' << r.turns << ',' << bot << ',' << vs << ',' << ms << ','
+        << r.rejected << ",\"" << team << "\",\"" << vsTeam << "\"\n";
+}
+
+// spec is a team file, a folder of team files (one is picked at random), or "random".
+static std::vector<FullSet> pickTeam(const std::string& spec, const SetPredictor& sets, Rng& rng) {
+    if (spec == "random") return sets.randomTeam(rng);
+    if (!std::filesystem::is_directory(spec)) return loadTeam(spec);
+    std::vector<std::string> files;
+    for (const auto& entry : std::filesystem::directory_iterator(spec))
+        if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
+    if (files.empty()) throw std::runtime_error("no .txt team files in " + spec);
+    std::sort(files.begin(), files.end());   // folder order differs between systems
+    return loadTeam(files[static_cast<size_t>(rng.below(static_cast<int>(files.size())))]);
+}
+
+static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
+    const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
+    const uint64_t seed = static_cast<uint64_t>(o.number("seed", 1));
+    std::atomic<int> nextGame{0};
+    std::mutex mutex;
+    Totals total;
+
+    auto teamFor = [&](const std::string& spec, int game, int salt) {
+        Rng rng(seed * 100003 + game * 17 + salt);
+        return pickTeam(spec, sets, rng);
+    };
+    auto worker = [&] {
+        for (int game; (game = nextGame++) < games;) {
+            try {
+                SearchOptions so = search;
+                so.seed = seed * 1000 + game * 2 + 1;
+                auto us = makeBot(o.get("bot", "search"), sim, sets, so);
+                so.seed++;
+                so.milliseconds = o.number("vs-ms", so.milliseconds);
+                so.evalScale = o.number("vs-scale", static_cast<int>(so.evalScale));
+                so.exploration = o.number("vs-explore", static_cast<int>(so.exploration * 100)) / 100.0;
+                auto them = makeBot(o.get("vs", "maxdamage"), sim, sets, so);
+                const std::string host = o.get("host", "localhost");
+                const int port = o.number("port", 8000);
+                // Names must be new for every game and at most 18 characters.
+                const std::string tag = "-" + shortCode((seed % 1000) * 1000 + static_cast<uint64_t>(game % 1000));
+                const std::string ourName = "playboiconnie" + tag, theirName = (them->name() == "search" ? "Rival" : them->name() == "random" ? "Random" : "MaxDmg") + tag;
+                Client a(dex, *us, host, port, ourName, dex.rules().format.data());
+                Client b(dex, *them, host, port, theirName, dex.rules().format.data());
+                a.onStart = [&](const std::string& room) { printAddress(host, port, room); };
+                a.login();
+                b.login();
+                const std::vector<FullSet> ourTeam = teamFor(o.get("team", "teams/balance.txt"), game, 1);
+                const std::vector<FullSet> theirTeam = teamFor(o.get("vs-team", "random"), game, 2);
+                a.setTeam(ourTeam);
+                b.setTeam(theirTeam);
+                BattleRecord other;
+                std::string otherError;
+                std::thread opponent([&] {
+                    try { other = b.accept(ourName); } catch (const std::exception& e) { otherError = e.what(); }
+                });
+                BattleRecord r;
+                std::string error;
+                try { r = a.challenge(theirName); } catch (const std::exception& e) { error = e.what(); }
+                if (!error.empty()) { std::fprintf(stderr, "game %d failed: %s\n", game + 1, error.c_str()); std::fflush(stderr); }
+                opponent.join();
+                if (!error.empty() || !otherError.empty()) throw std::runtime_error(error + " / " + otherError);
+                saveLog(o.get("logs", ""), r);
+                std::lock_guard<std::mutex> lock(mutex);   // one thread at a time from here on
+                saveSummary(o.get("logs", ""), r, us->name(), them->name(), search.milliseconds, packTeam(dex, ourTeam), packTeam(dex, theirTeam));
+                total.wins += r.result == 1;
+                total.losses += r.result == 0;
+                total.ties += r.result == 0.5;
+                total.rejected += r.rejected + other.rejected;
+                total.turns += r.turns;
+                total.decisions += r.decisions;
+                total.ms += r.totalMs;
+                total.slowest = std::max(total.slowest, r.slowestMs);
+                std::printf("game %d: %s in %d turns (%s)%s\n", game + 1, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.room.c_str(), r.rejected + other.rejected ? "  REJECTED CHOICE" : "");
+                std::fflush(stdout);
+            } catch (const std::exception& e) {
+                std::lock_guard<std::mutex> lock(mutex);
+                total.crashes++;
+                std::printf("game %d: FAILED: %s\n", game + 1, e.what());
+                std::fflush(stdout);
+            }
+        }
+    };
+    std::vector<std::thread> threads;
+    for (int i = 0; i < parallel; i++) threads.emplace_back(worker);
+    for (std::thread& t : threads) t.join();
+
+    const int n = total.wins + total.losses + total.ties;
+    if (n > 0) {
+        // Wilson score interval: the range the true win rate is likely in (95%).
+        const double p = (total.wins + 0.5 * total.ties) / n, z = 1.96, d = 1 + z * z / n;
+        const double mid = (p + z * z / (2 * n)) / d, half = z * std::sqrt(p * (1 - p) / n + z * z / (4.0 * n * n)) / d;
+        std::printf("\n%s vs %s: %d wins, %d losses, %d ties (%.1f%%, 95%% range %.0f-%.0f%%)\n", o.get("bot", "search").c_str(), o.get("vs", "maxdamage").c_str(),
+                    total.wins, total.losses, total.ties, 100 * p, 100 * (mid - half), 100 * (mid + half));
+        std::printf("%.1f turns per game, %.0f ms per decision (slowest %.0f ms)\n", double(total.turns) / n, total.ms / std::max(1, total.decisions), total.slowest);
+    }
+    std::printf("rejected choices: %d, failed games: %d\n", total.rejected, total.crashes);
+    return total.crashes || total.rejected ? 1 : 0;
+}
+
+int main(int argc, char** argv) try {
+    if (argc < 2) { std::fputs(kHelp, stdout); return 0; }
+    const std::string command = argv[1];
+    Options o;
+    for (int i = 2; i < argc; i++) {
+        const std::string key = argv[i];
+        if (key.rfind("--", 0) != 0 || i + 1 >= argc) { std::fprintf(stderr, "option not understood: %s\n", key.c_str()); return 2; }
+        o.values[key.substr(2)] = argv[++i];
+    }
+    const auto ruleset = rules::find_rules(o.get("format", "gen9ou"));
+    if (!ruleset) { std::fputs("unknown format; use gen9ou or gen9championsou\n", stderr); return 2; }
+    const Dex dex(o.get("data", "data/" + std::string(ruleset->mod)), *ruleset);
+    const Simulator sim(dex);
+    const SetPredictor sets(dex);
+    if (command == "teams") {
+        Rng rng(static_cast<uint64_t>(o.number("seed", 1)));
+        for (int i = 0; i < o.number("games", 10); i++) std::printf("%s\n", packTeam(dex, sets.randomTeam(rng)).c_str());
+        return 0;
+    }
+    if (!isLocal(o.get("host", "localhost"))) {
+        std::fputs("This program only connects to a local server. Showdown requires bots to be registered first; see README.md.\n", stderr);
+        return 2;
+    }
+    SearchOptions search;
+    search.milliseconds = o.number("ms", 500);
+    search.threads = std::max(1, o.number("threads", 2));
+    search.worldsPerThread = std::max(1, o.number("worlds", 4));
+    search.seed = static_cast<uint64_t>(o.number("seed", 1));
+    search.evalScale = o.number("scale", 90);
+    search.exploration = o.number("explore", 30) / 100.0;
+
+    if (command == "arena") return arena(o, dex, sim, sets, search);
+    if (command == "accept" || command == "challenge") {
+        auto bot = makeBot(o.get("bot", "search"), sim, sets, search);
+        const std::string name = o.get("name", "playboiconnie"), user = o.get("user", "");
+        if (command == "challenge" && user.empty()) { std::fputs("challenge needs --user NAME\n", stderr); return 2; }
+        Client client(dex, *bot, o.get("host", "localhost"), o.number("port", 8000), name, dex.rules().format.data());
+        client.onStart = [&](const std::string& room) { printAddress(o.get("host", "localhost"), o.number("port", 8000), room); };
+        client.login();
+        std::printf("logged in as %s\n", name.c_str());
+        Rng rng(search.seed);
+        for (int i = 0; i < o.number("games", 10); i++) {
+            client.setTeam(pickTeam(o.get("team", "teams/balance.txt"), sets, rng));
+            std::fflush(stdout);
+            // Some bots miss a challenge that arrives while they are still leaving the last battle.
+            if (command == "challenge" && i > 0) std::this_thread::sleep_for(std::chrono::seconds(3));
+            const BattleRecord r = command == "accept" ? client.accept(user) : client.challenge(user);
+            saveLog(o.get("logs", ""), r);
+            std::printf("game %d: %s in %d turns, rejected choices: %d, slowest decision %.0f ms\n", i + 1, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.rejected, r.slowestMs);
+        }
+        return 0;
+    }
+    std::fprintf(stderr, "unknown command: %s\n\n%s", command.c_str(), kHelp);
+    return 2;
+} catch (const std::exception& e) {
+    std::fprintf(stderr, "error: %s\n", e.what());
+    return 1;
+}

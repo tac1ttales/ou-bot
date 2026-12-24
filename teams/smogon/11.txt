@@ -1,0 +1,62 @@
+Cresselia @ Leftovers
+Ability: Levitate
+Tera Type: Electric
+EVs: 192 HP / 252 SpA / 64 Spe
+Modest Nature
+IVs: 0 Atk
+- Calm Mind
+- Ice Beam
+- Moonlight
+- Thunderbolt
+
+Dragapult @ Heavy-Duty Boots
+Ability: Infiltrator
+Tera Type: Ghost
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Draco Meteor
+- Hex
+- Thunder Wave
+- Will-O-Wisp
+
+Garchomp @ Rocky Helmet
+Ability: Rough Skin
+Tera Type: Ghost
+EVs: 248 HP / 216 Def / 44 Spe
+Impish Nature
+- Dragon Tail
+- Earthquake
+- Spikes
+- Stealth Rock
+
+Kingambit @ Leftovers
+Ability: Supreme Overlord
+Tera Type: Fire
+EVs: 252 Atk / 4 Def / 252 Spe
+Adamant Nature
+- Iron Head
+- Low Kick
+- Sucker Punch
+- Swords Dance
+
+Ogerpon @ Heavy-Duty Boots
+Ability: Defiant
+Tera Type: Grass
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+- Encore
+- Ivy Cudgel
+- Knock Off
+- U-turn
+
+Pecharunt @ Heavy-Duty Boots
+Ability: Poison Puppeteer
+Tera Type: Ghost
+EVs: 248 HP / 8 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Malignant Chain
+- Nasty Plot
+- Recover
+- Shadow Ball

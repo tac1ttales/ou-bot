@@ -1,6 +1,6 @@
 # Repository layout
 
-This is the planned layout. Folders appear when there is something real to put in them.
+Where things go, so that new files end up in the right place.
 
 ```text
 .
@@ -10,9 +10,9 @@ This is the planned layout. Folders appear when there is something real to put i
 ├── include/            public headers
 ├── src/                the bot's C++ source
 ├── tests/              automated tests
-├── data/               game data the bot needs, exported from Showdown
+├── data/               game data the bot needs, one folder per ruleset
 ├── teams/              OU teams, in Showdown's export format
-├── scripts/            helpers, such as starting a local server or running a batch
+├── scripts/            helpers that export data, make test cases and build replays
 └── docs/
     ├── roadmap.md      milestones and what "done" means
     ├── devlog/         dated entries on what happened
@@ -25,4 +25,4 @@ This is the planned layout. Folders appear when there is something real to put i
 
 - Passwords, tokens and Showdown account details. Keep them in a local `.env` file, which `.gitignore` excludes.
 - Build output, battle logs and trained models. An experiment entry says how to recreate them.
-- Other projects' code, unless its license allows it and the choice has a decision record.
+- Other projects' code, unless its license allows it and the choice has a decision record. Foul Play's code [always stays out](decisions/0005-keep-foul-play-separate.md).

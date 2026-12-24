@@ -1,0 +1,59 @@
+Deoxys-Speed @ Life Orb
+Ability: Pressure
+Tera Type: Dark
+EVs: 240 Atk / 48 SpA / 220 Spe
+Naughty Nature
+- Ice Beam
+- Knock Off
+- Psycho Boost
+- Superpower
+
+Dragonite @ Heavy-Duty Boots
+Ability: Multiscale
+Tera Type: Normal
+EVs: 140 HP / 248 Atk / 120 Spe
+Adamant Nature
+- Dragon Dance
+- Earthquake
+- Extreme Speed
+- Roost
+
+Iron Valiant @ Booster Energy
+Ability: Quark Drive
+Tera Type: Steel
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Close Combat
+- Ice Punch
+- Knock Off
+- Swords Dance
+
+Kingambit @ Leftovers
+Ability: Supreme Overlord
+Tera Type: Bug
+EVs: 120 HP / 252 Atk / 136 Spe
+Adamant Nature
+- Iron Head
+- Low Kick
+- Sucker Punch
+- Swords Dance
+
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Grass
+EVs: 248 HP / 112 Def / 128 SpD / 20 Spe
+Bold Nature
+- Flamethrower
+- Roar
+- Roost
+- U-turn
+
+Ting-Lu @ Weakness Policy
+Ability: Vessel of Ruin
+Tera Type: Ghost
+EVs: 160 HP / 96 Atk / 72 Def / 164 SpD / 16 Spe
+Adamant Nature
+- Earthquake
+- Payback
+- Stealth Rock
+- Stone Edge

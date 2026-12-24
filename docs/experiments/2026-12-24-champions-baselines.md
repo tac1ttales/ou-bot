@@ -2,7 +2,7 @@
 
 ## Setup
 
-- **Our bot:** the search bot, development version from before the code entered this repository, so there is no commit to point to
+- **Our bot:** the search bot, a development version from before the code entered this repository, so there is no exact commit to point to
 - **Opponents:** one that picks the strongest attack each turn, and one that chooses at random
 - **Format:** `gen9championsou` on a local Showdown server (source of December 23, 2026)
 - **Thinking time:** 0.2 seconds per move
@@ -29,4 +29,4 @@ Both opponents are weak. The attacking bot never Mega Evolves and never switches
 
 ## To do
 
-Repeat this from a commit in this repository once the code is merged, and record the processor model and the exact commands.
+Repeat this from a commit in this repository, and record the processor model and the exact commands.

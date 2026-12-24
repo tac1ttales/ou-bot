@@ -11,7 +11,7 @@ Strong bots mostly follow one of two routes: searching ahead from the current tu
 
 Train a network by self-play, starting from Metamon's open Kakuna model, and add a short search when it plays. The highest OU results found came from self-play bots.
 
-A first version does not have to wait for this. Damage estimates and some look-ahead are enough to test the connection, the battle tracking and the measurements.
+The first version did not wait for this. It uses search without a network, which is enough to test the connection, the battle tracking and the measurements.
 
 ## The main alternative
 
