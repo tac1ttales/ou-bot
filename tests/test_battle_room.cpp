@@ -1,0 +1,77 @@
+// Plays a tiny made-up battle through BattleRoom, with a connection loss in the middle,
+// and checks the record and the saved data.
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include "game_data.h"
+
+static int failures = 0;
+static void check(bool ok, const char* what) {
+    if (ok) return;
+    std::printf("FAILED: %s\n", what);
+    failures++;
+}
+
+class FirstBot : public Bot {
+public:
+    std::string name() const override { return "first"; }
+    size_t choose(BattleView&, const std::vector<BattleView::Option>& options) override {
+        lastIdeas = {{options[0].label, 1.0, 0.25}};
+        return 0;
+    }
+};
+
+static size_t count(const std::string& text, const std::string& part) {
+    size_t n = 0;
+    for (size_t at = 0; (at = text.find(part, at)) != std::string::npos; at += part.size()) n++;
+    return n;
+}
+
+int main(int argc, char** argv) {
+    const std::string root = argc > 1 ? argv[1] : ".";
+    const Dex dex(root + "/data/gen9");
+    FirstBot bot;
+    std::vector<std::string> sent;
+    auto send = [&](const std::string& text) { sent.push_back(text); };
+    auto lines = [](const std::string& text) { return splitString(text, '\n'); };
+
+    BattleRoom room(dex, bot, "battle-gen9ou-1", "My Bot", loadTeam(root + "/teams/balance.txt"), true);
+    const std::string opening =
+        ">battle-gen9ou-1\n|init|battle\n|player|p1|A \"quoted\" name|1|1234\n|player|p2|My Bot|2|1100\n"
+        "|poke|p1|Garchomp, F|\n|poke|p1|Dragapult|\n|start\n|switch|p1a: Chomp|Garchomp, F|100/100\n|switch|p2a: Great Tusk|Great Tusk|371/371\n|turn|1";
+    const std::string request =
+        ">battle-gen9ou-1\n|request|{\"rqid\":3,\"active\":[{\"moves\":[{\"move\":\"Earthquake\",\"id\":\"earthquake\",\"pp\":16,\"maxpp\":16,\"target\":\"allAdjacent\",\"disabled\":false},"
+        "{\"move\":\"Rapid Spin\",\"id\":\"rapidspin\",\"pp\":64,\"maxpp\":64,\"target\":\"normal\",\"disabled\":false}]}],"
+        "\"side\":{\"name\":\"My Bot\",\"id\":\"p2\",\"pokemon\":[{\"ident\":\"p2: Great Tusk\",\"details\":\"Great Tusk\",\"condition\":\"371/371\",\"active\":true,"
+        "\"stats\":{\"atk\":361,\"def\":300,\"spa\":127,\"spd\":142,\"spe\":300},\"moves\":[\"earthquake\",\"rapidspin\"],\"baseAbility\":\"protosynthesis\",\"item\":\"leftovers\",\"ability\":\"protosynthesis\"}]}}";
+    room.handle(lines(request), send);
+    check(sent.size() == 1 && sent[0].rfind("battle-gen9ou-1|/choose move ", 0) == 0 && sent[0].substr(sent[0].size() - 2) == "|3", "answers a request with its number");
+    room.handle(lines(opening), send);
+    room.handle(lines(opening), send);            // the same again, as after a reconnection
+    check(count(room.record().log, "|turn|1\n") == 1, "repeated lines are logged once");
+    room.handle(lines(">battle-gen9ou-1\n|error|[Invalid choice] There's nothing to choose"), send);
+    check(room.record().rejected == 0 && sent.size() == 1, "an answer that arrived twice is not an illegal choice");
+    room.handle(lines(">battle-gen9ou-1\n|move|p1a: Chomp|Earthquake|p2a: Great Tusk\n|c|stranger|hello\n|-message|A \"quoted\" name forfeited.\n|win|My Bot"), send);
+    check(room.finished() && room.record().result == 1 && room.record().ending == "forfeit", "knows how the battle ended");
+    check(room.record().log.find("hello") == std::string::npos, "chat is not saved");
+    room.handle(lines(">battle-gen9ou-1\n|raw|A \"quoted\" name's rating: 1234 &rarr; <strong>1210</strong><br />\n|raw|My Bot's rating: 1100 &rarr; <strong>1124</strong><br />"), send);
+    check(room.record().ratingBefore == 1100 && room.record().ratingAfter == 1124 && room.record().opponentRating == 1234, "reads the ratings");
+
+    const std::string dir = (std::filesystem::temp_directory_path() / "oubot_test_data").string();
+    std::filesystem::remove_all(dir);
+    room.record().room = "battle/../x";           // a server must not choose where we write
+    saveGame(dir, dex, room.record(), {"test", "first", room.record().opponent, 5, ""});
+    check(std::filesystem::exists(dir + "/battle____x.log"), "file names are made safe");
+    std::stringstream saved;
+    saved << std::ifstream(dir + "/games.jsonl").rdbuf();
+    const Json game = Json::parse(saved.str());
+    check(game["opponent"].asString() == "A \"quoted\" name", "names survive the trip through JSON");
+    check(game["rating_after"].asInt() == 1124 && game["result"].asInt() == 1 && game["side"].asString() == "p2", "result and rating are saved");
+    check(game["opponent_seen"][0]["moves"][0].asString() == "earthquake", "seen moves are saved");
+    check(game["decisions"][0]["ideas"][0][2].asNumber() == 0.25, "win estimates are saved");
+    std::filesystem::remove_all(dir);
+    if (!failures) std::printf("battle room: all checks passed\n");
+    return failures ? 1 : 0;
+}

@@ -1,42 +1,57 @@
-// Talks to a Showdown server: logs in, handles challenges and plays battles.
+// Talks to a Showdown server: logs in, handles challenges, searches the ladder.
 #pragma once
 #include <functional>
+#include <memory>
 #include <string>
 
-#include "bot.h"
-#include "teams.h"
+#include "battle_room.h"
 #include "websocket.h"
 
-struct BattleRecord {
-    std::string room;
-    double result = 0.5;          // 1 win, 0 loss, 0.5 tie
-    int turns = 0;
-    int rejected = 0;             // choices the server refused as illegal
-    int decisions = 0;
-    double totalMs = 0, slowestMs = 0;
-    std::string log;              // battle log plus the bot's thoughts
+struct ServerAddress {
+    std::string host = "localhost";
+    int port = 8000;
+    bool tls = false;
+};
+
+struct LadderPlan {
+    int games = 1;
+    int parallel = 1;             // battles at the same time
+    int pauseSeconds = 0;         // at least this long between two searches
+    std::function<std::vector<FullSet>()> nextTeam;
+    std::function<std::unique_ptr<Bot>()> nextBot;
+    std::function<bool()> stopping;                    // true: start no more games
+    std::function<void(BattleRecord&)> onFinish;
 };
 
 class Client {
 public:
-    Client(const Dex& dex, Bot& bot, const std::string& host, int port, const std::string& username, const std::string& format);
+    // Turns the server's challenge into proof of who we are. Left out on a local server.
+    using Prove = std::function<std::string(const std::string& challenge)>;
+
+    Client(const Dex& dex, Bot* bot, const ServerAddress& server, const std::string& username, const std::string& format, Prove prove = {});
 
     void login();                                    // waits until the name is accepted
     void setTeam(std::vector<FullSet> team);
     // Each plays exactly one battle.
     BattleRecord challenge(const std::string& opponent);
     BattleRecord accept(const std::string& opponent);   // "" accepts anyone
+    // Searches for rated games until the plan is done, reconnecting when needed.
+    void ladder(const LadderPlan& plan);
 
     std::function<void(const std::string& room)> onStart;   // called when a battle begins
 
 private:
     BattleRecord play(const std::string& target, bool sendsChallenge);
-    void decide(BattleView& view, BattleRecord& record);
+    void answerChallenge(const std::string& from, const std::string& challenge, const std::string& target, bool busy);
+    void connect();
     std::string next();                              // next server message
+    void send(const std::string& text) { socket_->send(text); }
 
     const Dex& dex_;
-    Bot& bot_;
-    WebSocket socket_;
+    Bot* bot_;
+    ServerAddress server_;
+    std::unique_ptr<WebSocket> socket_;
     std::string username_, format_, packedTeam_;
+    Prove prove_;
     std::vector<FullSet> team_;
 };

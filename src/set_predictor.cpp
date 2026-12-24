@@ -1,9 +1,14 @@
 #include "set_predictor.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
 #include <stdexcept>
 
 #include "json.h"
+
+// How often a guess follows a set that somebody wrote down, instead of the statistics alone.
+constexpr double kWrittenShare = 0.6, kWrittenSpread = 0.5, kWrittenTera = 0.5;
 
 static bool contains(const std::vector<std::string>& v, const std::string& x) { return std::find(v.begin(), v.end(), x) != v.end(); }
 template <typename T>
@@ -51,27 +56,179 @@ static std::vector<std::string> strings(const Json& j) {
     return out;
 }
 
-SetPredictor::SetPredictor(const Dex& dex) : dex_(dex) {
+SetPredictor::Template SetPredictor::readTemplate(const Json& j) {
+    Template t;
+    t.species = j["species"].asString();
+    t.weight = std::max(1, j["weight"].asInt(1));
+    t.items = strings(j["items"]);
+    t.abilities = strings(j["abilities"]);
+    t.natures = strings(j["natures"]);
+    t.pool = strings(j["pool"]);
+    t.role = j["role"].asString();
+    t.fromOu = j["source"].asString() == "factory-OU" || j["source"].asString() == "smogon";   // hand-picked sets
+    for (const Json& x : j["tera"].items()) t.tera.push_back(typeFromName(x.asString()));
+    const Json& evs = j["evs"][size_t{0}].isArray() ? j["evs"][size_t{0}] : j["evs"];   // some files list several spreads
+    for (size_t i = 0; i < 6; i++) { t.evs[i] = evs[i].asInt(); t.ivs[i] = j["ivs"][i].asInt(31); }
+    for (const Json& slot : j["moves"].items()) t.slots.push_back(strings(slot));
+    return t;
+}
+
+SetPredictor::SetPredictor(const Dex& dex, bool useLadder) : dex_(dex) {
     const Json sets = Json::parseFile(dex.dataDir() + "/sets.json");
     for (const auto& [id, list] : sets.fields()) {
-        for (const Json& j : list.items()) {
-            Template t;
-            t.species = j["species"].asString();
-            t.weight = std::max(1, j["weight"].asInt(1));
-            t.items = strings(j["items"]);
-            t.abilities = strings(j["abilities"]);
-            t.natures = strings(j["natures"]);
-            t.pool = strings(j["pool"]);
-            t.role = j["role"].asString();
-            t.fromOu = j["source"].asString() == "factory-OU" || j["source"].asString() == "smogon";   // hand-picked sets
-            for (const Json& x : j["tera"].items()) t.tera.push_back(typeFromName(x.asString()));
-            for (size_t i = 0; i < 6; i++) { t.evs[i] = j["evs"][i].asInt(); t.ivs[i] = j["ivs"][i].asInt(31); }
-            for (const Json& slot : j["moves"].items()) t.slots.push_back(strings(slot));
-            templates_[id].push_back(std::move(t));
-        }
+        for (const Json& j : list.items()) templates_[id].push_back(readTemplate(j));
         // Greninja-Bond is an event Pokemon with fixed IVs that these sets do not follow.
         if (templates_[id][0].fromOu && id != "greninjabond") ouSpecies_.push_back(id);
     }
+    if (useLadder) loadLadder("data/meta/" + std::string(dex.rules().format));
+}
+
+// ---------------------------------------------------------------- ladder statistics
+
+static double shareOf(const std::map<std::string, double, std::less<>>& shares, std::string_view id) {
+    auto it = shares.find(id);
+    return it == shares.end() ? 0 : it->second;
+}
+
+// Draws an index with the given chances. The chances need not add up to 1.
+static size_t drawIndex(const std::vector<double>& chances, Rng& rng) {
+    double total = 0;
+    for (double c : chances) total += c;
+    double r = rng.unit() * total;
+    size_t i = 0;
+    while (i + 1 < chances.size() && r >= chances[i]) r -= chances[i++];
+    return i;
+}
+
+void SetPredictor::loadLadder(const std::string& dir) {
+    if (!std::filesystem::exists(dir + "/latest.json")) return;
+    const Json latest = Json::parseFile(dir + "/latest.json");
+    const Json written = std::filesystem::exists(dir + "/sets.json") ? Json::parseFile(dir + "/sets.json") : Json();
+    for (const auto& [id, j] : latest["pokemon"].fields()) {
+        Ladder& ladder = ladder_[id];
+        auto read = [&](const char* key, Shares& out) { for (const auto& [name, share] : j[key].fields()) out[name] = share.asNumber(); };
+        read("items", ladder.items);
+        read("abilities", ladder.abilities);
+        read("moves", ladder.moves);
+        read("tera", ladder.tera);
+        for (const auto& [text, share] : j["spreads"].fields()) {   // "Jolly:0/252/4/0/0/252"
+            Spread spread;
+            spread.nature = toId(text.substr(0, text.find(':')));
+            size_t at = text.find(':') + 1;
+            for (int& ev : spread.evs) { ev = std::atoi(text.c_str() + at); at = text.find('/', at) + 1; }
+            spread.share = share.asNumber();
+            ladder.spreads.push_back(spread);
+        }
+        // Smogon's sample teams are left out: we test against them, and knowing them would be cheating.
+        for (const Json& set : written[id].items())
+            if (set["source"].asString() != "sample team") ladder.templates.push_back(readTemplate(set));
+        if (auto known = templates_.find(id); known != templates_.end())
+            for (const Template& t : known->second) if (t.fromOu) ladder.templates.push_back(t);
+        for (const Template& t : ladder.templates) {
+            // The share of players who made each of the set's choices, multiplied together.
+            double score = 1, items = 0;
+            for (const auto& slot : t.slots) {
+                double best = 0;
+                for (const std::string& m : slot) best += shareOf(ladder.moves, m);
+                score *= std::min(1.0, best) + 0.02;
+            }
+            for (const std::string& i : t.items) items += shareOf(ladder.items, i);
+            ladder.popularity.push_back(score * (items + 0.02));
+        }
+    }
+}
+
+const SetPredictor::Ladder* SetPredictor::ladderFor(const std::string& species) const {
+    auto it = ladder_.find(species);
+    return it == ladder_.end() || it->second.moves.empty() ? nullptr : &it->second;
+}
+
+// Two ways to guess, mixed by chance. A written set has moves and an item that belong together.
+// The statistics on their own also cover the sets that nobody wrote down.
+FullSet SetPredictor::drawFromLadder(const Ladder& ladder, const Evidence& seen, Rng& rng) const {
+    static const Template none;
+    const Template* written = &none;
+    std::vector<double> chances;
+    if (!ladder.templates.empty() && rng.unit() < kWrittenShare) {
+        double total = 0;
+        for (size_t i = 0; i < ladder.templates.size(); i++) { chances.push_back(ladder.popularity[i] * fit(ladder.templates[i], seen) / ladder.templates[i].weight); total += chances.back(); }
+        if (total > 0) written = &ladder.templates[drawIndex(chances, rng)];
+    }
+    // One of the options, by how common each is on the ladder. "" when nothing is left.
+    auto choose = [&](const Shares& shares, const std::vector<std::string>& options, auto&& allowed) -> std::string {
+        std::vector<std::string> ids;
+        chances.clear();
+        for (const std::string& id : options) if (allowed(id)) { ids.push_back(id); chances.push_back(shareOf(shares, id) + 0.01); }
+        if (ids.empty()) for (const auto& [id, share] : shares) if (allowed(id)) { ids.push_back(id); chances.push_back(share); }
+        return ids.empty() ? "" : ids[drawIndex(chances, rng)];
+    };
+    auto anything = [](const std::string&) { return true; };
+
+    FullSet out;
+    out.species = seen.species;
+    out.level = dex_.rules().level;
+    out.moves = seen.moves;
+    if (out.moves.size() > 4) out.moves.resize(4);
+    auto newMove = [&](const std::string& m) { return !contains(out.moves, m) && dex_.moveIndex(m) >= 0; };
+    for (const auto& slot : written->slots) {
+        if (out.moves.size() >= 4) break;
+        if (std::any_of(slot.begin(), slot.end(), [&](const std::string& m) { return contains(seen.moves, m); })) continue;
+        if (std::none_of(slot.begin(), slot.end(), newMove)) continue;
+        out.moves.push_back(choose(ladder.moves, slot, newMove));
+    }
+    while (out.moves.size() < 4) {
+        const std::string m = choose(ladder.moves, {}, newMove);
+        if (m.empty()) break;
+        out.moves.push_back(m);
+    }
+    out.ability = !seen.ability.empty() ? seen.ability : choose(ladder.abilities, written->abilities, anything);
+    if (seen.tera != Type::None) {
+        out.tera = seen.tera;
+    } else {
+        std::vector<std::string> types;
+        for (Type t : written->tera) types.push_back(toId(typeName(t)));
+        const std::string type = choose(ladder.tera, rng.unit() < kWrittenTera ? types : std::vector<std::string>{}, anything);
+        for (int t = 0; t < kTypeCount; t++) if (toId(typeName(static_cast<Type>(t))) == type) out.tera = static_cast<Type>(t);
+    }
+
+    int statusMoves = 0;
+    for (const std::string& m : out.moves) statusMoves += dex_.move(dex_.moveIndex(m)).category == Category::Status && m != "trick" && m != "switcheroo";
+    if (seen.itemGone) {
+        out.item.clear();
+    } else if (!seen.item.empty()) {
+        out.item = seen.item;
+    } else {
+        out.item = choose(ladder.items, written->items, [&](const std::string& i) {
+            const ItemData* data = dex_.item(i);
+            if (!data) return false;
+            if (data->choice && (seen.notChoice || statusMoves > 1)) return false;
+            if (i == "assaultvest" && (seen.notVest || statusMoves > 0)) return false;
+            return !(seen.notBoots && i == "heavydutyboots");
+        });
+    }
+
+    // EVs: the written set's, or a common spread that raises the attack its moves use.
+    if (!written->natures.empty() && rng.unit() < kWrittenSpread) {
+        out.nature = pick(written->natures, rng);
+        out.evs = written->evs;
+        out.ivs = written->ivs;
+    } else if (!ladder.spreads.empty()) {
+        int physical = 0, special = 0;
+        for (const std::string& m : out.moves) {
+            const MoveData& move = dex_.move(dex_.moveIndex(m));
+            physical += move.category == Category::Physical;
+            special += move.category == Category::Special;
+        }
+        chances.clear();
+        for (const Spread& s : ladder.spreads) {
+            const bool mismatch = (s.evs[rules::ATK] > s.evs[rules::SPA] + 100 && special > physical) || (s.evs[rules::SPA] > s.evs[rules::ATK] + 100 && physical > special);
+            chances.push_back(mismatch ? s.share * 0.05 : s.share);
+        }
+        const Spread& s = ladder.spreads[drawIndex(chances, rng)];
+        out.nature = s.nature;
+        out.evs = s.evs;
+    }
+    return out;
 }
 
 // How well a set matches the evidence; 0 = contradicts it badly.
@@ -160,6 +317,8 @@ FullSet SetPredictor::sample(const Evidence& seen, Rng& rng, bool handPickedOnly
         set.ability = mega.abilities[0];
         return set;
     }
+    if (const Ladder* ladder = handPickedOnly ? nullptr : ladderFor(seen.species)) return fitSpeed(seen, [&] { return drawFromLadder(*ladder, seen, rng); });
+
     auto it = templates_.find(seen.species);
     if (it == templates_.end()) {
         // Formes such as "ogerpontealtera" share their base species' sets.
@@ -175,20 +334,19 @@ FullSet SetPredictor::sample(const Evidence& seen, Rng& rng, bool handPickedOnly
     const std::vector<Template>& list = it == templates_.end() ? none : it->second;
 
     std::vector<double> weights;
-    double total = 0;
-    for (const Template& t : list) { weights.push_back(handPickedOnly && !t.fromOu ? 0 : fit(t, seen)); total += weights.back(); }
-    FullSet best;
+    for (const Template& t : list) weights.push_back(handPickedOnly && !t.fromOu ? 0 : fit(t, seen));
+    return fitSpeed(seen, [&] { return draw(list[drawIndex(weights, rng)], seen, rng); });
+}
+
+// Draws again when a set contradicts who moved first, up to a limit.
+FullSet SetPredictor::fitSpeed(const Evidence& seen, const std::function<FullSet()>& drawOne) const {
+    FullSet set;
     for (int attempt = 0; attempt < 12; attempt++) {
-        double r = rng.unit() * total;
-        size_t i = 0;
-        while (i + 1 < weights.size() && r >= weights[i]) r -= weights[i++];
-        best = draw(list[i], seen, rng);
-        // Reject sets that contradict who moved first.
-        const Mon m = buildMon(dex_, best);
-        const int speed = m.stats[SPE] * (best.item == "choicescarf" ? 3 : 2) / 2;
+        set = drawOne();
+        const int speed = buildMon(dex_, set).stats[SPE] * (set.item == "choicescarf" ? 3 : 2) / 2;
         if (speed >= seen.minSpeed && speed <= seen.maxSpeed) break;
     }
-    return best;
+    return set;
 }
 
 std::vector<FullSet> SetPredictor::randomTeam(Rng& rng) const {

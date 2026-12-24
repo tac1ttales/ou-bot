@@ -1,0 +1,124 @@
+#include "battle_room.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <stdexcept>
+
+BattleRoom::BattleRoom(const Dex& dex, Bot& bot, std::string room, std::string username, std::vector<FullSet> team, bool keepGoing)
+    : dex_(dex), bot_(bot), username_(std::move(username)), team_(std::move(team)), keepGoing_(keepGoing), view_(dex) {
+    record_.room = std::move(room);
+    record_.ourTeam = packTeam(dex, team_);
+    view_->setOwnTeam(team_);
+}
+
+void BattleRoom::handle(const std::vector<std::string>& lines, const Send& send) {
+    for (const std::string& line : lines) {
+        try {
+            handleLine(line, send);
+        } catch (const std::exception& e) {
+            if (!keepGoing_) throw;
+            record_.log += "## problem reading \"" + line + "\": " + e.what() + "\n";
+        }
+    }
+    // Decide only after the whole message, so the view knows everything that just happened.
+    if (!finished_ && !answered_ && view_->me() >= 0) {
+        answered_ = true;
+        decide(send);
+    }
+}
+
+void BattleRoom::handleLine(const std::string& line, const Send& send) {
+    const auto p = splitString(line, '|');
+    if (p.size() < 2 || p[1].empty()) return;
+    const std::string& cmd = p[1];
+    if (cmd == "init") {
+        // After a reconnection the server sends the battle again from the start.
+        alreadyLogged_ = std::max(alreadyLogged_, logged_);
+        logged_ = 0;
+        view_.emplace(dex_);
+        view_->setOwnTeam(team_);
+        return;
+    }
+    if (cmd == "request") {
+        const std::string json = line.substr(9);
+        if (json.empty()) return;
+        view_->setRequest(Json::parse(json));
+        record_.me = view_->me();
+        usedDefault_ = false;
+        answered_ = view_->request()["wait"].asBool();
+        return;
+    }
+    if (cmd == "error") {
+        // Said when an answer arrives twice, which happens after a reconnection.
+        if (line.find("nothing to choose") != std::string::npos || line.find("too late") != std::string::npos) return;
+        record_.rejected++;
+        record_.log += line + "\n";
+        // "Unavailable choice" is followed by a corrected request; otherwise fall back to a legal default.
+        if (line.find("[Unavailable choice]") == std::string::npos && !usedDefault_) {
+            usedDefault_ = true;
+            send(record_.room + "|/choose default");
+        }
+        return;
+    }
+    if (cmd == "raw") {
+        readRating(line.substr(5));
+        return;
+    }
+    // Chat, people coming and going, and clocks are not part of the battle.
+    for (const char* skip : {"c", "c:", "j", "J", "l", "L", "n", "N", "join", "leave", "name", "chat", "t:", "title", "html", "uhtml", "uhtmlchange", "inactive", "inactiveoff", "deinit"})
+        if (cmd == skip) return;
+    if (++logged_ > alreadyLogged_) record_.log += line + "\n";
+
+    if (cmd == "player" && p.size() > 3 && !p[3].empty() && toId(p[3]) != toId(username_)) {
+        record_.opponent = p[3];
+        if (p.size() > 5 && !p[5].empty()) record_.opponentRating = std::atoi(p[5].c_str());   // not repeated after a reconnection
+    }
+    if (cmd == "-message") {
+        if (line.find(" forfeited") != std::string::npos) record_.ending = "forfeit";
+        if (line.find("lost due to inactivity") != std::string::npos) record_.ending = "timeout";
+    }
+    if (cmd == "win" || cmd == "tie") finish(cmd == "win" && p.size() > 2 ? p[2] : "");
+    else view_->handleLine(line);
+}
+
+void BattleRoom::finish(const std::string& winner) {
+    record_.result = winner.empty() ? 0.5 : toId(winner) == toId(username_) ? 1.0 : 0.0;
+    record_.turns = view_->turn();
+    // Not view_->me(): after a reconnection to a battle that ended, no request tells it.
+    if (record_.me >= 0) record_.theirs = view_->side(1 - record_.me).mons;
+    finished_ = true;
+}
+
+// "playboiconnie's rating: 1000 &rarr; <strong>1023</strong>..."
+void BattleRoom::readRating(const std::string& html) {
+    const size_t at = html.find("'s rating: "), strong = html.find("<strong>");
+    const size_t escaped = html.find("&#39;s rating: ");   // the server may write the ' as a code
+    const size_t name = std::min(at, escaped);
+    if (name == std::string::npos || strong == std::string::npos || toId(html.substr(0, name)) != toId(username_)) return;
+    record_.ratingBefore = std::atoi(html.c_str() + html.find(": ", name) + 2);
+    record_.ratingAfter = std::atoi(html.c_str() + strong + 8);
+}
+
+void BattleRoom::decide(const Send& send) {
+    std::string command = "default";
+    try {
+        const auto options = view_->options();
+        const auto start = std::chrono::steady_clock::now();
+        bot_.lastThought.clear();
+        bot_.lastIdeas.clear();
+        const size_t pick = options.size() > 1 ? bot_.choose(*view_, options) : 0;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        record_.decisions++;
+        record_.totalMs += ms;
+        record_.slowestMs = std::max(record_.slowestMs, ms);
+        record_.log += "## " + bot_.name() + " chose " + options[pick].label + (bot_.lastThought.empty() ? "" : "; " + bot_.lastThought) + "\n";
+        if (options.size() > 1) record_.choices.push_back({view_->turn(), options[pick].label, ms, bot_.lastIdeas});
+        command = options[pick].command;
+    } catch (const std::exception& e) {
+        if (!keepGoing_) throw;
+        record_.log += std::string("## problem deciding: ") + e.what() + "\n";
+    }
+    // rqid lets the server ignore an answer to an outdated request.
+    send(record_.room + "|/choose " + command + "|" + std::to_string(view_->request()["rqid"].asInt()));
+}

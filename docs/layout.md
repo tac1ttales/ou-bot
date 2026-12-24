@@ -24,5 +24,5 @@ Where things go, so that new files end up in the right place.
 ## What stays out of the repository
 
 - Passwords, tokens and Showdown account details. Keep them in a local `.env` file, which `.gitignore` excludes.
-- Build output, battle logs and trained models. An experiment entry says how to recreate them.
+- Build output, battle logs, saved games and trained models. Saved games contain opponents' names. An experiment entry says how to recreate them.
 - Other projects' code, unless its license allows it and the choice has a decision record. Foul Play's code [always stays out](decisions/0005-keep-foul-play-separate.md).

@@ -1,0 +1,61 @@
+// One battle: reads the server's lines, asks the bot for decisions and keeps a record.
+#pragma once
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "bot.h"
+#include "teams.h"
+
+struct Decision {
+    int turn = 0;
+    std::string chosen;
+    double ms = 0;
+    std::vector<Bot::Idea> ideas;  // what the bot considered, best first
+};
+
+struct BattleRecord {
+    std::string room, opponent;
+    double result = 0.5;           // 1 win, 0 loss, 0.5 tie
+    std::string ending = "played"; // or "forfeit" / "timeout"
+    int turns = 0;
+    int rejected = 0;              // choices the server refused as illegal
+    int decisions = 0;
+    double totalMs = 0, slowestMs = 0;
+    int me = -1;                   // 0 for p1, 1 for p2
+    int opponentRating = 0;        // ladder ratings, 0 = not told
+    int ratingBefore = 0, ratingAfter = 0;
+    std::string log;               // battle log plus the bot's thoughts
+    std::vector<Decision> choices;
+    std::string ourTeam;           // packed, as sent to the server
+    std::vector<SeenMon> theirs;   // what the opponent showed
+};
+
+class BattleRoom {
+public:
+    using Send = std::function<void(const std::string&)>;
+    // keepGoing: a problem in our own code picks the server's default move instead of
+    // ending the program. For the ladder, where other battles may be running.
+    BattleRoom(const Dex& dex, Bot& bot, std::string room, std::string username, std::vector<FullSet> team, bool keepGoing = false);
+
+    void handle(const std::vector<std::string>& lines, const Send& send);
+    bool finished() const { return finished_; }
+    BattleRecord& record() { return record_; }
+
+private:
+    void handleLine(const std::string& line, const Send& send);
+    void decide(const Send& send);
+    void readRating(const std::string& html);
+    void finish(const std::string& winner);
+
+    const Dex& dex_;
+    Bot& bot_;
+    std::string username_;
+    std::vector<FullSet> team_;
+    bool keepGoing_;
+    std::optional<BattleView> view_;  // optional, so it can be started afresh
+    BattleRecord record_;
+    bool finished_ = false, answered_ = true, usedDefault_ = false;
+    size_t logged_ = 0, alreadyLogged_ = 0;   // to skip repeated lines after a reconnection
+};

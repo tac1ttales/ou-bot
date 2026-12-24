@@ -14,7 +14,7 @@ std::vector<OwnTeam> buildOwnTeams(const Simulator& sim, const std::string& styl
     if (style != "strong" && style != "wacky" && style != "mix") throw std::runtime_error("--style must be strong, wacky or mix");
     const Dex& dex = sim.dex();
     const Meta meta(dex, "data/meta/" + std::string(dex.rules().format));
-    std::printf("Building teams for what people played in %s (style: %s, seed %llu). This takes a minute or two...\n", meta.month().c_str(), style.c_str(), static_cast<unsigned long long>(seed));
+    std::printf("Building teams for what people played in %s (style: %s, seed %llu). This takes a minute or two; the bot logs in afterwards.\n", meta.month().c_str(), style.c_str(), static_cast<unsigned long long>(seed));
     std::fflush(stdout);
     const TeamBuilder builder(sim, meta, static_cast<int>(std::thread::hardware_concurrency()));
 

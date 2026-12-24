@@ -2,7 +2,7 @@
 
 ou-bot is a Pokémon bot, written in C++, that plays Gen 9 OU singles battles on Pokémon Showdown. It also plays Champions OU. The long-term goal is the top of the OU ladder.
 
-It searches ahead with Monte Carlo tree search, guesses what it can't see about the other team, and builds its own teams from what people are playing. On each turn it picks the choice that wins most often in its own simulations. It uses no third-party libraries: the JSON reader, the WebSocket connection, the damage maths and the battle simulator are all in `src/`.
+It searches ahead with Monte Carlo tree search, guesses what it can't see about the other team, and builds its own teams from what people are playing. On each turn it picks the choice that wins most often in its own simulations. Local play needs no third-party libraries, and the public server only needs OpenSSL, for encryption. The JSON reader, the WebSocket connection, the damage maths and the battle simulator are all in `src/`.
 
 Every decision and result is recorded, including the ones that don't work out.
 
@@ -18,7 +18,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | Battles against Foul Play, a strong open bot | Behind so far: 20 won and 30 lost against its usual setup |
 | Builds its own strong and wacky teams | Done, see [team building](docs/meta-teams.md) |
 | Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md) |
-| Public ladder | Not started, needs a registered bot account |
+| Public ladder | [Ready to try](docs/ladder.md), once the bot account is registered |
 
 The full plan is in the [roadmap](docs/roadmap.md).
 
@@ -29,6 +29,7 @@ All battles were on a local server, and no choice was refused.
 | Format | Opponent | Won | Lost | Measured in |
 | --- | --- | --- | --- | --- |
 | Gen 9 OU | Foul Play, a strong search bot | 20 | 30 | [Rematch](docs/experiments/2026-12-24-foul-play-rematch.md) |
+| Gen 9 OU | Foul Play again, after improving the guesses and Terastallizing later | 20 | 30 | [Two changes](docs/experiments/2026-12-24-guessing-and-tera.md) |
 | Gen 9 OU | Foul Play without its own set collection | 23 | 27 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
 | Gen 9 OU | SimpleHeuristicsPlayer from poke-env | 38 | 2 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
 | Gen 9 OU | Always the strongest hit | 40 | 0 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
@@ -37,7 +38,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-Foul Play is probably ahead, but 50 battles can't prove it. The other opponents are weak. None of this shows how the bot does against people.
+Foul Play is probably ahead, but matches of 50 battles can't settle it. The other opponents are weak. None of this shows how the bot does against people.
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -57,6 +58,7 @@ cd build && ctest && cd ..                                # tests, a few seconds
 ./build/oubot arena --vs search --games 100 --parallel 5 --threads 1 --ms 300 --logs data1
 ./build/oubot accept                                      # play it yourself in a browser
 ./build/oubot accept --style wacky                        # with odd teams: strong, wacky or mix
+./build/oubot ladder --games 3                             # rated games, local unless you say otherwise
 ./build/metatool report                                   # what people play right now
 node scripts/make_replay.js replay.html logs/*.log        # watch saved battles
 ```
@@ -69,13 +71,13 @@ with MinGW, but that version has not been run yet.
 
 ## How one decision is made
 
-1. `client.cpp` receives the battle log and our options from the server.
+1. `client.cpp` receives messages from the server and hands them to `battle_room.cpp`.
 2. `battle_view.cpp` keeps track of everything seen so far.
 3. `set_predictor.cpp` fills the gaps: for each hidden Pokémon it draws a likely set that
    fits what was revealed. This gives several complete "worlds".
 4. `search.cpp` plays thousands of possible futures in each world, using `simulator.cpp`
    and `damage.cpp`, and favours choices that keep working out.
-5. `client.cpp` sends the choice that got the most attention.
+5. `battle_room.cpp` sends the choice that got the most attention.
 
 ## The code
 
@@ -90,18 +92,26 @@ with MinGW, but that version has not been run yet.
 | `src/set_predictor.cpp` | guesses hidden sets, makes random teams |
 | `src/battle_view.cpp` | follows a real battle from its log |
 | `src/bots.cpp` | the three players: search, maxdamage, random |
-| `src/websocket.cpp`, `src/client.cpp` | talk to the server |
+| `src/connection.cpp`, `src/websocket.cpp` | the connection to the server, encrypted or not |
+| `src/battle_room.cpp` | follows one battle and asks the bot for decisions |
+| `src/client.cpp` | logs in, handles challenges, searches the ladder |
+| `src/login.cpp` | signs in to the public server |
+| `src/game_data.cpp` | saves finished battles as data |
 | `src/meta.cpp`, `src/teambuilder.cpp`, `src/own_teams.cpp` | read what people play and build teams for it |
 | `src/teams.cpp`, `src/main.cpp` | team files and the command line |
 
 ## Known limits
 
-- The guessed sets come from Showdown's Battle Factory, not from what people play now. The
-  random opponents use the same pool, so results against them look better than they are.
+- Hidden sets are guessed from ladder statistics and published sets, mixed. It gets hidden
+  moves, items and Tera types right more often than Showdown's Battle Factory sets alone (moves
+  60.9% instead of 58.3% on tournament teams). In 200 games between the two versions it won 106,
+  which is too close to call.
+- Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
 - The simulator is simplified. Rare abilities and moves are missing or approximate.
 - Damage taken is not yet used to narrow down the opponent's set.
-- In the lost battles against Foul Play it sometimes terastallized on turn 1 for little gain, and
-  it lost several very long battles.
+- In the lost battles against Foul Play it often terastallized in the first turns for little gain.
+  Saving it now counts for more in the formula, and that version won 113 of 200 games against
+  the old one (56.5%, likely range 50 to 63%).
 - How good a position is comes from a hand-made formula, not from learning.
 
 ## Finding your way around
@@ -114,6 +124,7 @@ with MinGW, but that version has not been run yet.
 | [Experiments](docs/experiments/README.md) | How strong is it, and how was that measured? |
 | [Research](docs/research/existing-bots.md) | How do other bots do it? |
 | [Local server](docs/local-server.md) | How do I run it on my own computer and watch it? |
+| [Rated games](docs/ladder.md) | How do I register the bot and play on the ladder? |
 | [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
 | [Champions OU](docs/champions-ou.md) | How does Champions differ from Gen 9 OU? |
@@ -122,7 +133,7 @@ with MinGW, but that version has not been run yet.
 
 ## Playing fair
 
-Showdown allows bots on the public ladder only if they are registered. This program refuses to connect to anything but a local server, and will not join the public ladder until it is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
+Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder --public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
 
 ## Credits
 

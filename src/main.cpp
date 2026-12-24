@@ -3,6 +3,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -13,6 +14,8 @@
 #include <thread>
 
 #include "client.h"
+#include "game_data.h"
+#include "login.h"
 #include "own_teams.h"
 #include "teams.h"
 
@@ -22,6 +25,7 @@ commands
   arena       play two bots against each other on a local server
   accept      log in and accept challenges, so you can play the bot in a browser
   challenge   log in and challenge --user
+  ladder      search for rated games; see docs/ladder.md
   teams       print random packed teams (used to test team legality)
 
 options (defaults in brackets)
@@ -32,7 +36,10 @@ options (defaults in brackets)
   --threads N       search threads per bot [2]
   --explore N       search exploration constant x100 [30]
   --scale N         evaluation scale, see search.h [90]
-  --vs-ms, --vs-explore, --vs-scale   the same settings for the arena opponent
+  --tera N          points for keeping Terastallization in reserve [45]
+  --guess WAY       how to guess hidden sets: ladder (statistics) or written [ladder]
+  --vs-ms, --vs-explore, --vs-scale, --vs-tera, --vs-worlds, --vs-guess
+                    the same settings for the arena opponent
   --worlds N        sampled opponent teams per thread [4]
   --parallel N      arena battles at the same time [1]
   --team WHAT       our team: "build" (the bot makes its own), a team file, a folder
@@ -45,9 +52,17 @@ options (defaults in brackets)
   --host, --port    server address [localhost, 8000]
   --format NAME     gen9ou or gen9championsou [gen9ou]
   --data DIR        game data [data/gen9 or data/champions, to match the format]
-  --logs DIR        save every battle log there; arena also adds a line
-                    per battle to battles.csv (result, turns, teams)
+  --logs DIR        save every battle there: its log, a line in battles.csv and
+                    the bot's decisions in games.jsonl [ladder: logs/ladder]
   --seed N          seed for teams and sampling [1; teams it builds differ every time]
+
+ladder options
+  --games N         rated games to play [1]
+  --parallel N      games at the same time, at most 5 [1]
+  --pause N         seconds between two searches [20 in public, 0 locally]
+  --public yes      play on the public server instead of a local one [no]
+  --registered yes  confirms that Showdown's staff registered --name as a bot;
+                    --public refuses to run without it
 )";
 
 struct Options {
@@ -62,8 +77,8 @@ struct Options {
     }
 };
 
-// Showdown requires bots to be registered before they play on the public server,
-// so this program only talks to a server on this machine or network.
+// Showdown requires bots to be registered before they play on the public server, so
+// everything except "ladder --public yes" only talks to this machine or network.
 static bool isLocal(const std::string& host) {
     return host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0 || host.rfind("192.168.", 0) == 0 || host.rfind("10.", 0) == 0;
 }
@@ -89,24 +104,6 @@ static void printAddress(const std::string& host, int port, const std::string& r
                     "       Don't press plain Ctrl+C: that stops the bots in the middle of the battle.\n");
     });
     std::fflush(stdout);
-}
-
-static void saveLog(const std::string& dir, const BattleRecord& r) {
-    if (dir.empty()) return;
-    std::filesystem::create_directories(dir);
-    std::ofstream(dir + "/" + r.room + ".log") << r.log;
-}
-
-// One line per battle, so a script can find the battles it wants without opening every log.
-static void saveSummary(const std::string& dir, const BattleRecord& r, const std::string& bot, const std::string& vs, int ms, const std::string& team, const std::string& vsTeam) {
-    if (dir.empty()) return;
-    const std::string path = dir + "/battles.csv";
-    const bool isNew = !std::filesystem::exists(path);
-    std::ofstream out(path, std::ios::app);
-    if (isNew) out << "battle,result,turns,bot,opponent,ms_per_decision,rejected_choices,bot_team,opponent_team\n";
-    // Packed teams contain commas, so they are quoted.
-    out << r.room << ',' << (r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie") << ',' << r.turns << ',' << bot << ',' << vs << ',' << ms << ','
-        << r.rejected << ",\"" << team << "\",\"" << vsTeam << "\"\n";
 }
 
 // Finds a team for each battle. spec is "build" (the bot makes its own), a team file, a folder
@@ -143,7 +140,7 @@ private:
     std::vector<OwnTeam> built_;
 };
 
-static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
+static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, SearchOptions search) {
     const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
     const uint64_t seed = static_cast<uint64_t>(o.number("seed", 1));
     std::atomic<int> nextGame{0};
@@ -167,15 +164,17 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.seed++;
                 so.milliseconds = o.number("vs-ms", so.milliseconds);
                 so.evalScale = o.number("vs-scale", static_cast<int>(so.evalScale));
+                so.worldsPerThread = o.number("vs-worlds", so.worldsPerThread);
+                so.teraReserve = o.number("vs-tera", static_cast<int>(so.teraReserve));
                 so.exploration = o.number("vs-explore", static_cast<int>(so.exploration * 100)) / 100.0;
-                auto them = makeBot(o.get("vs", "maxdamage"), sim, sets, so);
+                auto them = makeBot(o.get("vs", "maxdamage"), sim, theirSets, so);
                 const std::string host = o.get("host", "localhost");
                 const int port = o.number("port", 8000);
                 // Names must be new for every game and at most 18 characters.
                 const std::string tag = "-" + shortCode((seed % 1000) * 1000 + static_cast<uint64_t>(game % 1000));
                 const std::string ourName = "playboiconnie" + tag, theirName = (them->name() == "search" ? "Rival" : them->name() == "random" ? "Random" : "MaxDmg") + tag;
-                Client a(dex, *us, host, port, ourName, dex.rules().format.data());
-                Client b(dex, *them, host, port, theirName, dex.rules().format.data());
+                Client a(dex, us.get(), {host, port}, ourName, dex.rules().format.data());
+                Client b(dex, them.get(), {host, port}, theirName, dex.rules().format.data());
                 a.onStart = [&](const std::string& room) { printAddress(host, port, room); };
                 a.login();
                 b.login();
@@ -194,9 +193,8 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 if (!error.empty()) { std::fprintf(stderr, "game %d failed: %s\n", game + 1, error.c_str()); std::fflush(stderr); }
                 opponent.join();
                 if (!error.empty() || !otherError.empty()) throw std::runtime_error(error + " / " + otherError);
-                saveLog(o.get("logs", ""), r);
                 std::lock_guard<std::mutex> lock(mutex);   // one thread at a time from here on
-                saveSummary(o.get("logs", ""), r, us->name(), them->name(), search.milliseconds, packTeam(dex, ourTeam), packTeam(dex, theirTeam));
+                saveGame(o.get("logs", ""), dex, r, {"arena", us->name(), them->name(), search.milliseconds, packTeam(dex, theirTeam)});
                 total.wins += r.result == 1;
                 total.losses += r.result == 0;
                 total.ties += r.result == 0.5;
@@ -232,6 +230,76 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
     return total.crashes || total.rejected ? 1 : 0;
 }
 
+// Ctrl+C on the ladder: the first one finishes the running games, the second one quits.
+static volatile std::sig_atomic_t interrupts = 0;
+static void onInterrupt(int) { interrupts = interrupts + 1; if (interrupts > 1) std::_Exit(130); }
+
+static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
+    const bool isPublic = o.get("public", "no") == "yes";
+    const std::string name = o.get("name", "playboiconnie"), format(dex.rules().format), logs = o.get("logs", "logs/ladder");
+    if (isPublic && o.get("registered", "no") != "yes") {
+        std::fprintf(stderr, "Showdown's staff must register %s as a bot before it plays in public. Unregistered bots get banned.\n"
+                             "docs/ladder.md explains how to ask. Once they confirmed it, add --registered yes.\n", name.c_str());
+        return 2;
+    }
+    LadderPlan plan;
+    plan.games = std::max(1, o.number("games", 1));
+    plan.parallel = o.number("parallel", 1);
+    plan.pauseSeconds = o.number("pause", isPublic ? 20 : 0);
+    if (plan.parallel < 1 || plan.parallel > 5) throw std::runtime_error("--parallel must be 1 to 5; Showdown allows no more than 5 games at once");
+    // The server allows 12 searches in 3 minutes.
+    if (isPublic && plan.pauseSeconds < 15) throw std::runtime_error("--pause must be at least 15 on the public server");
+
+    ServerAddress server{o.get("host", "localhost"), o.number("port", 8000), false};
+    // These two are only for testing the login against a stand-in on this machine.
+    ServerAddress loginServer{o.get("login-host", ""), o.number("login-port", 443), true};
+    if (!loginServer.host.empty()) server.tls = true;
+    if (isPublic) {
+        server = {"sim3.psim.us", 443, true};
+        loginServer = {"play.pokemonshowdown.com", 443, true};
+    } else if (!isLocal(server.host) || (!loginServer.host.empty() && !isLocal(loginServer.host))) {
+        throw std::runtime_error("only --public yes may leave this machine");
+    }
+
+    const std::string teamSpec = o.get("team", "build");
+    TeamPicker teams(o, sim, sets);
+    teams.prepare(teamSpec);
+    Client::Prove prove;
+    if (!loginServer.host.empty()) {
+        // Kept in memory only, to log in again when the connection breaks.
+        prove = [=, password = askPassword(name)](const std::string& challenge) { return getAssertion(loginServer.host, loginServer.port, name, password, challenge); };
+    }
+    Client client(dex, nullptr, server, name, format, prove);
+    client.login();
+    std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
+    std::signal(SIGINT, onInterrupt);
+    client.onStart = [&](const std::string& room) {
+        if (isPublic) std::printf("watch: https://play.pokemonshowdown.com/%s\n", room.c_str());
+        else std::printf("watch: http://%s:%d/%s\n", server.host.c_str(), server.port, room.c_str());
+        std::fflush(stdout);
+    };
+    Rng rng(o.values.count("seed") ? search.seed : std::random_device{}());
+    int played = 0, wins = 0;
+    plan.nextTeam = [&] { return teams.pick(teamSpec, rng); };
+    plan.nextBot = [&] {
+        search.seed = rng.next();
+        return makeBot(o.get("bot", "search"), sim, sets, search);
+    };
+    plan.stopping = [] { return interrupts > 0; };
+    plan.onFinish = [&](BattleRecord& r) {
+        saveGame(logs, dex, r, {isPublic ? "public ladder" : "local ladder", o.get("bot", "search"), r.opponent, search.milliseconds, ""});
+        played++;
+        wins += r.result == 1;
+        std::printf("game %d: %s in %d turns (%s)", played, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.ending.c_str());
+        if (r.ratingAfter) std::printf(", rating %d, was %d", r.ratingAfter, r.ratingBefore);
+        std::printf(". %d of %d won. Saved in %s\n", wins, played, logs.c_str());
+        std::fflush(stdout);
+    };
+    std::fflush(stdout);
+    client.ladder(plan);
+    return 0;
+}
+
 int main(int argc, char** argv) try {
     if (argc < 2) { std::fputs(kHelp, stdout); return 0; }
     const std::string command = argv[1];
@@ -245,14 +313,20 @@ int main(int argc, char** argv) try {
     if (!ruleset) { std::fputs("unknown format; use gen9ou or gen9championsou\n", stderr); return 2; }
     const Dex dex(o.get("data", "data/" + std::string(ruleset->mod)), *ruleset);
     const Simulator sim(dex);
-    const SetPredictor sets(dex);
+    auto usesLadder = [&](const std::string& way) {
+        if (way != "ladder" && way != "written") throw std::runtime_error("--guess must be ladder or written");
+        return way == "ladder";
+    };
+    const std::string guess = o.get("guess", "ladder");
+    const SetPredictor sets(dex, usesLadder(guess));
+    const SetPredictor theirSets(dex, usesLadder(o.get("vs-guess", guess)));   // for the arena opponent
     if (command == "teams") {
         Rng rng(static_cast<uint64_t>(o.number("seed", 1)));
         for (int i = 0; i < o.number("games", 10); i++) std::printf("%s\n", packTeam(dex, sets.randomTeam(rng)).c_str());
         return 0;
     }
     if (!isLocal(o.get("host", "localhost"))) {
-        std::fputs("This program only connects to a local server. Showdown requires bots to be registered first; see README.md.\n", stderr);
+        std::fputs("This only connects to a local server. For the public one see docs/ladder.md.\n", stderr);
         return 2;
     }
     SearchOptions search;
@@ -261,9 +335,11 @@ int main(int argc, char** argv) try {
     search.worldsPerThread = std::max(1, o.number("worlds", 4));
     search.seed = static_cast<uint64_t>(o.number("seed", 1));
     search.evalScale = o.number("scale", 90);
+    search.teraReserve = o.number("tera", 45);
     search.exploration = o.number("explore", 30) / 100.0;
 
-    if (command == "arena") return arena(o, dex, sim, sets, search);
+    if (command == "ladder") return ladder(o, dex, sim, sets, search);
+    if (command == "arena") return arena(o, dex, sim, sets, theirSets, search);
     if (command == "accept" || command == "challenge") {
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search);
         const std::string name = o.get("name", "playboiconnie"), user = o.get("user", "");
@@ -271,10 +347,14 @@ int main(int argc, char** argv) try {
         const std::string teamSpec = o.get("team", "build");
         TeamPicker teams(o, sim, sets);
         teams.prepare(teamSpec);
-        Client client(dex, *bot, o.get("host", "localhost"), o.number("port", 8000), name, dex.rules().format.data());
+        Client client(dex, bot.get(), {o.get("host", "localhost"), o.number("port", 8000)}, name, dex.rules().format.data());
         client.onStart = [&](const std::string& room) { printAddress(o.get("host", "localhost"), o.number("port", 8000), room); };
         client.login();
         std::printf("logged in as %s\n", name.c_str());
+        const std::string title(dex.rules().title);
+        if (command == "accept")
+            std::printf("Ready. In the browser, find the user %s and challenge it. Choose the format %s first (the page starts\n"
+                        "on Random Battle), and one of your own teams for it.\n", name.c_str(), title.c_str());
         Rng rng(search.seed);
         for (int i = 0; i < o.number("games", 10); i++) {
             client.setTeam(teams.pick(teamSpec, rng));
@@ -282,7 +362,7 @@ int main(int argc, char** argv) try {
             // Some bots miss a challenge that arrives while they are still leaving the last battle.
             if (command == "challenge" && i > 0) std::this_thread::sleep_for(std::chrono::seconds(3));
             const BattleRecord r = command == "accept" ? client.accept(user) : client.challenge(user);
-            saveLog(o.get("logs", ""), r);
+            saveGame(o.get("logs", ""), dex, r, {command, bot->name(), r.opponent, search.milliseconds, ""});
             std::printf("game %d: %s in %d turns, rejected choices: %d, slowest decision %.0f ms\n", i + 1, r.result == 1 ? "win" : r.result == 0 ? "loss" : "tie", r.turns, r.rejected, r.slowestMs);
         }
         return 0;

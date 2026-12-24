@@ -50,20 +50,39 @@ for (const file of fs.readdirSync(teamFolder, {recursive: true}).map(String).fil
 	const team = readExport(fs.readFileSync(path.join(teamFolder, file), 'utf8'));
 	knownTeams.set(speciesKey(team.map(m => m.species)), team);
 }
-function teamsOf(file, log) {
-	const csv = path.join(path.dirname(file), 'battles.csv');
-	if (fs.existsSync(csv)) {
-		const row = fs.readFileSync(csv, 'utf8').split('\n').find(l => l.startsWith(path.basename(file, '.log') + ','));
-		if (row) return [...row.matchAll(/"([^"]*)"/g)].map(m => unpackTeam(m[1]));   // our bot is always player 1 there
+// The battle's line in a file next to the log, or undefined.
+function rowOf(file, table, start) {
+	const from = path.join(path.dirname(file), table);
+	return fs.existsSync(from) ? fs.readFileSync(from, 'utf8').split('\n').find(l => l.startsWith(start)) : undefined;
+}
+// What the bot saved about the battle: which side it was and both teams.
+function savedGame(file) {
+	const row = rowOf(file, 'games.jsonl', `{"battle":"${path.basename(file, '.log')}",`);
+	return row && JSON.parse(row);
+}
+function teamsOf(file, log, game) {
+	if (game) {
+		// On the ladder we never learn the whole opposing team, so show what the battle revealed.
+		const seen = game.opponent_seen.map(m => ({
+			species: nameOf(m.species), item: m.item ? nameOf(m.item) : 'item unknown', ability: m.ability, moves: m.moves.map(nameOf), tera: m.tera,
+		}));
+		const teams = [unpackTeam(game.team), game.opponent_team ? unpackTeam(game.opponent_team) : seen];
+		return game.side === 'p2' ? teams.reverse() : teams;
 	}
+	const row = rowOf(file, 'battles.csv', path.basename(file, '.log') + ',');
+	// The two teams come last. Older folders have only this file, and our bot is player 1 there.
+	if (row) return [...row.matchAll(/"([^"]*)"/g)].slice(-2).map(m => m[1] ? unpackTeam(m[1]) : null);
 	return ['p1', 'p2'].map(side => knownTeams.get(speciesKey([...log.matchAll(new RegExp(`^\\|poke\\|${side}\\|([^,|\\n]+)`, 'gm'))].map(m => m[1]))) || null);
 }
 
 // ---- The log, with the bot's thoughts turned into chat messages.
 
-function forShowdown(log) {
-	const players = [...log.matchAll(/^\|player\|p[12]\|([^|]+)/gm)].map(m => m[1]);
-	const bot = players.find(n => id(n).startsWith('playboiconnie')) || players[0];
+// The names of player 1 and 2. A player who reconnects is announced again, so take the first time.
+const playersOf = log => ['p1', 'p2'].map(side => (log.match(new RegExp(`^\\|player\\|${side}\\|([^|\\n]+)`, 'm')) || [])[1] || side);
+
+function forShowdown(log, game) {
+	const players = playersOf(log);
+	const bot = game ? players[game.side === 'p2' ? 1 : 0] : players.find(n => id(n).startsWith('playboiconnie')) || players[0];
 	const lines = [];
 	for (const line of log.split('\n')) {
 		if (line.startsWith('## ')) {
@@ -77,13 +96,13 @@ function forShowdown(log) {
 }
 
 const battles = files.map(file => {
-	const log = fs.readFileSync(file, 'utf8');
-	const players = [...log.matchAll(/^\|player\|p[12]\|([^|]+)/gm)].map(m => m[1]);
+	const log = fs.readFileSync(file, 'utf8'), game = savedGame(file);
+	const players = playersOf(log);
 	const winner = (log.match(/^\|win\|(.*)$/m) || [])[1];
 	return {
 		name: path.basename(file, '.log'),
 		title: `${players.join(' vs. ')}: ${winner ? winner + ' wins' : 'tie'}, ${(log.match(/^\|turn\|/gm) || []).length} turns`,
-		players, log: simple ? log : forShowdown(log), teams: teamsOf(file, log),
+		players, log: simple ? log : forShowdown(log, game), teams: teamsOf(file, log, game),
 	};
 });
 const template = fs.readFileSync(path.join(__dirname, simple ? 'replay_simple.html' : 'replay_showdown.html'), 'utf8');

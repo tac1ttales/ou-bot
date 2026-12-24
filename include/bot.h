@@ -12,7 +12,10 @@ public:
     virtual std::string name() const = 0;
     // Returns an index into options, which always has at least two entries.
     virtual size_t choose(BattleView& view, const std::vector<BattleView::Option>& options) = 0;
-    std::string lastThought;   // one line on why, for the battle log
+
+    struct Idea { std::string label; double share = 0, winChance = 0.5; };   // share: part of the search spent on it
+    std::string lastThought;       // one line on why, for the battle log
+    std::vector<Idea> lastIdeas;   // the same as numbers, for the saved data
 };
 
 // kind: "search", "maxdamage" or "random"

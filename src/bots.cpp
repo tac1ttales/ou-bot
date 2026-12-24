@@ -58,9 +58,11 @@ public:
         view.rememberSpeeds(view.sampleWorld(sets_, rng_));
 
         lastThought = "searched " + std::to_string(result.iterations) + " positions:";
-        for (size_t i = 0; i < result.actions.size() && i < 4; i++) {
+        for (size_t i = 0; i < result.actions.size(); i++) {
             for (const auto& option : options) {
                 if (!(option.choice == result.actions[i].choice)) continue;
+                lastIdeas.push_back({option.label, result.actions[i].share, result.actions[i].value});
+                if (i >= 4) break;   // the log only shows the best four
                 char text[128];
                 std::snprintf(text, sizeof text, " [%s %.0f%% of visits, win %.0f%%]", option.label.c_str(), 100 * result.actions[i].share, 100 * result.actions[i].value);
                 lastThought += text;

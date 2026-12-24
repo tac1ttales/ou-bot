@@ -14,7 +14,8 @@ compile_commands.json
 !.env.example
 
 # Battle logs and trained models
-logs/
+logs*/
+/data[0-9]*/
 models/
 
 # Local Showdown server

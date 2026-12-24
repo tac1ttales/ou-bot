@@ -56,6 +56,7 @@ inline constexpr std::optional<Nature> find_nature(std::string_view name) {
 struct Rules {
     std::string_view mod;    // Showdown's name for the ruleset's data
     std::string_view format; // the ladder this ruleset is played on
+    std::string_view title;  // how the browser lists it
     int level;
     StatFormula stat_formula;
     int max_training_per_stat; // EVs or stat points
@@ -146,6 +147,7 @@ private:
 inline constexpr Rules kGen9OU{
     .mod = "gen9",
     .format = "gen9ou",
+    .title = "[Gen 9] OU",
     .level = 100,
     .stat_formula = StatFormula::EffortValues,
     .max_training_per_stat = 252,
@@ -164,6 +166,7 @@ inline constexpr Rules kGen9OU{
 inline constexpr Rules kChampionsOU{
     .mod = "champions",
     .format = "gen9championsou",
+    .title = "[Gen 9 Champions] OU",
     .level = 50,
     .stat_formula = StatFormula::StatPoints,
     .max_training_per_stat = 32,

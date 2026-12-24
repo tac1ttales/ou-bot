@@ -27,7 +27,9 @@ The approach here is [still open](decisions/0003-bot-approach.md).
 ## 4. The public ladder
 
 - [ ] Smogon's bot policy is read again, since staff say it may change
+- [x] The bot can [play rated games](ladder.md), tested on a local copy of the public setup
 - [ ] The bot account is registered
+- [ ] The first public game is played and watched
 - [ ] Top 100, then top 25, then #1
 
 On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [research notes](research/existing-bots.md) for how realistic each target looks.

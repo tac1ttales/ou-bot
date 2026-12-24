@@ -12,7 +12,8 @@
 
 // Estimated chance that side 0 wins, between 0 and 1.
 // A lead of one full-health Pokemon (100 points) moves the odds more when scale is small.
-double evaluate(const State& s, double scale = 90);
+// teraReserve: points for still being able to Terastallize.
+double evaluate(const State& s, double scale = 90, double teraReserve = 45);
 
 struct SearchOptions {
     int milliseconds = 1000;    // total thinking time
@@ -21,6 +22,7 @@ struct SearchOptions {
     int iterations = 0;         // per world; when set, replaces the time limit (reproducible)
     double exploration = 0.3;   // UCB constant
     double evalScale = 90;      // see evaluate()
+    double teraReserve = 45;    // see evaluate()
     uint64_t seed = 1;
     std::vector<Choice> rootChoices;   // what the server allows us now; empty = ask the simulator
 };

@@ -15,4 +15,9 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - Tests for damage, rules, the simulator and Champions.
 - A team builder that reads Smogon's usage statistics and makes strong or wacky teams. The bot uses it by default, and `metatool` runs it separately.
 - Tournament teams as a second source for the team builder. This has shown no measurable gain so far.
+- Rated games with `oubot ladder`. The public server stays off unless you turn it on and confirm that the bot is registered.
+- Every game can be saved as data for programs, in `games.jsonl`.
+- `accept` explains why it refuses a challenge.
+- Set guesses based on ladder statistics.
+- The bot saves its Terastallization longer.
 - Sample teams, and guides for the local server and for playing Foul Play.

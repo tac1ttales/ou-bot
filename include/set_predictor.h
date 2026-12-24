@@ -1,11 +1,15 @@
 // Guesses what we cannot see: the opponent's items, moves, EVs and Tera types.
-// Guesses are drawn from Showdown's Battle Factory sets, filtered by what the
-// opponent has already revealed.
+// Guesses are drawn from known sets, filtered by what the opponent has already
+// revealed. When there are ladder statistics for the format, they decide how
+// likely each item, move, Tera type and EV spread is.
 #pragma once
+#include <functional>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "json.h"
 #include "state.h"
 
 // A fully specified Pokemon.
@@ -37,7 +41,8 @@ struct Evidence {
 
 class SetPredictor {
 public:
-    explicit SetPredictor(const Dex& dex);
+    // useLadder = false ignores the ladder statistics, to compare the two ways of guessing.
+    explicit SetPredictor(const Dex& dex, bool useLadder = true);
     // handPickedOnly leaves out sets assembled from usage statistics, which may not be legal together.
     FullSet sample(const Evidence& seen, Rng& rng, bool handPickedOnly = false) const;
     // Complete random team of Battle Factory OU sets, for test opponents.
@@ -54,10 +59,26 @@ private:
         std::string role;
         bool fromOu = false;
     };
+    // How often people on the ladder choose something, from 0 to 1, by id.
+    using Shares = std::map<std::string, double, std::less<>>;
+    struct Spread { std::string nature; std::array<int, 6> evs{}; double share = 0; };
+    struct Ladder {
+        Shares items, abilities, moves, tera;
+        std::vector<Spread> spreads;
+        std::vector<Template> templates;      // written sets that a player might copy
+        std::vector<double> popularity;       // how well each template matches the statistics
+    };
+    void loadLadder(const std::string& dir);
+    FullSet drawFromLadder(const Ladder& ladder, const Evidence& seen, Rng& rng) const;
+    const Ladder* ladderFor(const std::string& species) const;
+
+    static Template readTemplate(const Json& j);
     FullSet draw(const Template& t, const Evidence& seen, Rng& rng) const;
+    FullSet fitSpeed(const Evidence& seen, const std::function<FullSet()>& drawOne) const;
     double fit(const Template& t, const Evidence& seen) const;
 
     const Dex& dex_;
     std::unordered_map<std::string, std::vector<Template>> templates_;
     std::vector<std::string> ouSpecies_;
+    std::unordered_map<std::string, Ladder> ladder_;
 };

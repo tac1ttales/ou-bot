@@ -8,7 +8,7 @@
 
 // Points for one side's position. The numbers are hand-picked: a healthy
 // Pokemon is worth 100, everything else is a fraction of that.
-static double sideScore(const State& s, int side) {
+static double sideScore(const State& s, int side, double teraReserve) {
     const Side& me = s.sides[side];
     double score = 0;
     for (int i = 0; i < 6; i++) {
@@ -54,13 +54,13 @@ static double sideScore(const State& s, int side) {
     if (me.healingWish) score += 20;
     if (me.futureTurns) score -= 14;
     // Keeping Terastallization in reserve has value. Mega Evolution has nothing to wait for.
-    if (!me.gimmickUsed && std::any_of(me.mons.begin(), me.mons.end(), [](const Mon& m) { return m.teraType != Type::None; })) score += 22;
+    if (!me.gimmickUsed && std::any_of(me.mons.begin(), me.mons.end(), [](const Mon& m) { return m.teraType != Type::None; })) score += teraReserve;
     return score;
 }
 
-double evaluate(const State& s, double scale) {
+double evaluate(const State& s, double scale, double teraReserve) {
     if (s.over()) return s.result();
-    return 1.0 / (1.0 + std::exp(-(sideScore(s, 0) - sideScore(s, 1)) / scale));
+    return 1.0 / (1.0 + std::exp(-(sideScore(s, 0, teraReserve) - sideScore(s, 1, teraReserve)) / scale));
 }
 
 // ---------------------------------------------------------------- tree
@@ -84,7 +84,7 @@ struct Node {
 
 class Tree {
 public:
-    Tree(const Simulator& sim, const State& root, const SearchOptions& options) : sim_(sim), root_(root), exploration_(options.exploration), scale_(options.evalScale) {
+    Tree(const Simulator& sim, const State& root, const SearchOptions& options) : sim_(sim), root_(root), exploration_(options.exploration), scale_(options.evalScale), teraReserve_(options.teraReserve) {
         for (Choice c : options.rootChoices) if (allowed_.count < 14) allowed_.add(c);
         nodes_.reserve(20000);
         nodes_.emplace_back();
@@ -96,7 +96,7 @@ public:
         int node = 0;
         double value;
         while (true) {
-            if (s.over() || path_.size() >= 60) { value = evaluate(s, scale_); break; }
+            if (s.over() || path_.size() >= 60) { value = evaluate(s, scale_, teraReserve_); break; }
             // Dice rolls can lead to different legal moves in the same node, so the
             // options are recomputed on every visit ("open loop" search).
             const Choice a = select(nodes_[node], node == 0 && allowed_.count ? allowed_ : sim_.legalChoices(s, 0), 0),
@@ -109,7 +109,7 @@ public:
                 const int created = static_cast<int>(nodes_.size());
                 nodes_[node].children.push_back({key, created});
                 nodes_.emplace_back();
-                value = evaluate(s, scale_);
+                value = evaluate(s, scale_, teraReserve_);
                 break;
             }
             node = next;
@@ -155,7 +155,7 @@ private:
     State root_;
     ChoiceList allowed_;
     double exploration_;
-    double scale_;
+    double scale_, teraReserve_;
     std::vector<Node> nodes_;
     std::vector<Step> path_;
     long iterations_ = 0;

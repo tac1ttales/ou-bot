@@ -141,9 +141,18 @@ with plain `Ctrl+C`: there it means "stop this program", so the bots leave in th
 battle. If you
 arrive late, it plays the turns you missed first.
 
-**Play against the bot.** Start it with `./build/oubot accept`. In the browser choose any
-name that nobody has registered on Showdown, make a Gen 9 OU team in the Teambuilder (or
-import `teams/offense.txt`), click *Find a user*, type `playboiconnie`, and challenge it.
+**Play against the bot.**
+
+1. Start it with `./build/oubot accept` and wait until it says **Ready**. Building its teams takes a
+   minute or two, and until then it is not on the server.
+2. In the browser choose any name that nobody has registered on Showdown, but not the bot's name.
+3. Make a Gen 9 OU team in the Teambuilder, or import `teams/offense.txt`.
+4. Click *Find a user*, type `playboiconnie`, and click *Challenge*.
+5. **Change the format from Random Battle to [Gen 9] OU**, pick your team, and click *Challenge* again.
+
+The bot's window shows every challenge. If it refuses one, it says why there and in the Lobby.
+"Somebody is already using the name" means that another copy of the bot is still running, or that
+you picked its name in the browser.
 
 **Later.** Every saved log can become a page that you open with a double click and step
 through:
@@ -174,7 +183,7 @@ server:  |faint|p2a: Tornadus
 3. The server works out the turn and sends both players the **log** of what happened.
 4. This repeats until one side has no Pokémon left.
 
-`src/client.cpp` holds our half of this conversation. The server's half is documented in
+`src/battle_room.cpp` holds our half of this conversation. The server's half is documented in
 `PROTOCOL.md` and `sim/SIM-PROTOCOL.md` in the server's folder.
 
 ## Five battles at a time, as data
@@ -191,6 +200,8 @@ server:  |faint|p2a: Tornadus
 
 The folder then has one `.log` file per battle, with everything that happened and what the
 bot thought, and `battles.csv` with one line per battle: result, turns, settings, both teams.
+`games.jsonl` has the same battles in full for programs, including every decision;
+[ladder.md](ladder.md#the-data-it-saves) lists what is in it.
 
 What it needs, measured on a 4-core cloud machine (Intel Xeon, 2.1 GHz):
 
