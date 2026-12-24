@@ -1,6 +1,6 @@
 # Champions OU rules
 
-This is Showdown's 6v6 singles format for Pokémon Champions. The choice of format is [still an assumption](decisions/0004-champions-format.md).
+This is Showdown's 6v6 singles format for Pokémon Champions. [Why this format](decisions/0004-champions-format.md).
 
 What the bot needs to know to play `gen9championsou` instead of `gen9ou`.
 The client, battle tracker, simulator and search will be shared with the OU bot. They are

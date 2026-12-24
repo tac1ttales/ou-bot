@@ -8,6 +8,7 @@
 - Created this repository, as private, and set up its documentation.
 
 - Wrote the first C++: [`rules.h`](../../include/rules.h), the numbers that differ between Gen 9 OU and Champions OU. All 6,191 test cases match Showdown's simulator. Two wrong values put in on purpose were both caught.
+- Settled the [Champions format](../decisions/0004-champions-format.md): 6v6 singles, so Champions OU.
 
 ## Learned
 
@@ -22,4 +23,3 @@
 - Record win rates against simple baseline bots.
 - Settle the [approach for the strong bot](../decisions/0003-bot-approach.md).
 - Add Mega Evolution once the shared simulator works.
-- Confirm which [Champions format](../decisions/0004-champions-format.md) to play.
