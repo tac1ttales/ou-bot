@@ -107,6 +107,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `include/settings.h` | the settings it plays with |
 | `src/pace.cpp` | thinking time and the battle clock |
 | `src/set_predictor.cpp` | guesses hidden sets, makes random teams |
+| `src/damage_clues.cpp` | checks guessed sets against the damage seen so far |
 | `src/battle_view.cpp` | follows a real battle from its log |
 | `src/bots.cpp` | the three players: search, maxdamage, random |
 | `src/connection.cpp`, `src/websocket.cpp` | the connection to the server, encrypted or not |

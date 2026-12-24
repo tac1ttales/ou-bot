@@ -7,7 +7,7 @@ each one belongs to, who decides when two disagree, and how a new one is allowed
 
 | Step | Question | Decided by | Features that take part |
 | --- | --- | --- | --- |
-| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses |
+| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, damage clues |
 | 2. Their play | What will they choose? | `SearchOptions::expected`, `theirCareless`, `guide` | human move model, opponent profile, skill estimate |
 | 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
 | 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |

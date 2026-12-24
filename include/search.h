@@ -20,6 +20,8 @@ constexpr int kMaxVersions = 8;    // of one player's team in one search
 
 struct Mastery;
 
+constexpr bool kReadDamage = true;     // --damage
+
 struct SearchOptions {
     int milliseconds = 1000;    // total thinking time
     int threads = 2;
@@ -51,6 +53,7 @@ struct SearchOptions {
     // In this share of the tries, they predict one of our likely choices and pick what is best
     // against it, even when it is worse against the rest.
     double theirBold = 0;
+    bool readDamage = kReadDamage;   // whether our guesses at their sets explain the damage so far, see damage_clues.h
     double followClues = 0;     // how much our guesses at their sets follow their choices
     bool askTheirs = false;     // also report what the opponent could do
     // Makes this bot careless in the same way, to have somebody to test against. 0 = off.
