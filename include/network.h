@@ -33,6 +33,8 @@ public:
 
     // Expected damage as a share of the target's full HP, without boosts, burns and screens.
     struct Hit { float physical = 0, special = 0, quickPhysical = 0, quickSpecial = 0; };   // quick: priority moves only
+    // The same for one move alone. A Pokemon with a Choice item is stuck with the one it used.
+    const Hit& single(int side, int from, int to, bool toTera, int move) const { return singles_[side][from][to][toTera][move]; }
     // tera: 0 as it is without Terastallization, 1 Terastallized
     const Hit& hit(int side, int from, bool fromTera, int to, bool toTera) const { return hits_[side][from][fromTera][to][toTera]; }
     // The part of the facts about a Pokemon that doesn't change.
@@ -43,6 +45,7 @@ public:
 private:
     GamePlan plan_;
     Hit hits_[2][6][2][6][2];
+    Hit singles_[2][6][6][2][4];   // [side][from][to][toTera][move], as the attacker is now
     std::array<float, kMonFacts> facts_[2][6];
     bool heals_[2][6];
 };
@@ -50,7 +53,7 @@ private:
 // What matters about one Pokemon when it attacks or is attacked right now.
 struct Form {
     float physical = 1, special = 1, takesPhysical = 1, takesSpecial = 1, hp = 0;   // compared with normal
-    int speed = 0;
+    int speed = 0, lock = -1;              // lock: the only move it can use, -1 = any
     bool tera = false, mayTera = false;
     bool operator==(const Form&) const = default;
 };
@@ -85,6 +88,7 @@ public:
     Table table{};                         // all zeros: exactly the formula
     Weights formula;                       // the weights it was trained on top of
     double scale = 90;                     // see evaluate()
+    bool knowsLocks = false;               // whether it learned with Form::lock. The first networks did not
 
     static Network load(const std::string& path);
     void save(const std::string& path, const std::string& comment) const;

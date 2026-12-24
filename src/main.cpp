@@ -19,6 +19,7 @@
 #include "learn.h"
 #include "lessons.h"
 #include "login.h"
+#include "move_network.h"
 #include "network.h"
 #include "mastery.h"
 #include "mistakes.h"
@@ -77,9 +78,12 @@ options (defaults in brackets)
   --plan no         forget the long-term plan (see docs/game-plan.md) even when the weights use it [yes]
   --guide N         try what people would do first, learned from replays, with strength N/100;
                     see docs/human-replays.md [30, 0 = off]
+  --moves WHAT      which guide --guide follows: "human" (what strong players do), "on" (a small
+                    neural network that learned from the bot's own long searches) or the file of
+                    another one; see docs/network.md [human]
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
-  --vs-ms, --vs-network, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
+  --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
   --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-guess, --vs-weights, --vs-plan
                     the same settings for the arena opponent
   --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off" [off]
@@ -339,7 +343,7 @@ static void remember(OpponentMemory* memory, const BattleRecord& r) {
     memory->add(r.opponent, std::move(game));
 }
 
-static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, SearchOptions search) {
+static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, const HumanModel& people, SearchOptions search) {
     const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
     const uint64_t seed = static_cast<uint64_t>(o.number("seed", 1));
     std::atomic<int> nextGame{0};
@@ -382,6 +386,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.ownPerson = o.number("vs-person", 0);
                 so.ownBold = o.number("vs-predicts", 0) / 100.0;
                 so.ownTemperature = o.number("vs-temperature", 0) / 100.0;
+                if (o.values.count("vs-moves")) chooseGuide(so, sim, people, o.get("vs-moves", "human"));
                 so.guideWeight = o.number("vs-guide", static_cast<int>(so.guideWeight * 100 + 0.5)) / 100.0;
                 so.exploration = o.number("vs-explore", static_cast<int>(so.exploration * 100 + 0.5)) / 100.0;
                 so.masteries = theirMasteries;
@@ -686,6 +691,7 @@ int main(int argc, char** argv) try {
     if (useHumanGuide(search, sim, people)) {
         if (o.get("people", "yes") == "yes") search.people = [&](const State& s, int side, const ChoiceList& choices, int rating) { return people.chances(sim, s, side, choices, rating); };
         search.guideWeight = o.number("guide", kGuidePercent) / 100.0;
+        chooseGuide(search, sim, people, o.get("moves", "human"));
     } else if (o.number("guide", 0) > 0 || o.number("vs-guide", 0) > 0) {
         throw std::runtime_error("there is no model of how people play this format, so --guide cannot work");
     }
@@ -694,7 +700,7 @@ int main(int argc, char** argv) try {
     if (command == "master") return masterTeams(o, sim, sets, search);
     if (command == "train") return trainBot(o, sim, sets, search);
     if (command == "ladder") return ladder(o, dex, sim, sets, search);
-    if (command == "arena") return arena(o, dex, sim, sets, theirSets, search);
+    if (command == "arena") return arena(o, dex, sim, sets, theirSets, people, search);
     if (command == "accept" || command == "challenge") {
         search.masteries = masteriesFrom(o, search);
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search, paceFrom(o), influencesFrom(o, sim, search));

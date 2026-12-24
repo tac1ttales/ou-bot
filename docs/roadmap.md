@@ -14,7 +14,7 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 
 - [x] Win rates against simple baseline bots are recorded
 - [x] Foul Play runs locally as a stronger opponent
-- [ ] Metamon's Kakuna model runs locally too
+- [x] Metamon's Kakuna model runs locally too
 - [ ] Any two versions of the bot can be compared with one command
 
 ## 3. A bot that is strong
@@ -22,7 +22,7 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 The approach: [keep the search, and learn how it judges positions](decisions/0006-learn-to-judge-positions.md).
 
 - [x] It is ahead of Foul Play in local battles ([67 to 33](experiments/2026-12-24-foul-play-final.md))
-- [ ] It is ahead of Kakuna in local battles
+- [x] It is ahead of Kakuna in local battles ([69 to 31](experiments/2026-12-24-kakuna.md))
 - [x] It [learns from its own games](training.md)
 - [x] It learns from [battles between people](human-replays.md)
 - [ ] The [small neural network](network.md) beats the learned formula, and is switched on

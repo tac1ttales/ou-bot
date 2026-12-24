@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 
+#include "move_network.h"
 #include "network_trainer.h"
 
 static int failures = 0;
@@ -30,6 +31,7 @@ int main(int argc, char** argv) {
 
     Network net;
     net.formula = Weights();
+    net.knowsLocks = true;
     for (size_t i = kFirstFact + kFormulaFacts; i < kWeights; i++) net.formula.points[i] = 0;
     for (const Example& e : examples)      // a new network has nothing to add to the formula
         CHECK(std::abs(net.evaluate(dex, e.state, Matchups(dex, e.state)) - evaluate(dex, e.state, net.formula, net.scale)) < 1e-4);
@@ -81,6 +83,48 @@ int main(int argc, char** argv) {
         CHECK(std::abs(net.evaluate(dex, e.state, matchups) - again.evaluate(dex, e.state, matchups)) < 1e-3);
     }
     std::filesystem::remove(path);
+    // The move network: starts as the human guide, and its slopes are right too.
+    HumanModel people;
+    people.load(dex, root + "/data/human/gen9ou/human_model.txt");
+    MoveNetwork moves;
+    float* moveNumbers = reinterpret_cast<float*>(&moves.table);
+    std::vector<MoveLesson> lessons;
+    for (const Example& e : examples) {
+        const ChoiceList choices = sim.legalChoices(e.state, 0);
+        if (choices.count < 2) continue;
+        const std::vector<double> usual = people.chances(sim, e.state, 0, choices, kStrongRating);
+        MoveLesson lesson{MoveNetwork::ask(sim, people, e.state, 0, choices), {}, false};
+        const std::array<float, 14> chances = moves.answer(lesson.question);
+        for (size_t c = 0; c < usual.size(); c++) CHECK(std::abs(chances[c] - usual[c]) < 1e-4);
+        lesson.share[0] = 0.75f;
+        lesson.share[1] = 0.25f;
+        lessons.push_back(lesson);
+    }
+    CHECK(lessons.size() > 5);
+    for (size_t i = 0; i < MoveNetwork::kNumbers; i++) moveNumbers[i] = static_cast<float>((rng.unit() - 0.5) * 0.3);
+    int close = 0, tried = 0;
+    for (const MoveLesson& lesson : lessons) {
+        MoveNetwork::Table slopes{}, unused{};
+        addMoveSlopes(moves, lesson, 1, slopes);
+        for (int k = 0; k < 40; k++, tried++) {
+            const size_t i = static_cast<size_t>(rng.below(static_cast<int>(MoveNetwork::kNumbers)));
+            const float before = moveNumbers[i], tiny = 0.002f;
+            moveNumbers[i] = before + tiny;
+            const double up = addMoveSlopes(moves, lesson, 1, unused);
+            moveNumbers[i] = before - tiny;
+            const double down = addMoveSlopes(moves, lesson, 1, unused);
+            moveNumbers[i] = before;
+            const double expected = (up - down) / (2 * tiny), found = reinterpret_cast<const float*>(&slopes)[i];
+            close += std::abs(expected - found) <= 0.02 + 0.05 * std::abs(expected);
+        }
+    }
+    CHECK(close >= tried * 98 / 100);
+    moves.save(path, "test");
+    const MoveNetwork movesAgain = MoveNetwork::load(path);
+    for (const MoveLesson& lesson : lessons)
+        for (size_t c = 0; c < static_cast<size_t>(lesson.question.count); c++) CHECK(std::abs(moves.answer(lesson.question)[c] - movesAgain.answer(lesson.question)[c]) < 1e-3);
+    std::filesystem::remove(path);
+
     std::printf(failures ? "%d checks failed\n" : "all network checks passed\n", failures);
     return failures != 0;
 }

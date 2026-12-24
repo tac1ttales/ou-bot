@@ -27,6 +27,7 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - A model of what people do, learned from replays, that tells the search what to look at first (`--guide`).
 - Scouting: the search values moves that reveal the opponent's sets (`--scout`).
 - Off by default: mastered teams and lessons from losses, a profile of the opponent, hiding surprises, extra time on close turns, and a small neural network ([why](docs/experiments/2026-12-24-features-left-off.md)).
+- A second small network that suggests which moves to look at first (`--moves`), off by default.
 - Sample teams, and guides for the local server and for playing Foul Play.
 
 ### Changed

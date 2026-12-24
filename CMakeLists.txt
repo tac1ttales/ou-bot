@@ -13,7 +13,7 @@ find_package(Threads REQUIRED)
 
 add_library(oubot_core STATIC
   src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp
-  src/evaluation.cpp src/network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
+  src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
   src/set_predictor.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/battle_room.cpp
   src/client.cpp src/game_data.cpp src/opponent_memory.cpp
