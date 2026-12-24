@@ -137,6 +137,8 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
   which is too close to call.
 - Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
 - The simulator is simplified. Rare abilities and moves are missing or approximate.
+- It can be too sure of winning near the end of a battle. It lost 3 of the 15 ladder games in which it
+  [said 95% or more](docs/experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost) at least four turns before the end.
 - How good a position is comes from a formula with about 50 numbers. The numbers are learned from
   self-play, but a person chose what the formula looks at.
 

@@ -62,4 +62,4 @@ These are finished, but not in the code here yet.
 
 - A lasting pool of the bot's own teams that improves with small, tested changes
 - Using the opponent's playstyle to guess their sets
-- Finding out why the bot lost [its first ladder games](experiments/2026-12-24-first-ladder-games.md)
+- Two fixes for [what went wrong in the lost ladder games](experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost), such as being too sure of winning near the end

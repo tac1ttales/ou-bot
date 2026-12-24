@@ -8,6 +8,7 @@
 - Finished [damage clues](../damage-clues.md): the bot learns about hidden sets from how hard hits land.
 - Finished a team builder that [knows playstyles](../experiments/2026-12-24-playstyles.md). It comes with the next version.
 - Wrote a page with [every idea and how it did](../ideas.md).
+- Looked into [why seven ladder games were lost](../experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost). The clearest pattern: the bot is too sure of winning near the end.
 
 ## Problems
 
@@ -25,6 +26,6 @@
 
 ## Next
 
-- Find out why seven ladder games were lost.
+- Test two fixes for the lost ladder games.
 - Put the finished parts together and test the whole new version.
 - Let anyone challenge the bot to an unrated game.
