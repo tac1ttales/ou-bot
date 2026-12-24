@@ -54,8 +54,16 @@ The bot then builds its teams, searches, and prints an address where you can wat
 
 - **Ctrl+C once** stops searching, finishes the running games, then ends.
 - **Ctrl+C twice** ends at once. The bot then loses its running games on time.
-- If the connection breaks, it reconnects and continues the battle.
-- If Showdown refuses a search, the program shows the reason and stops searching.
+- If the connection breaks, it reconnects and continues the battle. It keeps trying for two hours.
+  A connection can also go dead without closing, for example when the laptop sleeps. The bot pings the server
+  when it is quiet, so it notices that within about a minute of waking up.
+- When nothing happens for five minutes, it prints a line such as `17:05 still running: 19 of 30 games
+  started`, with how long it has been searching. If such lines stop, something is wrong.
+- Keep the laptop plugged in and stop it from sleeping while the bot plays. A battle continues without
+  you while it sleeps, and is lost when your clock runs out.
+- If Showdown refuses a search, the program shows the reason and tries again a minute later. After three
+  refusals it stops searching. "Too many searches" and a restarting server don't count.
+- If Showdown drops a search without starting a battle, the bot searches again.
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -71,6 +79,26 @@ other's thinking, so five games take longer per turn, but each choice still gets
 When one game runs short of time, all of them think shorter until it has caught up. We found out why
 that is needed on 2026-12-24: with five games between stall teams, one lost on time at turn 222,
 because it waited for four games that still had plenty.
+
+## Challenge one account
+
+`challenge --public yes` plays unrated games against an account you name, instead of searching. It
+needs the same registration, encryption library and password as the ladder:
+
+```
+./build/oubot challenge --public yes --registered yes --user THEIR_NAME --games 1
+```
+
+Only challenge accounts whose owner said that challenges are welcome. For example, the author of
+the bot Pokérus wrote that `fluttermanemain` is
+[open to challenges from time to time](https://www.smogon.com/forums/threads/pokerus-selfplay-teambuilder-bot-reached-1-on-gen9-ou-ladder.3790884/).
+
+- The account must be online. If it is offline, blocks challenges, says no, or doesn't answer within
+  two minutes, the program tells you, takes the challenge back and stops. It doesn't keep asking.
+- It plays one game at a time, with the ladder's thinking time, battle clock and reconnecting.
+- The bot must not be logged in twice, so stop a running ladder session first (Ctrl+C once).
+- `--games`, `--pause`, `--ms`, `--logs` and `--memory` work as in the table above. The games are saved in
+  `logs/ladder` too, with the source `public challenge`. Your rating doesn't change.
 
 ## The data it saves
 

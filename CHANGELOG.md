@@ -6,6 +6,7 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Added
 
+- A page with [every idea and how it did](docs/ideas.md).
 - Project documentation: README, roadmap, devlog, decision records, experiment template and research notes.
 - `include/rules.h`: stats, PP, shown HP percentages and status odds for Gen 9 OU and Champions OU, with a test against Showdown's simulator.
 - The first playable bot: Monte Carlo tree search, a battle simulator, a damage calculator, opponent set prediction and a Showdown client, all in C++.
@@ -30,6 +31,7 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - Off by default: mastered teams and lessons from losses, a profile of the opponent, hiding surprises, extra time on close turns, and a small neural network ([why](docs/experiments/2026-12-24-features-left-off.md)).
 - A second small network that suggests which moves to look at first (`--moves`), off by default.
 - Sample teams, and guides for the local server and for playing Foul Play.
+- `oubot challenge --public yes --user NAME` plays unrated games against one account on the public server ([ladder.md](docs/ladder.md)).
 - Saved ladder games say whether the opponent was a registered bot (`opponent_bot`).
 
 ### Changed
@@ -39,5 +41,6 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- `ladder` could stop playing without a word: when the server dropped its search, or when the connection went dead without closing. It now notices both, and says every five minutes that it is still running.
 - On a busy computer, a guess at the opponent's team could get no thinking time at all. If that happened to every guess, the bot picked its first legal choice.
 - With five ladder games at once, a very long game could lose on time while the others were still thinking. Now all games hurry when one is short of time.

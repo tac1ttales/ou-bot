@@ -33,7 +33,7 @@ static const char* const kHelp = R"(usage: oubot <command> [options]
 commands
   arena       play two bots against each other on a local server
   accept      log in and accept challenges, so you can play the bot in a browser
-  challenge   log in and challenge --user
+  challenge   log in and challenge --user; for a public bot see docs/ladder.md
   train       play nonstop to improve how the bot judges positions; see docs/training.md
   master      practice a lot with single teams, to play them better; see docs/mastery.md
   ladder      search for rated games; see docs/ladder.md
@@ -145,7 +145,9 @@ ladder options
   --games N         rated games to play [1]
   --parallel N      games at the same time, at most 5 [1]
   --pause N         seconds between two searches [20 in public, 0 locally]
-  --public yes      play on the public server instead of a local one [no]
+  --status N        seconds without news before it says that it is still running [300]
+  --public yes      play on the public server instead of a local one [no]. Also works for
+                    challenge, which then uses the ladder's defaults and options
   --registered yes  confirms that Showdown's staff registered --name as a bot;
                     --public refuses to run without it
 )";
@@ -187,7 +189,7 @@ static std::vector<std::shared_ptr<Influence>> influencesFrom(const Options& o, 
 }
 
 // Showdown requires bots to be registered before they play on the public server, so
-// everything except "ladder --public yes" only talks to this machine or network.
+// everything except "--public yes" (ladder and challenge) only talks to this machine or network.
 static bool isLocal(const std::string& host) {
     return host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0 || host.rfind("192.168.", 0) == 0 || host.rfind("10.", 0) == 0;
 }
@@ -466,7 +468,8 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
 static volatile std::sig_atomic_t interrupts = 0;
 static void onInterrupt(int) { interrupts = interrupts + 1; if (interrupts > 1) std::_Exit(130); }
 
-static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
+// rival: an account to challenge to unrated games. "" searches for rated ones.
+static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search, const std::string& rival = "") {
     const bool isPublic = o.get("public", "no") == "yes";
     const std::string name = o.get("name", "playboiconnie"), format(dex.rules().format), logs = o.get("logs", "logs/ladder");
     if (isPublic && o.get("registered", "no") != "yes") {
@@ -478,6 +481,10 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     plan.games = std::max(1, o.number("games", 1));
     plan.parallel = o.number("parallel", 1);
     plan.pauseSeconds = o.number("pause", isPublic ? 20 : 0);
+    plan.opponent = rival;
+    plan.statusSeconds = std::max(1, o.number("status", 300));
+    if (!rival.empty() && plan.parallel != 1) throw std::runtime_error("challenge plays one game at a time, so leave out --parallel");
+    if (!rival.empty() && rival.find_first_of(",|\n") != std::string::npos) throw std::runtime_error("--user must be one account name");
     if (plan.parallel < 1 || plan.parallel > 5) throw std::runtime_error("--parallel must be 1 to 5; Showdown allows no more than 5 games at once");
     // The server allows 12 searches in 3 minutes.
     if (isPublic && plan.pauseSeconds < 15) throw std::runtime_error("--pause must be at least 15 on the public server");
@@ -517,7 +524,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     };
     Rng rng(o.values.count("seed") ? search.seed : std::random_device{}());
     int played = 0, wins = 0;
-    plan.nextTeam = [&] { return teams.pickFor("", teamSpec, rng, memory.get()); };
+    plan.nextTeam = [&] { return teams.pickFor(rival, teamSpec, rng, memory.get()); };
     const auto clocks = std::make_shared<SharedClock>();
     plan.nextBot = [&, clocks] {
         search.seed = rng.next();
@@ -529,7 +536,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     };
     plan.stopping = [] { return interrupts > 0; };
     plan.onFinish = [&](BattleRecord& r) {
-        saveGame(logs, dex, r, {isPublic ? "public ladder" : "local ladder", o.get("bot", "search"), r.opponent, search.milliseconds, ""});
+        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (rival.empty() ? "ladder" : "challenge"), o.get("bot", "search"), r.opponent, search.milliseconds, ""});
         remember(memory.get(), r);
         played++;
         wins += r.result == 1;
@@ -673,7 +680,10 @@ int main(int argc, char** argv) try {
     const bool forReal = command == "accept" || command == "challenge" || command == "ladder";
     const int half = std::max(2, static_cast<int>(std::thread::hardware_concurrency()) / 2);
     // The ladder's battle clock gives back 10 seconds per turn, so one game at a time can use most of that.
-    const int patient = command == "ladder" ? std::max(3000, 8000 / std::max(1, o.number("parallel", 1))) : 3000;
+    // --login-host only tests the public login on this machine.
+    const bool publicWay = o.get("public", "no") == "yes" || o.values.count("login-host") > 0;
+    if (publicWay && command != "ladder" && command != "challenge") throw std::runtime_error("--public yes only works with ladder and challenge");
+    const int patient = command == "ladder" || publicWay ? std::max(3000, 8000 / std::max(1, o.number("parallel", 1))) : 3000;
     search.milliseconds = o.number("ms", forReal ? patient : 500);
     search.threads = std::max(1, o.number("threads", forReal ? half : 2));
     search.worldsPerThread = std::max(1, o.number("worlds", 4));
@@ -705,6 +715,10 @@ int main(int argc, char** argv) try {
     if (command == "master") return masterTeams(o, sim, sets, search);
     if (command == "train") return trainBot(o, sim, sets, search);
     if (command == "ladder") return ladder(o, dex, sim, sets, search);
+    if (command == "challenge" && publicWay) {
+        if (o.get("user", "").empty()) { std::fputs("challenge needs --user NAME\n", stderr); return 2; }
+        return ladder(o, dex, sim, sets, search, o.get("user", ""));
+    }
     if (command == "arena") return arena(o, dex, sim, sets, theirSets, people, search);
     if (command == "accept" || command == "challenge") {
         search.masteries = masteriesFrom(o, search);

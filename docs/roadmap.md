@@ -32,9 +32,9 @@ The approach: [keep the search, and learn how it judges positions](decisions/000
 ## 4. The public ladder
 
 - [ ] Smogon's bot policy is read again, since staff say it may change
-- [x] The bot can [play rated games](ladder.md), tested on a local copy of the public setup
-- [ ] The bot account is registered
-- [ ] The first public game is played and watched
+- [x] The bot can [play rated games](ladder.md), first on a local copy of the public setup, then in public
+- [x] The bot account is registered
+- [x] The [first public games](experiments/2026-12-24-first-ladder-games.md) are played: 24 won, 7 lost
 - [ ] Top 100, then top 25, then #1
 
 On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [research notes](research/existing-bots.md) for how realistic each target looks.

@@ -15,6 +15,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | Research on existing bots | First pass done, see [existing bots](docs/research/existing-bots.md) |
 | C++ bot that finishes local OU battles | Done |
 | Win rates against simple bots | Done |
+| Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md) |
 | Battles against Foul Play, a strong open bot | Ahead: 67 won and 33 lost with the newest version tested |
 | Battles against Kakuna, a large neural network | Ahead: 69 won and 31 lost |
 | Learns from its own games | Done, see [training](docs/training.md) |
@@ -46,7 +47,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-The newest version is ahead of Foul Play: it won 67%, with a likely range (95%) of 57% to 75%. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 69%, with a likely range of 59% to 77%. The results against the weaker bots, and all the Champions ones, come from versions before learning. None of this shows how the bot does against people.
+The newest version is ahead of Foul Play: it won 67%, with a likely range (95%) of 57% to 75%. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 69%, with a likely range of 59% to 77%. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people.
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -135,7 +136,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
   which is too close to call.
 - Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
 - The simulator is simplified. Rare abilities and moves are missing or approximate.
-- Damage taken is not yet used to narrow down the opponent's set.
+- Damage taken is not yet used to narrow down the opponent's set. [That is finished](docs/damage-clues.md) and comes with the next version.
 - How good a position is comes from a formula with about 50 numbers. The numbers are learned from
   self-play, but a person chose what the formula looks at.
 
@@ -143,6 +144,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 
 | Document | What it answers |
 | --- | --- |
+| [Every idea and how it did](docs/ideas.md) | What helped, and what didn't? |
 | [Roadmap](docs/roadmap.md) | What comes next, and how do we know a step is done? |
 | [Devlog](docs/devlog/README.md) | What happened, and when? |
 | [Decisions](docs/decisions/README.md) | Why was it built this way? |
@@ -162,7 +164,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 
 ## Playing fair
 
-Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder --public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
+Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder` or `challenge` with `--public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
 
 The [advisor](docs/advisor.md) is for unrated games against a friend who knows about it and agrees. It is never for the ladder, tournaments or strangers. It only reads text that you paste, and has no connection to Showdown.
 

@@ -14,6 +14,7 @@ Where things go, so that new files end up in the right place.
 ├── teams/              OU teams, in Showdown's export format
 ├── scripts/            helpers that export data, make test cases and build replays
 └── docs/
+    ├── ideas.md        every idea we tried, and its result
     ├── roadmap.md      milestones and what "done" means
     ├── devlog/         dated entries on what happened
     ├── decisions/      one file for each big choice, and why

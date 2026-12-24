@@ -4,6 +4,9 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-24 | [How did the first public ladder games go?](2026-12-24-first-ladder-games.md) | 24 won, 7 lost, rating 1000 to 1379. Games played to the end: 7 to 7 |
+| 2026-12-24 | [Does learning their sets from damage help?](2026-12-24-damage-clues.md) | Much better guesses, and a small gain: 766 won, 672 lost, 2 tied |
+| 2026-12-24 | [Do teams get better when the builder knows about playstyles?](2026-12-24-playstyles.md) | Probably a little: 538 of 1,000 against the teams from before |
 | 2026-12-24 | [Should the bot rely on strong teams?](2026-12-24-strong-teams.md) | Yes: 293 of 500 against the old mix with wacky teams. No wacky team was good enough in five builds |
 | 2026-12-24 | [How does the bot do against Metamon's Kakuna?](2026-12-24-kakuna.md) | Ahead: 69 won, 31 lost |
 | 2026-12-24 | [Can the bot learn by itself which moves to think about first?](2026-12-24-move-network.md) | About as well as from people: 1,521 won, 1,471 lost |

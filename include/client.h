@@ -16,7 +16,10 @@ struct ServerAddress {
 struct LadderPlan {
     int games = 1;
     int parallel = 1;             // battles at the same time
-    int pauseSeconds = 0;         // at least this long between two searches
+    int pauseSeconds = 0;         // at least this long between two searches or challenges
+    std::string opponent;         // challenge this account instead of searching; "" = search
+    int answerSeconds = 120;      // how long the opponent may take to answer a challenge
+    int statusSeconds = 300;      // say what is going on when nothing else was printed for this long
     std::function<std::vector<FullSet>()> nextTeam;
     std::function<std::unique_ptr<Bot>()> nextBot;
     std::function<bool()> stopping;                    // true: start no more games
@@ -36,7 +39,8 @@ public:
     // Each plays exactly one battle.
     BattleRecord challenge(const std::string& opponent);
     BattleRecord accept(const std::string& opponent);   // "" accepts anyone
-    // Searches for rated games until the plan is done, reconnecting when needed.
+    // Plays the games of the plan, reconnecting when needed: rated ones against whoever the
+    // server finds, or unrated ones against the opponent that the plan names.
     void ladder(const LadderPlan& plan);
 
     int patience = 0;   // give up when no battle begins within this many seconds; 0 = never
@@ -51,7 +55,7 @@ private:
     BattleRecord play(const std::string& target, bool sendsChallenge);
     void answerChallenge(const std::string& from, const std::string& challenge, const std::string& target, bool busy);
     void connect();
-    std::string next();                              // next server message
+    std::string next() { return socket_->receive(); }   // next server message
     void send(const std::string& text) { socket_->send(text); }
 
     const Dex& dex_;

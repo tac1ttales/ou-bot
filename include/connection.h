@@ -18,7 +18,7 @@ public:
     Connection& operator=(const Connection&) = delete;
 
     void write(const std::string& data);            // sends everything or throws
-    bool readExact(char* data, size_t size);        // false when the connection closed
+    bool readExact(char* data, size_t size);        // false when the connection closed or stalled halfway
     bool ready(int milliseconds);                   // is there something to read? waits at most this long
 
 private:
