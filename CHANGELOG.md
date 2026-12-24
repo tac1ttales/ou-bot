@@ -28,6 +28,7 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 - A model of what people do, learned from replays, that tells the search what to look at first (`--guide`).
 - Scouting: the search values moves that reveal the opponent's sets (`--scout`).
 - Off by default: mastered teams and lessons from losses, a profile of the opponent, hiding surprises, extra time on close turns, and a small neural network ([why](docs/experiments/2026-12-24-features-left-off.md)).
+- Damage clues: the bot compares every hit with what each guessed set would do or take, and keeps the guesses that fit ([damage-clues.md](docs/damage-clues.md)).
 - A second small network that suggests which moves to look at first (`--moves`), off by default.
 - Sample teams, and guides for the local server and for playing Foul Play.
 - Saved ladder games say whether the opponent was a registered bot (`opponent_bot`).
@@ -39,5 +40,7 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- Plates, such as Earth Plate, now raise damage in the bot's calculations. It used to ignore them.
+- After Roost, the bot knows for the rest of that turn that a Flying type can be hit by Ground moves.
 - On a busy computer, a guess at the opponent's team could get no thinking time at all. If that happened to every guess, the bot picked its first legal choice.
 - With five ladder games at once, a very long game could lose on time while the others were still thinking. Now all games hurry when one is short of time.

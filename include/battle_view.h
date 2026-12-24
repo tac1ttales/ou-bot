@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "damage_clues.h"
 #include "json.h"
 #include "play_reader.h"
 #include "set_predictor.h"
@@ -26,6 +27,9 @@ struct SeenMon {
     std::map<std::string, int> ppUsed;
     std::vector<Type> tempTypes;
     std::vector<std::string> movesThisStay;
+    double hpSlack = 0;           // how far the shown HP can be off; the server rounds theirs to whole percents
+    std::vector<DamageClue> clues;       // hits that say something about its set
+    std::vector<FullSet> likelySets;     // sets that explain those hits, from studyDamage
 };
 
 struct SideView {
@@ -86,6 +90,10 @@ public:
     struct Option { Choice choice; std::string command, label; };
     std::vector<Option> options() const;
 
+    // Works out which sets explain the damage so far. sampleWorld then draws from those, until
+    // the next line of the battle arrives. Call it once before each search.
+    void studyDamage(const SetPredictor& sets, Rng& rng);
+
     // One complete battle that fits everything seen so far; we are side 0.
     State sampleWorld(const SetPredictor& sets, Rng& rng) const;
 
@@ -113,6 +121,7 @@ private:
     void onStart(const std::vector<std::string>& p);
     void onEnd(const std::vector<std::string>& p);
     void readSource(const std::vector<std::string>& p);
+    void noteDamage(int target, double before);
     void endOfTurn();
     void checkBoots();
     void inferSpeed(int side, const std::string& moveId);
@@ -139,5 +148,8 @@ private:
     std::array<int, 2> rockCheck_{-1, -1};   // slot of each side that should take Stealth Rock damage
 
     struct SpeedNote { bool valid = false; int mine = 0; double theirFactor = 1; std::string myMon, theirMon; } note_;
+    // The attack that is landing right now, so that we know what caused the damage.
+    struct Strike { int side = -1, move = -1, hits = 0; bool crit = false; } strike_;
+    bool studied_ = false;                   // likelySets are up to date
     struct FirstMove { int side = -1, priority = 0; } firstMove_;
 };

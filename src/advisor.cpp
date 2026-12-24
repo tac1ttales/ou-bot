@@ -249,6 +249,7 @@ Advice Advisor::advise() {
     SearchOptions o = options_;
     o.seed = rng_.next();
     for (const auto& option : choices) o.rootChoices.push_back(option.choice);
+    if (options_.readDamage) view_->studyDamage(sets_, rng_);
     const SearchResult result = search(sim_, [&](Rng& rng) { return view_->sampleWorld(sets_, rng); }, o);
     for (const ActionResult& action : result.actions)
         for (const auto& option : choices)

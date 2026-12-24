@@ -74,6 +74,14 @@ Ability abilityFromId(std::string_view id) {
 }
 Item itemFromId(std::string_view id) {
     if (id.empty()) return Item::None;
+    // A Plate does the same for its type as the older item, for example Earth Plate and Soft Sand.
+    static const std::unordered_map<std::string_view, Item> plates = {
+        {"flameplate", Item::charcoal}, {"splashplate", Item::mysticwater}, {"zapplate", Item::magnet}, {"meadowplate", Item::miracleseed},
+        {"icicleplate", Item::nevermeltice}, {"fistplate", Item::blackbelt}, {"toxicplate", Item::poisonbarb}, {"earthplate", Item::softsand},
+        {"skyplate", Item::sharpbeak}, {"mindplate", Item::twistedspoon}, {"insectplate", Item::silverpowder}, {"stoneplate", Item::hardstone},
+        {"spookyplate", Item::spelltag}, {"dracoplate", Item::dragonfang}, {"dreadplate", Item::blackglasses}, {"ironplate", Item::metalcoat},
+        {"pixieplate", Item::fairyfeather}};
+    if (const auto plate = plates.find(id); plate != plates.end()) return plate->second;
     return lookup(kItemIds, id, Item::Other);
 }
 const char* abilityId(Ability a) { return a == Ability::static_ ? "static" : kAbilityIds[int(a)]; }

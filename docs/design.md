@@ -7,7 +7,7 @@ each one belongs to, who decides when two disagree, and how a new one is allowed
 
 | Step | Question | Decided by | Features that take part |
 | --- | --- | --- | --- |
-| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses |
+| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, damage clues |
 | 2. Their play | What will they choose? | `SearchOptions::expected`, `theirCareless`, `guide` | human move model, opponent profile, skill estimate |
 | 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
 | 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |
@@ -43,6 +43,7 @@ Information only flows down this table. A later step never changes an earlier on
 | Learned weights with the long-term plan | `--weights`, `--plan` | on | 505 won, 394 lost, 1 tied on the server |
 | Human replays guide the search | `--guide` | 30 | about 54% of 1,900 games |
 | Scouting | `--scout` | 8 | 755 to 612 and 4 ties on the server (55%), listed first in about half of the games |
+| Set guesses that explain the damage | `--damage` | on | 766 to 672 and 2 ties on the server (53%) |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
 | Strong teams, a wacky one only when exceptional | `--style` | best | 293 of 500 against half strong, half wacky ([experiment](experiments/2026-12-24-strong-teams.md)) |
 | Hiding our surprises | `--hide` | off | no gain: 253 to 257 with sample teams, 250 to 282 with wacky teams |

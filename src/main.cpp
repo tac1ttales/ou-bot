@@ -62,6 +62,7 @@ options (defaults in brackets)
                     0 = off [0]
   --hide N          keep our surprises: also search N other sets that our team could have, so that
                     the opponent can't plan for what they haven't seen; 0 = off, at most 7 [0]
+  --damage yes|no   guess the opponent's sets from the damage they deal and take [yes]
   --scout N         look for moves that show the opponent's sets: search N possible teams of
                     theirs together instead of one by one; 0 = off, at most 8 [8]
   --scout-trees N   how many of those searches to make, one after the other [1]
@@ -84,7 +85,7 @@ options (defaults in brackets)
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
   --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
-  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-guess, --vs-weights, --vs-plan
+  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-guess, --vs-weights, --vs-plan
                     the same settings for the arena opponent
   --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off" [off]
   --lessons FILE    study every lost battle, keep the lessons in this file, and use those about
@@ -384,6 +385,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.truthTries = o.number("vs-truth", static_cast<int>(so.truthTries * 100 + 0.5)) / 100.0;
                 so.theirBold = o.number("vs-bold", static_cast<int>(so.theirBold * 100 + 0.5)) / 100.0;
                 so.followClues = o.number("vs-clues", static_cast<int>(so.followClues * 100 + 0.5)) / 100.0;
+                so.readDamage = o.get("vs-damage", so.readDamage ? "yes" : "no") == "yes";
                 so.ownPerson = o.number("vs-person", 0);
                 so.ownBold = o.number("vs-predicts", 0) / 100.0;
                 so.ownTemperature = o.number("vs-temperature", 0) / 100.0;
@@ -692,6 +694,7 @@ int main(int argc, char** argv) try {
     search.truthTries = o.number("truth", 50) / 100.0;
     search.theirBold = o.number("bold", 0) / 100.0;
     search.followClues = o.number("clues", 0) / 100.0;
+    search.readDamage = o.get("damage", kReadDamage ? "yes" : "no") == "yes";
     HumanModel people;
     if (useHumanGuide(search, sim, people)) {
         if (o.get("people", "yes") == "yes") search.people = [&](const State& s, int side, const ChoiceList& choices, int rating) { return people.chances(sim, s, side, choices, rating); };
