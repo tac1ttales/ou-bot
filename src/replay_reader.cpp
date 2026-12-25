@@ -158,6 +158,7 @@ Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::string& j
             }
         out.turns.push_back(std::move(t));
     }
+    for (int s = 0; s < 2; s++) out.plays[s] = view.playOf(s);
     return out;
 }
 

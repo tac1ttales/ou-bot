@@ -1,0 +1,62 @@
+Scizor @ Heavy-Duty Boots
+Ability: Technician
+Tera Type: Steel
+EVs: 248 HP / 252 Atk / 8 SpD
+Adamant Nature
+- Bullet Punch
+- U-turn
+- Knock Off
+- Defog
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Landorus-Therian @ Rocky Helmet
+Ability: Intimidate
+Tera Type: Ghost
+EVs: 248 HP / 8 Def / 252 Spe
+Timid Nature
+- Earth Power
+- Rock Tomb
+- Stealth Rock
+- U-turn
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+- Ice Beam
+
+Pecharunt @ Heavy-Duty Boots
+Ability: Poison Puppeteer
+Tera Type: Dark
+EVs: 252 HP / 216 Def / 40 Spe
+Bold Nature
+IVs: 0 Atk
+- Foul Play
+- Malignant Chain
+- Parting Shot
+- Recover
+

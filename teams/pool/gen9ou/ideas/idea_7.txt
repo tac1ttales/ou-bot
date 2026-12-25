@@ -1,32 +1,22 @@
-Primarina @ Assault Vest
-Ability: Torrent
-Tera Type: Poison
-EVs: 252 HP / 208 SpA / 48 SpD
+Araquanid @ Custap Berry
+Ability: Water Bubble
+Tera Type: Ghost
+EVs: 252 HP / 40 Def / 216 SpA
 Modest Nature
-- Moonblast
-- Psychic Noise
+- Sticky Web
 - Surf
-- Flip Turn
+- Endeavor
+- Lunge
 
-Darkrai @ Choice Specs
-Ability: Bad Dreams
-Tera Type: Poison
-EVs: 4 Def / 252 SpA / 252 Spe
-Timid Nature
-- Dark Pulse
-- Sludge Bomb
-- Focus Blast
-- Ice Beam
-
-Zapdos @ Heavy-Duty Boots
-Ability: Static
-Tera Type: Grass
-EVs: 248 HP / 252 Def / 8 SpA
-Bold Nature
-- Hurricane
-- Discharge
-- U-turn
-- Roost
+Iron Treads @ Air Balloon
+Ability: Quark Drive
+Tera Type: Ghost
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Stealth Rock
+- Earthquake
+- Ice Spinner
+- Rapid Spin
 
 Slither Wing @ Assault Vest
 Ability: Protosynthesis
@@ -38,23 +28,33 @@ Adamant Nature
 - U-turn
 - Flare Blitz
 
-Keldeo @ Choice Specs
-Ability: Justified
-Tera Type: Water
-EVs: 252 SpA / 4 SpD / 252 Spe
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 4 Def / 252 SpA / 252 Spe
 Timid Nature
-- Surf
-- Secret Sword
-- Vacuum Wave
-- Flip Turn
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+- Ice Beam
 
-Mimikyu @ Life Orb
-Ability: Disguise
-Tera Type: Ghost
-EVs: 252 Atk / 4 SpD / 252 Spe
-Jolly Nature
-- Swords Dance
-- Play Rough
-- Shadow Claw
-- Shadow Sneak
+Gardevoir @ Assault Vest
+Ability: Trace
+Tera Type: Water
+EVs: 252 HP / 152 SpA / 104 Spe
+Modest Nature
+- Moonblast
+- Psyshock
+- Mystical Fire
+- Vacuum Wave
+
+Primarina @ Choice Specs
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
 

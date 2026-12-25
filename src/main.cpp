@@ -11,6 +11,7 @@
 #include <map>
 #include <mutex>
 #include <random>
+#include <set>
 #include <thread>
 
 #include "client.h"
@@ -21,10 +22,12 @@
 #include "login.h"
 #include "move_network.h"
 #include "network.h"
+#include "masters.h"
 #include "mastery.h"
 #include "mistakes.h"
 #include "own_teams.h"
 #include "settings.h"
+#include "synergy.h"
 #include "team_pool.h"
 #include "teams.h"
 #include "trainer.h"
@@ -39,6 +42,7 @@ commands
   challenge   log in and challenge --user; for a public bot see docs/ladder.md
   train       play nonstop to improve how the bot judges positions; see docs/training.md
   master      practice a lot with single teams, to play them better; see docs/mastery.md
+  masters     choose the master teams and keep them up to date; see docs/masters.md
   grow        improve the bot's own pool of teams, for as long as you let it; see docs/meta-teams.md
   ladder      search for rated games; see docs/ladder.md
   version     print which version this is
@@ -61,6 +65,12 @@ options (defaults in brackets)
   --careless N      expect the opponent to choose as carelessly as they did so far, in up
                     to N% of the search; 0 = always expect their best choice, but still note how they play [0]
   --people no       leave out what people usually do from that expectation [yes]
+  --reply N         in N% of the search, expect the opponent to do now what people do, learned from
+                    replays, and what this player did before; takes the place of --careless; see
+                    docs/predicting-opponents.md [0 = off]
+  --reply-trial N   for ladder and the public ways to play: use that prediction in a random N% of the
+                    games and not in the others, to find out whether it wins more; games.jsonl says
+                    which games used it, and scripts/reply_trial.js counts them [0 = off]
   --bold N          expect bold predictions as often as they made them so far; N scales that
                     share in percent, 0 = off [0]
   --clues N         let their choices change our guesses at their sets, with strength N/100;
@@ -95,22 +105,27 @@ options (defaults in brackets)
                     another one; see docs/network.md [human]
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
-  --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
+  --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-reply, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
   --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-frameworks, --vs-guess, --vs-weights, --vs-plan, --vs-late, --vs-playout
                     the same settings for the arena opponent
-  --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off" [off]
+  --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off"
+                    [the master teams bring theirs, otherwise off]
   --lessons FILE    study every lost battle, keep the lessons in this file, and use those about
                     practiced teams the next time it starts; "off" = don't. See docs/lessons.md [off]
   --vs-mastery, --vs-lessons   the same for the arena opponent [as ours]
   --worlds N        sampled opponent teams per thread [4]
   --parallel N      arena battles at the same time [1]
-  --team WHAT       our team: "build" (the bot makes new ones), a team file, a folder
-                    of team files, or "random" sets [the bot's pool in teams/pool, or build]
+  --team WHAT       our team: "build" (the bot makes new ones), "masters" (the master teams, with
+                    what it learned about them), a team file, a folder of team files, or
+                    "random" sets [the masters, or the bot's pool in teams/pool, or build]
   --vs-team WHAT    the same for the arena opponent [random]
   --pool DIR        grow: where the bot's own teams are kept [teams/pool/<format>]
   --size N          grow: teams in the pool [8]
   --changes N       grow: changed or new teams to try per round [16]
+  --versions yes    grow: only look for other sets for the teams we have [no: every fourth round]
   --invent yes      grow: only look for original teams [no: every fourth round]
+  --playstyle NAME  grow: only look for teams of one playstyle: sun, rain, sand, snow, trickroom,
+                    hyperoffense, bulkyoffense, balance or stall
   --style NAME      what to build: best (strong teams, plus a wacky one only when it clearly
                     beats them all), strong, wacky or mix (half of each) [best]
   --build-count N   how many teams to build; each battle uses one of them [6]
@@ -157,6 +172,16 @@ master options
   --study N         turning points to study in each lost game, 0 = none [3]
   --cores N         as for train
 
+masters options
+  --from DIR        teams that may try to become a master [the bot's pool in teams/pool]
+  --logs DIR        real games, to see which masters keep losing [logs]
+  --rivals DIR      strong teams for every other exam battle [data/masters/<format>/rivals]
+  --places N        how many master teams there are [6]
+  --retest yes      test the masters again, also when people still bring the same teams [no]
+  --practice N      practice games per round, there are two rounds [3000]
+  --exam N          games per exam, against teams that are not in the practice [1000]
+  --cores N         as for train
+
 ladder options
   --games N         rated games to play, 0 = until Ctrl+C [1]
   --parallel N      games at the same time, at most 5 [1; accept: 3]
@@ -193,9 +218,24 @@ static PaceOptions paceFrom(const Options& o, const std::string& prefix = "") {
 }
 
 // --mastery and --lessons, or --vs-mastery and --vs-lessons: what the bot learned about single teams.
+// Where "oubot masters" keeps the master teams.
+static std::string mastersFolder(const Options& o) { return "data/masters/" + o.get("format", "gen9ou"); }
+
+// Where our teams come from: --team, or the master teams when there are any, or the bot's own pool, or fresh ones.
+static std::string ourTeams(const Options& o) {
+    const std::string pool = "teams/pool/" + o.get("format", "gen9ou");
+    if (o.values.count("team")) return o.get("team", "");
+    if (o.values.count("style") || o.values.count("build-count")) return "build";
+    if (std::filesystem::exists(mastersFolder(o) + "/masters.txt")) return "masters";
+    return loadPool(pool).empty() ? "build" : pool;
+}
+
 static std::string twin(const Options& o, const std::string& key, const std::string& prefix) { return o.get(prefix + key, o.get(key, "off")); }
 static std::shared_ptr<const std::vector<Mastery>> masteriesFrom(const Options& o, const SearchOptions& search, const std::string& prefix = "") {
-    const std::string folder = twin(o, "mastery", prefix), notebook = twin(o, "lessons", prefix);
+    std::string folder = twin(o, "mastery", prefix);
+    const std::string notebook = twin(o, "lessons", prefix);
+    // The master teams always come with what the bot learned about them, unless told otherwise.
+    if ((prefix.empty() ? ourTeams(o) : o.get(prefix + "team", "")) == "masters" && !o.values.count(prefix + "mastery")) folder = mastersFolder(o) + "/practice";
     if (folder == "off") return nullptr;
     auto all = std::make_shared<std::vector<Mastery>>(loadMasteries(folder));
     if (notebook != "off") {
@@ -248,15 +288,8 @@ static void printAddress(const std::string& host, int port, const std::string& r
     std::fflush(stdout);
 }
 
-// Where our teams come from: --team, or the bot's own pool when there is one, or fresh ones.
-static std::string ourTeams(const Options& o, const Simulator& sim) {
-    const std::string pool = "teams/pool/" + std::string(sim.dex().rules().format);
-    const bool wantsNew = o.values.count("style") || o.values.count("build-count");
-    return o.get("team", !wantsNew && !loadPool(pool).empty() ? pool : "build");
-}
-
-// Finds a team for each battle. spec is "build" (the bot makes its own), a team file, a folder
-// of team files, or "random".
+// Finds a team for each battle. spec is "build" (the bot makes its own), "masters", a team file,
+// a folder of team files, or "random".
 class TeamPicker {
 public:
     TeamPicker(const Options& o, const Simulator& sim, const SetPredictor& sets) : o_(o), sim_(sim), sets_(sets) {}
@@ -289,13 +322,19 @@ public:
         double total = 0;
         std::vector<std::string> six;
         for (const auto& team : all) six.push_back(sixOf(packTeam(sim_.dex(), team)));
+        // The half of our teams that was shown last has to wait, whatever its chances. So with six
+        // teams, nobody sees one again before three others.
+        const std::set<std::string> different(six.begin(), six.end());
+        std::set<std::string> waiting;
+        for (auto last = shown.rbegin(); last != shown.rend() && waiting.size() < different.size() / 2; ++last) if (different.count(*last)) waiting.insert(*last);
         for (size_t i = 0; i < all.size(); i++) {
             const auto last = std::find(shown.rbegin(), shown.rend(), six[i]);
-            // Shown in the last game costs as much as winning 25% less often, two games ago half that.
+            // Of the others, the ones shown lately come less often: one game ago costs as much as winning
+            // 25% less often, two games ago half that.
             if (last != shown.rend()) score[i] -= 0.25 / static_cast<double>(last - shown.rbegin() + 1);
             // Usually the best one, but not always: a win chance 20 points higher is picked 5 times as often.
             // Two versions of a team share its chance.
-            score[i] = std::exp(8 * score[i]) / static_cast<double>(std::count(six.begin(), six.end(), six[i]));
+            score[i] = waiting.count(six[i]) ? 0 : std::exp(8 * score[i]) / static_cast<double>(std::count(six.begin(), six.end(), six[i]));
             total += score[i];
         }
         double left = rng.unit() * total;
@@ -364,9 +403,11 @@ private:
             for (const OwnTeam& team : built_) out.push_back(team.sets);
             return out;
         }
-        if (!std::filesystem::is_directory(spec)) return {loadTeam(spec)};
+        const std::string place = spec == "masters" ? mastersFolder(o_) + "/teams" : spec;
+        if (spec == "masters" && !std::filesystem::is_directory(place)) throw std::runtime_error("no master teams yet, run \"oubot masters\" first");
+        if (!std::filesystem::is_directory(place)) return {loadTeam(place)};
         std::vector<std::string> files;
-        for (const auto& entry : std::filesystem::directory_iterator(spec))
+        for (const auto& entry : std::filesystem::directory_iterator(place))
             if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
         if (files.empty()) throw std::runtime_error("no .txt team files in " + spec);
         std::sort(files.begin(), files.end());   // folder order differs between systems
@@ -405,7 +446,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
     std::mutex mutex;
     Totals total;
 
-    const std::string ourSpec = ourTeams(o, sim), theirSpec = o.get("vs-team", "random");
+    const std::string ourSpec = ourTeams(o), theirSpec = o.get("vs-team", "random");
     TeamPicker teams(o, sim, sets);
     teams.prepare(ourSpec);
     teams.prepare(theirSpec);
@@ -434,6 +475,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 if (o.values.count("vs-network")) so.judgeFor = judgeWith(dex, chooseNetwork(o.get("vs-network", "off"), std::string(dex.rules().format)));
                 so.varyShare = o.number("vs-vary", static_cast<int>(so.varyShare * 100 + 0.5)) / 100.0;
                 so.theirCareless = o.number("vs-careless", static_cast<int>(so.theirCareless * 100 + 0.5)) / 100.0;
+                so.replyShare = o.number("vs-reply", static_cast<int>(so.replyShare * 100 + 0.5)) / 100.0;
                 so.disguises = o.number("vs-hide", so.disguises);
                 so.scout = o.number("vs-scout", so.scout);
                 so.scoutTrees = std::max(1, o.number("vs-scout-trees", so.scoutTrees));
@@ -568,7 +610,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         throw std::runtime_error("only --public yes may leave this machine");
     }
 
-    const std::string teamSpec = ourTeams(o, sim);
+    const std::string teamSpec = ourTeams(o);
     TeamPicker teams(o, sim, sets);
     teams.prepare(teamSpec);
     Client::Prove prove;
@@ -594,8 +636,11 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     int played = 0, wins = 0;
     plan.nextTeam = [&](const std::string& opponent) { return teams.pickFor(opponent, teamSpec, rng, memory.get()); };
     const auto clocks = std::make_shared<SharedClock>();
-    plan.nextBot = [&, clocks] {
+    const int trial = o.number("reply-trial", 0);
+    const double usualReply = search.replyShare;
+    plan.nextBot = [&, clocks](const std::string& room) {
         search.seed = rng.next();
+        if (trial) search.replyShare = chosenForTrial(room, trial) ? (usualReply > 0 ? usualReply : kReplyTrialPercent / 100.0) : 0;
         PaceOptions pace = paceFrom(o);
         pace.games = plan.parallel;
         pace.clocks = clocks;
@@ -606,7 +651,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     if (!logs.empty()) plan.running = &running;
     plan.stopping = [] { return interrupts > 0; };
     plan.onFinish = [&](BattleRecord& r) {
-        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (r.challenged ? "accept" : command), o.get("bot", "search"), r.opponent, search.milliseconds, ""});
+        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (r.challenged ? "accept" : command), o.get("bot", "search"), r.opponent, search.milliseconds, "", trial});
         remember(memory.get(), r);
         played++;
         wins += r.result == 1;
@@ -665,6 +710,53 @@ static int masterTeams(const Options& o, const Simulator& sim, const SetPredicto
     return 0;
 }
 
+// Tests the master teams again when the metagame changed, and lets other teams try to become one.
+static int updateMasters(const Options& o, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
+    const std::string format(sim.dex().rules().format), folder = o.get("save", mastersFolder(o)), from = o.get("from", "teams/pool/" + format);
+    const Meta meta(sim.dex(), "data/meta/" + format);
+    std::vector<std::pair<std::string, Team>> challengers;
+    if (std::filesystem::is_directory(from)) {
+        for (const auto& entry : std::filesystem::directory_iterator(from))
+            if (entry.path().extension() == ".txt") challengers.emplace_back(entry.path().stem().string(), loadTeam(entry.path().string()));
+        std::sort(challengers.begin(), challengers.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    }
+    MasterOptions m;
+    m.places = std::max(1, o.number("places", m.places));
+    m.examGames = std::max(100, o.number("exam", m.examGames));
+    m.retest = o.get("retest", "no") == "yes";
+    m.games = o.get("logs", "logs");
+    m.misfit = [&sim](const Team& team) {
+        std::string all;
+        for (const std::string& reason : mismatches(sim.dex(), team)) all += (all.empty() ? "" : "; ") + reason;
+        return all;
+    };
+    m.practice.games = std::max(100, o.number("practice", 3000));
+    m.practice.study.turns = std::max(0, o.number("study", 0));      // no gain shown, and it takes a third longer
+    m.practice.threads = std::max(1, o.number("cores", static_cast<int>(std::thread::hardware_concurrency()) * 5 / 8));
+    m.practice.seed = search.seed;
+    m.practice.sets = &sets;
+    m.practice.say = [](const std::string& text) { std::printf("%s\n", text.c_str()); std::fflush(stdout); };
+    m.practice.stopping = [] { return interrupts > 0; };
+    search.iterations = std::max(64, o.number("steps", 512));
+    if (!o.values.count("guide")) search.guideWeight = 0;    // it would make practice several times slower
+    std::signal(SIGINT, onInterrupt);
+    MasterTeams masters(sim.dex(), meta, folder);
+    std::vector<Team> rivals;
+    const std::string strong = o.get("rivals", mastersFolder(o) + "/rivals");
+    if (std::filesystem::is_directory(strong)) {
+        std::vector<std::string> files;
+        for (const auto& entry : std::filesystem::directory_iterator(strong)) if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
+        std::sort(files.begin(), files.end());
+        for (const std::string& file : files) rivals.push_back(loadTeam(file));
+    }
+    masters.update(sim, challengers, splitField(sim.dex(), meta.month(), realTeams(sim.dex()), rivals), search, m);
+    std::printf("\nThe master teams, and how often they win in an exam against teams they never practiced against:\n");
+    for (const MasterTeam& t : masters.teams())
+        std::printf("  %-24s %.1f%% of %d%s\n", t.name.c_str(), 100 * t.score.rate(), t.score.games, t.practice.games ? "" : "  (better without practice)");
+    if (masters.teams().empty()) std::printf("  none yet. --from FOLDER lets the teams of a folder try.\n");
+    return 0;
+}
+
 // Changes the bot's own teams bit by bit and keeps what wins.
 static int growTeams(const Options& o, const Simulator& sim, const SetPredictor& sets, const SearchOptions& search) {
     GrowOptions g;
@@ -676,6 +768,12 @@ static int growTeams(const Options& o, const Simulator& sim, const SetPredictor&
     g.practiceGames = std::max(10, o.number("practice", g.practiceGames));
     g.examGames = std::max(20, o.number("exam", g.examGames));
     g.onlyInvent = o.get("invent", "no") == "yes";
+    g.onlyVersions = o.get("versions", "no") == "yes";
+    if (o.values.count("playstyle")) {
+        const int style = playstyleFromId(o.get("playstyle", ""));
+        if (style >= kPlaystyles) throw std::runtime_error("--playstyle must be sun, rain, sand, snow, trickroom, hyperoffense, bulkyoffense, balance or stall");
+        g.playstyle = static_cast<Playstyle>(style);
+    }
     g.threads = std::max(1, o.number("cores", static_cast<int>(std::thread::hardware_concurrency()) * 5 / 8));
     g.seed = o.values.count("seed") ? search.seed : std::random_device{}();
     g.search = search;
@@ -815,8 +913,18 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("there is no model of how people play this format, so --guide cannot work");
     }
     search.exploration = o.number("explore", kExplorePercent) / 100.0;
+    search.expectPeople = loadPeople(dex);
+    search.replyShare = o.number("reply", kReplyPercent) / 100.0;
+    if (!search.expectPeople && (o.number("reply", 0) > 0 || o.number("vs-reply", 0) > 0)) throw std::runtime_error("there is no model of people's replies for this format, so --reply cannot work");
+    if (o.values.count("reply-trial")) {
+        const int trial = o.number("reply-trial", 0);
+        if (trial < 0 || trial > 100) throw std::runtime_error("--reply-trial must be 0 to 100");
+        if (trial && !(command == "ladder" || (command == "challenge" && publicWay) || openHouse)) throw std::runtime_error("--reply-trial only works with ladder, and with accept or challenge in public");
+        if (trial && !search.expectPeople) throw std::runtime_error("there is no model of people's replies for this format, so --reply-trial cannot work");
+    }
 
     if (command == "master") return masterTeams(o, sim, sets, search);
+    if (command == "masters") return updateMasters(o, sim, sets, search);
     if (command == "grow") return growTeams(o, sim, sets, search);
     if (command == "train") return trainBot(o, sim, sets, search);
     if (command == "ladder") return ladder(o, dex, sim, sets, search, command);
@@ -834,7 +942,7 @@ int main(int argc, char** argv) try {
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search, paceFrom(o), influencesFrom(o, sim, search));
         const std::string name = o.get("name", "playboiconnie"), user = o.get("user", "");
         if (command == "challenge" && user.empty()) { std::fputs("challenge needs --user NAME\n", stderr); return 2; }
-        const std::string teamSpec = ourTeams(o, sim);
+        const std::string teamSpec = ourTeams(o);
         TeamPicker teams(o, sim, sets);
         teams.prepare(teamSpec);
         Client client(dex, bot.get(), {o.get("host", "localhost"), o.number("port", 8000)}, name, dex.rules().format.data());

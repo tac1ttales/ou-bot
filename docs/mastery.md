@@ -56,10 +56,9 @@ We let 920 teams play a knockout in the simulator: three rounds, with fewer team
 time. The four in `teams/mastered` were near the top of the last round and play differently from
 each other, so that nobody can prepare for all of them.
 
-`data/mastery/gen9ou` has practice numbers for three of these four teams. The stall team has none yet.
-
 ## Does it work?
 
-Not proven, so it is off unless you ask for it. In battles where both sides see everything it helps clearly.
-Under real conditions most of that disappears. All results are in
+With the stall team it does: on the server it won 71% of 400 battles against teams it never met, and 60%
+without practice. With the other
+three we found no clear gain once sets are hidden, so it is off unless you ask for it. All results are in
 [the experiment](experiments/2026-12-24-mastery-and-lessons.md).

@@ -53,12 +53,15 @@ GamePlan::GamePlan(const Dex& dex, const State& start, bool priority) : dex_(dex
             if (!start.sides[side].gimmickUsed) {
                 Mon& changed = forms[side][i][1];
                 if (dex.rules().gimmick == rules::Gimmick::Terastallize) changed.terastallized = changed.teraType != Type::None;
-                else if (changed.altSpecies >= 0 && dex.species(m.species).id.rfind("aegislash", 0) != 0) changeForme(dex, changed);
+                else if (canMegaEvolve(dex, changed)) { changeForme(dex, changed); f.startForm = 1; }
                 if (changed.terastallized != m.terastallized || changed.species != m.species) formCount[side][i] = 2;
             }
             field.sides[side].active = static_cast<int8_t>(i);
             field.sides[side].mons[i] = m;
-            f.speed = static_cast<float>(effectiveSpeed(field, side));
+            for (int form = 0; form < 2; form++) {
+                field.sides[side].mons[i] = forms[side][i][form];
+                f.speed[form] = static_cast<float>(effectiveSpeed(field, side));
+            }
 
             for (const MoveSlot& slot : m.moves) {
                 if (slot.id < 0 || slot.pp <= 0) continue;
@@ -120,11 +123,11 @@ GamePlan::Shape GamePlan::shapeOf(const State& s, int side) const {
         shape.count++;
         shape.alive[i] = 1;
         shape.hp[i] = static_cast<float>(m.hp) / m.maxhp;
-        shape.speed[i] = f.speed;
         shape.wear[i] = -f.recovery;
-        const bool megaEvolved = m.species != f.species && team.gimmickUsed;   // Aegislash changes without it
-        shape.form[i] = m.terastallized != f.terastallized || megaEvolved;
-        shape.changed[i] = shape.form[i] || m.status != f.status;
+        // startForm is 1 when it could Mega Evolve. It keeps that until its team uses Mega Evolution on another one.
+        shape.form[i] = f.startForm ? !team.gimmickUsed || m.species != f.species : m.terastallized != f.terastallized;
+        shape.speed[i] = f.speed[shape.form[i]];
+        shape.changed[i] = shape.form[i] != f.startForm || m.status != f.status;
         float attack[2] = {1, 1};
         switch (m.status) {
             case Status::Burn: if (f.burnHurts) { attack[kPhysical] = 0.5f; shape.wear[i] += 1 / 16.0f; } break;

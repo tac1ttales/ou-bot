@@ -1,0 +1,60 @@
+Garchomp @ Life Orb
+Ability: Rough Skin
+Level: 50
+EVs: 2 HP / 32 Atk / 32 Spe
+Jolly Nature
+- Swords Dance
+- Scale Shot
+- Earthquake
+- Fire Fang
+
+Ninetales-Alola @ Choice Scarf
+Ability: Snow Warning
+Level: 50
+EVs: 32 SpA / 1 SpD / 32 Spe
+Timid Nature
+- Moonblast
+- Blizzard
+- Freeze-Dry
+- Aurora Veil
+
+Archaludon @ Leftovers
+Ability: Stamina
+Level: 50
+EVs: 26 HP / 32 SpA / 8 Spe
+Modest Nature
+- Flash Cannon
+- Draco Meteor
+- Thunderbolt
+- Aura Sphere
+
+Primarina @ Assault Vest
+Ability: Torrent
+Level: 50
+EVs: 26 HP / 32 SpA / 8 Spe
+Modest Nature
+- Surf
+- Moonblast
+- Psychic Noise
+- Sparkling Aria
+
+Golisopod @ Golisopite
+Ability: Emergency Exit
+Level: 50
+EVs: 5 HP / 32 Atk / 1 Def / 28 Spe
+Adamant Nature
+- Aqua Jet
+- Close Combat
+- Leech Life
+- Swords Dance
+
+Glimmora @ Focus Sash
+Ability: Toxic Debris
+Level: 50
+EVs: 32 SpA / 2 SpD / 32 Spe
+Timid Nature
+- Stealth Rock
+- Power Gem
+- Mortal Spin
+- Earth Power
+

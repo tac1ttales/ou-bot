@@ -227,8 +227,13 @@ static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
     if (me.wishTurns) out.add(Weight::WishComing, 1);
     if (me.healingWish) out.add(Weight::HealingWish, 1);
     if (me.futureTurns) out.add(Weight::FutureSightComing, 1);
-    // Keeping Terastallization in reserve has value. Mega Evolution has nothing to wait for.
-    if (!me.gimmickUsed && std::any_of(me.mons.begin(), me.mons.end(), [](const Mon& m) { return m.teraType != Type::None; })) out.add(Weight::CanTerastallize, 1);
+    // Keeping Terastallization in reserve has value. In Champions the same weight stands for a living
+    // Pokemon that can still Mega Evolve.
+    if (!me.gimmickUsed) {
+        const bool terastallize = dex.rules().gimmick == rules::Gimmick::Terastallize;
+        if (std::any_of(me.mons.begin(), me.mons.end(), [&](const Mon& m) { return terastallize ? m.teraType != Type::None : m.alive() && canMegaEvolve(dex, m); }))
+            out.add(Weight::CanTerastallize, 1);
+    }
     if (alive && foesAlive) {
         out.add(Weight::OutspeedsTeam, static_cast<double>(outsped) / (alive * foesAlive));
         out.add(Weight::TeamTypeAdvantage, teamAdvantage / (alive * foesAlive));

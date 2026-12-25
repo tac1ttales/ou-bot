@@ -1,9 +1,9 @@
 {"field":"2026-11, 605 different teams, playstyles until 2026-12-24",
 "teams":[
-{"name":"cinderace_3","origin":"from cinderace_2: Ting-Lu instead of Heatran","games":1000,"wins":788.0},
-{"name":"zamazenta","origin":"our own idea","games":2000,"wins":1540.5},
-{"name":"glimmora_2","origin":"from glimmora: Glimmora with another set","games":1000,"wins":748.0},
-{"name":"ironvaliant","origin":"built","games":2000,"wins":1487.0},
-{"name":"irontreads_2","origin":"from irontreads: Pelipper with another set","games":1000,"wins":740.0},
-{"name":"greattusk_3","origin":"from greattusk: Zapdos instead of Hatterene","games":2000,"wins":1461.5}
+{"name":"cinderace_3","origin":"from cinderace_2: Ting-Lu instead of Heatran","games":3000,"wins":2345.5},
+{"name":"zamazenta","origin":"our own idea","games":2000,"wins":1559.5},
+{"name":"cresselia","origin":"built","games":5000,"wins":3726.0},
+{"name":"greattusk_3","origin":"from greattusk: Zapdos instead of Hatterene","games":5000,"wins":3603.0},
+{"name":"glimmora_2","origin":"from glimmora: Glimmora with another set","games":2000,"wins":1431.0},
+{"name":"ironvaliant","origin":"built","games":2000,"wins":1487.0}
 ]}

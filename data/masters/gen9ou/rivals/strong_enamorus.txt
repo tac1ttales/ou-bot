@@ -1,0 +1,62 @@
+Enamorus @ Choice Specs
+Ability: Contrary
+Tera Type: Fairy
+EVs: 252 SpA / 4 SpD / 252 Spe
+Timid Nature
+- Moonblast
+- Earth Power
+- Mystical Fire
+- Healing Wish
+
+Heatran @ Eject Pack
+Ability: Flash Fire
+Tera Type: Fairy
+EVs: 252 SpA / 4 SpD / 252 Spe
+Modest Nature
+IVs: 0 Atk
+- Magma Storm
+- Earth Power
+- Overheat
+- Stealth Rock
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Excadrill @ Air Balloon
+Ability: Sand Rush
+Tera Type: Ground
+EVs: 252 Atk / 4 Def / 252 Spe
+Adamant Nature
+- Earthquake
+- Rapid Spin
+- Iron Head
+- Swords Dance
+
+Zamazenta @ Life Orb
+Ability: Dauntless Shield
+Tera Type: Stellar
+EVs: 252 Atk / 4 SpD / 252 Spe
+Adamant Nature
+- Close Combat
+- Crunch
+- Ice Fang
+- Stone Edge
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+

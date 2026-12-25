@@ -11,15 +11,19 @@
 //      practice. It takes the old team's place only when it wins clearly more often.
 //   4. Clean up: teams that fell too far behind leave, also when they lose too much in real games.
 // Every fourth round it invents instead: a search for strong teams that share at most three Pokemon
-// with any team we know. They take the same exam as every other team.
+// with any team we know. They take the same exam as every other team. And one round in four looks
+// for other versions of a team: the same six Pokemon with one other set.
 //
+// Every team must fit together, see synergy.h. A change that breaks this is never tried.
 // Teams in the pool must differ in at least three Pokemon, and no Pokemon may be on more than four
 // of them, so nobody can prepare for all of them at once.
 #pragma once
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "playstyle.h"
 #include "search.h"
 #include "set_predictor.h"
 #include "simulator.h"
@@ -52,6 +56,8 @@ struct GrowOptions {
     int practiceGames = 60;       // per team in the first part of a round; doubles after each part
     int examGames = 1000;
     bool onlyInvent = false;      // spend every round on original teams, instead of every fourth
+    bool onlyVersions = false;    // spend every round on other sets for the teams we have
+    std::optional<Playstyle> playstyle;     // spend every round on teams of this playstyle; they need not be original
     int threads = 4;
     uint64_t seed = 1;
     SearchOptions search;         // how the bot plays; iterations = steps per choice

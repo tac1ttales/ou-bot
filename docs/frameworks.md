@@ -79,7 +79,7 @@ learns from the older ones first and checks on the newest fifth. The file only c
 - **Know the exact chance of a rare idea.** Few people save battles, and a set that nobody has shown can't be learned.
 - **Read EVs.** Battles between other people don't show them. [Damage clues](damage-clues.md) help there.
 - **Notice an item that was never used.** People only show items that do something, so those are counted more often.
-- **Champions OU.** There are no saved battles of it yet, so the bot guesses there as before.
+- **Champions OU.** It has not learned these habits there yet, so it guesses as before.
 
 ## Switch
 

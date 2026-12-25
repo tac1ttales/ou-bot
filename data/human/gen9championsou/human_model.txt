@@ -1,0 +1,496 @@
+# learned from 8564 replays, 299396 choices
+# name, weight, change per 300 rating points
+damage 1.83923 -0.207882
+knocksOut -0.384464 -0.0599916
+knocksOutFirst 0.554935 0.104724
+bestDamage 0.667216 0.00229716
+noEffect -0.767264 0.154124
+inaccurate -0.2229 0.203538
+priority -0.270089 0.00100608
+priorityWhenSlower 0.868155 0.0548376
+recoil -1.29718 0.360987
+knockOffItem 0.470524 -0.0639147
+attackDrops -0.329331 -0.0113227
+status 0.927412 -0.244682
+statusThreatened -0.918354 -0.223384
+setsHazard 1.04005 0.236333
+hazardAlreadyUp -2.75929 -0.205177
+clearsHazards 1.83867 -0.0649132
+nothingToClear -0.92897 0.128146
+heals -1.35725 0.265511
+healsMissing 4.60779 0.501839
+boosts 1.20557 -0.0734273
+boostsThreatened -1.09324 0.0320778
+boostsAgain -0.36712 0.131175
+inflictsStatus 0.440303 -0.0730336
+statusWasted -1.38127 0.602441
+protects 0.316769 -0.103636
+protectsAgain -2.40703 -0.00360011
+screens 0.186029 -0.278989
+pivots 1.22452 0.117218
+pivotsWhenBehind -0.725557 -0.129504
+sameMoveAgain 0.288788 0.0204756
+sameMoveWorked 0 0
+tera 1.22838 0.127274
+teraKnocksOut 0.781584 0.243112
+teraSaves 0.285387 0.18333
+teraLate 0.150215 -0.0503521
+switches 1.42869 0.396114
+leavesDanger 1.56022 -0.0148655
+leavesThreatening 0.359429 -0.105705
+leavesUseless 0.660639 0.179005
+leavesBoosts -0.534085 0.0390636
+leavesDrops 0.648069 -0.0246708
+leavesTrouble 0.397018 0.0934563
+justCameIn 0 0
+takesDamage -1.85765 -0.393003
+diesOnEntry -0.0232015 0.11808
+takesLastMove -1.56121 -0.0327157
+hitsBack 0.597145 -0.103028
+isFaster -0.430769 -0.0440225
+entryHazards -0.524488 -0.0683199
+targetHealth -1.13595 0.290549
+move appleacid 0.0206165 -0.0191212
+move banefulbunker -0.0145198 0.114681
+move beakblast 0.150845 -0.183945
+move belch -0.0939511 0.109886
+move burnup -0.0138867 -0.00922253
+move clangoroussoul -0.103162 0.0463623
+move corrosivegas 0.135006 -0.0819821
+move crabhammer 0.192666 -0.229304
+move curse 0.338021 0.0390745
+move disable -0.0886604 0.0154757
+move doubleshock -0.420217 0.376011
+move dragonclaw -0.383424 -0.089969
+move encore -0.188917 0.0714827
+move fakeout 0.78366 -0.227741
+move firstimpression -0.868223 -0.331882
+move freezedry -0.117509 0.0787028
+move frostbreath 0.0343753 -0.0253234
+move gravapple -0.0265113 0.0438947
+move growth -0.168643 -0.0190041
+move infernalparade 0.334507 0.15679
+move ironhead -0.247194 -0.0263774
+move kingsshield 0.189527 -0.165683
+move lastresort 0.0705449 0.00184337
+move lightofruin -0.206745 0.136327
+move metalsound 0.0766091 -0.0878713
+move meteorassault -0.394613 0.443617
+move milkdrink -0.0183993 0.0152206
+move moonblast -0.0514622 0.168297
+move mountaingale 0.0486272 -0.0425083
+move nightslash -0.153092 -0.336596
+move noretreat 0.0378422 -0.0401018
+move octolock 0.0954017 -0.114049
+move orderup -0.0178128 0.0214383
+move protect 0.33729 0.237923
+move psyshieldbash -0.0107292 0.00756514
+move ragefist -0.0121008 0.0284931
+move rockslide 0.0817715 -0.127329
+move saltcure 0.295342 -0.129392
+move sandstorm 0.00194727 -0.0104289
+move shadowclaw 0.32636 0.33179
+move slash 0.136897 -0.139643
+move snaptrap 0.0311372 -0.0887044
+move snipeshot 0.381405 -0.176955
+move snowscape -0.0489684 0.038778
+move spikyshield 0.250983 -0.368157
+move spiritshackle 0.155639 -0.177203
+move steelwing 0.00565591 -0.0504094
+move stormthrow 0.174588 -0.0352411
+move strengthsap 0.40371 -0.447781
+move syrupbomb 0.0604885 -0.077104
+move toxicthread -0.163645 0.186433
+move trickortreat -0.0034842 0.00205078
+move tropkick 0.137584 -0.190835
+move wish 0.198418 -0.174899
+move accelerock 0.157588 -0.142402
+move acidarmor -0.0217301 0.0149743
+move acidspray 0.254246 -0.189529
+move acrobatics 0.108018 -0.142131
+move aerialace 0.116341 -0.207349
+move agility -0.222054 0.0655007
+move aircutter 0.0154002 -0.0199803
+move airslash 0.252404 -0.0671043
+move alluringvoice 0.0395346 0.00744201
+move amnesia -0.384759 0.383725
+move ancientpower 0.241312 -0.327506
+move aquacutter -0.290849 0.0333827
+move aquajet 0.0384065 0.060931
+move aquaring -0.0555106 0.0790546
+move aquastep 0.88553 -0.167901
+move aquatail 0.0417728 0.0116927
+move armorcannon 0.00699665 -0.0271298
+move assurance -0.0494513 0.0874946
+move attract 0.0549558 -0.0603249
+move aurasphere -0.152073 0.068723
+move aurawheel 0.230347 -0.296382
+move auroraveil 0.194833 0.149221
+move avalanche 0.0949752 -0.137926
+move babydolleyes -0.0555671 0.0556218
+move barbbarrage -0.147303 0.150348
+move beatup 0.0789474 -0.0106672
+move bellydrum 0.366543 -0.272533
+move bite -0.187218 0.180045
+move bitterblade 0.0380868 0.0475403
+move blastburn 0.012368 -0.0211343
+move blazekick -0.445691 0.154002
+move blizzard -0.063518 0.06362
+move block -0.00865691 0.0100282
+move bodypress -0.623268 -0.20174
+move bodyslam -0.583745 0.114699
+move boomburst -0.559993 -0.0800073
+move bounce 0.00943821 -0.0185144
+move bravebird -0.113888 -0.126262
+move breakingswipe 0.1045 -0.138143
+move brickbreak 0.182821 -0.247435
+move brutalswing -0.107572 0.109558
+move bugbite -0.0553117 0.0304729
+move bugbuzz -0.405907 -0.153199
+move bulkup 0.103552 -0.147215
+move bulldoze 0.127583 -0.155275
+move bulletpunch 0.0391238 -0.121226
+move bulletseed -0.161413 0.103812
+move burningjealousy 0.144876 -0.166731
+move calmmind -0.225612 -0.0403482
+move ceaselessedge 0.991046 0.279323
+move charge -0.000164606 0.000407827
+move chargebeam 0.289235 -0.472235
+move charm 0.0296093 -0.0327103
+move chillingwater 0.355263 -0.115284
+move chillyreception -0.155061 0.302998
+move circlethrow -0.0317045 0.00965227
+move clangingscales 0.0247437 -0.0508174
+move clearsmog 0.224264 -0.252032
+move closecombat 0.0709918 0.111218
+move coil 0.146562 -0.101697
+move comeuppance 0.00278639 -0.00870734
+move confuseray 0.0444572 -0.0583021
+move copycat 0.135941 -0.255928
+move cosmicpower 0.434096 -0.10035
+move cottonguard -0.132911 0.0601959
+move cottonspore -0.328057 0.321628
+move counter 0.761438 -0.876723
+move courtchange -0.226187 0.439543
+move covet 0.0102733 -0.0189787
+move crosschop 0.0651419 -0.0359758
+move crosspoison -0.00489075 0.00381806
+move crunch -0.286501 -0.160348
+move crushgrip 0.00668258 -0.0214758
+move darkestlariat -0.163342 0.0114516
+move darkpulse 0.331558 0.186485
+move dazzlinggleam -0.521285 -0.013944
+move defog -0.537635 0.171809
+move destinybond 0.1676 -0.00973428
+move detect 0.221644 -0.136828
+move dig 0.108116 -0.150202
+move discharge 0.264186 -0.206524
+move doubleedge -0.132795 -0.00440784
+move dracometeor -0.0807066 0.112626
+move dragondance 0.197069 0.158698
+move dragondarts -0.329705 -0.436348
+move dragonenergy 0.25185 -0.279687
+move dragonpulse -0.0217179 0.0873917
+move dragonrush 0.071882 -0.0263142
+move dragontail -0.193235 -0.0646299
+move drainingkiss 0.167099 -0.118599
+move drainpunch -0.230828 -0.322105
+move drillpeck 0.239319 -0.0956118
+move drillrun -0.150016 -0.0376243
+move drumbeating 0.0917485 -0.26212
+move dualwingbeat 0.0723981 -0.0444018
+move dynamicpunch 0.177177 -0.042614
+move earthpower 0.142463 0.0607656
+move earthquake -0.196273 0.0623226
+move eeriespell 0.186557 -0.199891
+move electricterrain 0.147142 -0.15077
+move electroball 0.0791349 -0.108321
+move electroshot -0.0850669 0.0898644
+move electroweb 0.100773 -0.110985
+move endeavor 0.0781227 -0.140855
+move endure -1.03953 0.372621
+move energyball -0.363829 0.0924528
+move entrainment -0.0629882 0.0212743
+move eruption -0.167618 -0.170814
+move expandingforce 0.0698535 0.203274
+move explosion -0.222914 -0.027396
+move extrasensory 0.00126005 -0.164457
+move extremespeed -0.173252 0.145746
+move facade 0.0293958 -0.0652065
+move fairylock -0.164459 0.0778993
+move faketears 0.0356423 -0.0271369
+move featherdance 0.0418058 -0.0502271
+move feint -0.0148615 0.00598481
+move fellstinger -0.0117532 -0.131493
+move ficklebeam -0.090594 -0.013367
+move fierydance -0.240542 -0.1935
+move finalgambit -0.841011 0.63938
+move fireblast -0.364409 -0.00580094
+move firefang -0.137293 -0.103035
+move firepunch -0.294675 0.157218
+move firespin 0.00253772 -0.0113947
+move flail -0.000978582 0.000180399
+move flamecharge 0.250515 -0.308524
+move flamethrower -0.42434 0.0142788
+move flareblitz -0.0798492 0.218968
+move flashcannon -0.046758 0.145049
+move flatter 0.0343836 -0.047689
+move fling -0.0460699 0.00719232
+move flipturn 0.373363 0.367048
+move flowertrick -0.136578 -0.191476
+move fly -0.0139192 -0.0290665
+move flyingpress 0.041239 -0.067054
+move focusblast -0.335453 0.233562
+move focusenergy 0.0923358 -0.146638
+move focuspunch -0.140274 0.121646
+move followme -0.00285711 0.00872991
+move foulplay -0.554343 -0.0582984
+move frenzyplant -0.0419506 0.0570875
+move futuresight -0.44234 0.0667738
+move gastroacid -0.0031683 0.00111573
+move gigadrain -0.120778 -0.0877591
+move gigaimpact 0.0163823 -0.0272759
+move gigatonhammer -0.268623 0.220091
+move glare 0.0949581 -0.04162
+move grassknot -0.195513 0.123705
+move grassyglide 0.406507 0.0556095
+move grassyterrain 0.317593 -0.324575
+move gravity 0.0433144 -0.0985062
+move gunkshot -0.234563 0.0951124
+move gyroball 0.0881279 -0.0496887
+move hammerarm -0.0505827 0.0113202
+move hardpress 0.154499 -0.161103
+move haze -0.152462 0.416835
+move headlongrush -0.044159 0.138271
+move headsmash 0.351642 -0.345208
+move healbell -0.0788244 0.0650729
+move healingwish -0.805076 0.249045
+move heatcrash -0.149066 0.144662
+move heatwave 0.0210886 -0.0462675
+move heavyslam 0.187809 0.330023
+move hex -0.195963 0.0137701
+move highhorsepower -0.0976912 -0.0157154
+move highjumpkick -0.407725 0.221364
+move hornleech -0.0646791 0.10029
+move hurricane 0.377296 0.126443
+move hydrocannon -0.0580445 0.0656393
+move hydropump -0.211311 -0.00509614
+move hyperbeam -0.443728 0.272892
+move hypervoice 0.0334931 -0.196882
+move icebeam -0.222819 0.108055
+move icefang -0.295864 0.105092
+move icehammer 0.034443 -0.0885846
+move icepunch -0.352265 0.305649
+move iceshard 0.116436 0.0181846
+move icespinner -0.366677 0.196811
+move iciclecrash -0.173799 0.148757
+move iciclespear -0.0875577 0.0901559
+move icywind 0.294532 -0.354603
+move imprison -0.0166067 0.0060268
+move infestation 0.526606 0.104447
+move irondefense -0.691127 0.153308
+move irontail 0.037256 -0.0674147
+move knockoff -0.367072 0.20781
+move kowtowcleave -0.0905355 0.167739
+move lavaplume 0.256575 0.211271
+move leafblade -0.109401 -0.0151448
+move leafstorm 0.482749 -0.200516
+move leechlife 0.37823 0.0913173
+move leechseed 0.551228 0.0361646
+move lifedew 0.0857497 -0.0748599
+move lightscreen -0.0424582 0.0232337
+move liquidation 0.0568861 0.0290729
+move lowkick -0.511248 0.130096
+move lowsweep 0.191456 -0.262143
+move luminacrash 0.224416 -0.275819
+move lunge -0.411032 0.183024
+move lusterpurge 0.467524 -0.144475
+move machpunch -0.104043 0.0085873
+move magmastorm 0.261007 -0.0840608
+move magnetrise -0.0326073 0.0209275
+move matchagotcha 0.195849 -0.110082
+move meanlook 0.00342463 -0.0128704
+move megahorn 0.125727 -0.0282978
+move megakick -0.679236 0.315749
+move memento 0.0170422 0.0635684
+move metalburst 0.103522 -0.109376
+move meteorbeam -0.34783 -0.0857369
+move meteormash -0.360557 0.0939944
+move mirrorcoat 1.03854 -0.756267
+move mistball 0.148043 -0.146879
+move mistyexplosion -0.359932 0.348284
+move mistyterrain 0.0194245 -0.0228832
+move moonlight 0.152235 0.106713
+move morningsun -0.215793 -0.0587805
+move mortalspin 0.745266 -0.0722564
+move muddywater 0.0960686 -0.143833
+move mudshot 0.637389 0.501168
+move mudslap 0.189508 -0.199255
+move mysticalfire 0.11783 0.0225492
+move nastyplot -0.387497 0.23553
+move nightshade 0.0571077 -0.0902705
+move nuzzle 0.794311 -0.388556
+move outrage -0.638627 0.107651
+move overdrive 0.0720704 -0.0721962
+move overheat -0.816997 0.0656611
+move painsplit 0.0413856 0.370176
+move paraboliccharge 0.398345 -0.344133
+move partingshot 0.285152 -0.0762198
+move payback -0.0663869 -0.0462767
+move perishsong 0.0161312 0.0158635
+move petalblizzard 0.078181 -0.0944742
+move petaldance -0.134907 0.191601
+move phantomforce -0.313548 -0.198884
+move pinmissile -0.15414 0.0538041
+move playrough -0.223107 0.0447854
+move pluck -0.0869712 0.0903016
+move poisonfang -3.5264e-05 5.60994e-05
+move poisonjab -0.175564 0.254272
+move pollenpuff 0.0274851 -0.0306173
+move poltergeist -0.214672 0.342799
+move populationbomb -0.086832 0.068242
+move pounce 0.0115364 -0.0414359
+move powergem 0.269714 0.428298
+move powersplit 0.0594351 -0.0707731
+move powerswap -0.0591672 0.0738055
+move powertrick 0.101165 -0.106526
+move powertrip 0.111771 -0.147116
+move powerwhip -0.53124 0.407193
+move psychic -0.81081 -0.338487
+move psychicfangs -0.621582 0.00862593
+move psychicnoise 0.140052 0.299138
+move psychicterrain 0.00476292 0.0260131
+move psychocut -0.257317 -0.0513804
+move psychup 0.0644297 -0.0638144
+move psyshock -0.0456088 0.381676
+move pyroball 0.328889 0.213093
+move quickattack 0.370304 -0.135208
+move quiverdance 0.399325 -0.0523647
+move ragingbull -0.10542 0.0662972
+move ragingfury -0.00243369 0.015515
+move raindance 0.0892787 -0.140671
+move rapidspin 0.264065 -0.142266
+move razorshell -0.554252 -0.0934914
+move recover -0.11925 -0.045403
+move recycle 0.0749101 -0.0433947
+move reflect -0.0871552 -0.147435
+move reflecttype 0.0411962 -0.0446753
+move rest -0.287059 0.168983
+move reversal 0.213725 -0.247681
+move revivalblessing -0.103703 -0.381792
+move risingvoltage -0.0464854 0.124546
+move roar 0.172205 -0.0382887
+move rockblast -0.262053 0.166172
+move rockpolish 0.00841108 -0.0217446
+move rocktomb 0.329321 -0.096475
+move rockwrecker -0.116647 0.095588
+move roost 0.0887204 0.116494
+move round -0.0108116 -0.00360485
+move sacredsword -0.550259 -0.205219
+move safeguard -0.0214539 0.0215082
+move sandtomb 0.0695423 -0.0659808
+move scald 0.329366 0.212649
+move scaleshot 0.296699 0.0159456
+move scaryface -0.0592554 0.0600536
+move scorchingsands 0.0490575 -0.0924265
+move seedbomb -0.0590048 0.0634409
+move seismictoss -6.46856e-05 7.69236e-05
+move selfdestruct -0.236801 0.24379
+move shadowball 0.489903 0.374361
+move shadowsneak 0.250365 0.0927787
+move shellsidearm -0.0225014 0.050755
+move shellsmash 0.410845 0.274123
+move shelter -0.0307054 0.0557618
+move shiftgear -0.148493 0.123486
+move simplebeam -0.0188176 0.0242014
+move skillswap 0.0909377 -0.0931381
+move skittersmack 0.0965364 -0.108511
+move slackoff 0.178328 0.127591
+move sleeptalk -1.11869 0.46791
+move sludgebomb -0.204878 0.165215
+move sludgewave -0.210869 -0.0855146
+move smackdown 0.0703057 -0.0858114
+move snarl 0.0659746 -0.165614
+move snore -6.04496e-11 6.98697e-06
+move soak 0.20787 -0.201968
+move solarbeam -0.420177 0.119743
+move solarblade -0.13553 0.113276
+move sparklingaria 0.283261 0.342531
+move spikes -0.443653 -0.00974264
+move spiritbreak 0.0687293 -0.0931752
+move spite 0.0617874 -0.0746734
+move stealthrock 0.259521 0.329801
+move steelbeam -0.2645 0.165223
+move steelroller -0.0821572 0.00689236
+move stickyweb 0.645465 -0.0184247
+move stockpile 0.0416649 -0.0868142
+move stompingtantrum -0.0277966 -0.0737245
+move stoneaxe 0.746111 -0.422277
+move stoneedge -0.326059 0.207744
+move storedpower -0.314788 0.153502
+move stringshot 0.0350337 -0.0473021
+move strugglebug 0.132154 -0.151817
+move stunspore 0.116308 -0.166693
+move substitute 0.0946072 0.126661
+move suckerpunch -0.34632 -0.0280172
+move sunnyday 0.134334 -0.0684402
+move supercellslam 0.136542 -0.202634
+move superfang 0.0921277 -0.139066
+move superpower -0.000875185 -0.076218
+move surf -0.165587 0.580432
+move swagger 0.111834 -0.11246
+move sweetkiss 0.153563 -0.218927
+move switcheroo 0.0314862 -0.0190626
+move swordsdance 0.00229367 0.207763
+move synthesis -0.237104 0.117215
+move tailwind -0.052835 -0.0575182
+move taunt 0.24498 0.349403
+move tearfullook -0.0618509 0.0461673
+move teeterdance 0.000310795 -0.00191721
+move temperflare -0.120852 0.0623563
+move terrainpulse -0.0776623 0.103543
+move thief -0.126767 0.0316302
+move thrash -0.313711 0.299697
+move throatchop 0.0118128 -0.050688
+move thunder 0.0519791 -0.0236706
+move thunderbolt -0.0160236 -0.0961244
+move thundercage 0.173848 -0.162435
+move thunderfang 0.162604 -0.166906
+move thunderpunch -0.126855 0.433662
+move thunderwave -0.134519 0.0283439
+move tidyup 0.332546 -0.38047
+move topsyturvy -0.0279256 0.0120741
+move torchsong 0.013172 -0.207114
+move torment 0.0645077 -0.0583536
+move toxic -0.224008 0.0295338
+move toxicspikes -0.635358 -0.114858
+move trailblaze 0.255175 -0.206144
+move transform 7.23415e-20 4.33014e-20
+move triattack 0.840143 -0.379611
+move trick -0.0500648 0.0681709
+move trickroom 0.246299 -0.250288
+move triplearrows 0.0493578 -0.315862
+move tripleaxel 0.0153158 -0.033706
+move twinbeam 0.0818248 -0.0846002
+move upperhand -0.225977 0.223423
+move uturn 0.0776453 0.148378
+move vacuumwave 0.436528 -0.0621959
+move venoshock -0.00187802 0.00671984
+move voltswitch 0.257219 0.260706
+move volttackle 0.106245 0.00965967
+move waterfall -0.0868069 0.06301
+move waterpulse 0.106991 -0.0849935
+move watershuriken 0.422643 -0.092584
+move waterspout -0.0467768 0.0472289
+move wavecrash -0.155331 -0.027974
+move weatherball -0.148696 0.152261
+move whirlpool 0.480772 -0.452316
+move whirlwind 0.0974183 -0.0202285
+move wildcharge -0.608073 0.568122
+move willowisp 0.153061 0.133524
+move wonderroom 0.0144378 -0.0155723
+move woodhammer -0.21847 0.159531
+move worryseed 0.0569745 -0.0721621
+move xscissor -0.149538 -0.104705
+move zenheadbutt -0.078178 0.0409026
+move zingzap -0.0533948 0.0489054

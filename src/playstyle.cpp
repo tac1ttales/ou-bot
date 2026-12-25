@@ -15,8 +15,7 @@ int playstyleFromId(std::string_view id) {
     return i;
 }
 
-// Its ability in battle. A Pokemon that holds its Mega Stone gets the ability of its Mega Evolution.
-static std::string abilityInBattle(const Dex& dex, const FullSet& set) {
+std::string abilityInBattle(const Dex& dex, const FullSet& set) {
     if (const ItemData* item = dex.item(set.item))
         for (const auto& [from, to] : item->megas)
             if (from == set.species && dex.speciesIndex(to) >= 0) return dex.species(dex.speciesIndex(to)).abilities.at(0);

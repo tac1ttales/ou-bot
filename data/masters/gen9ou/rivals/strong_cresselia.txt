@@ -1,0 +1,61 @@
+Cresselia @ Leftovers
+Ability: Levitate
+Tera Type: Electric
+EVs: 76 HP / 252 SpA / 180 Spe
+Modest Nature
+IVs: 0 Atk
+- Thunderbolt
+- Ice Beam
+- Calm Mind
+- Moonlight
+
+Corviknight @ Rocky Helmet
+Ability: Pressure
+Tera Type: Dragon
+EVs: 248 HP / 252 Def / 8 SpD
+Impish Nature
+- Brave Bird
+- Defog
+- U-turn
+- Roost
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Zamazenta @ Leftovers
+Ability: Dauntless Shield
+Tera Type: Steel
+EVs: 252 HP / 88 Def / 168 Spe
+Jolly Nature
+- Iron Defense
+- Body Press
+- Crunch
+- Heavy Slam
+
+Ursaluna @ Flame Orb
+Ability: Guts
+Tera Type: Normal
+EVs: 248 HP / 252 Atk / 8 Def
+Adamant Nature
+- Facade
+- Headlong Rush
+- Fire Punch
+- Swords Dance
+
+Heatran @ Chople Berry
+Ability: Flash Fire
+Tera Type: Ghost
+EVs: 252 HP / 140 SpD / 116 Spe
+Calm Nature
+- Heavy Slam
+- Stealth Rock
+- Lava Plume
+- Earth Power
+

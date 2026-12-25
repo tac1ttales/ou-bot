@@ -21,7 +21,7 @@
     X(status) X(statusThreatened) X(setsHazard) X(hazardAlreadyUp) X(clearsHazards) X(nothingToClear) X(heals) X(healsMissing) \
     X(boosts) X(boostsThreatened) X(boostsAgain) X(inflictsStatus) X(statusWasted) X(protects) X(protectsAgain) X(screens) \
     X(pivots) X(pivotsWhenBehind) X(sameMoveAgain) X(sameMoveWorked) \
-    /* Terastallizing */ \
+    /* Terastallizing, or Mega Evolving in Champions */ \
     X(tera) X(teraKnocksOut) X(teraSaves) X(teraLate) \
     /* switching */ \
     X(switches) X(leavesDanger) X(leavesThreatening) X(leavesUseless) X(leavesBoosts) X(leavesDrops) X(leavesTrouble) X(justCameIn) \

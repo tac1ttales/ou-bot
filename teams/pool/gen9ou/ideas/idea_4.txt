@@ -1,23 +1,22 @@
-Zamazenta @ Light Clay
-Ability: Dauntless Shield
-Tera Type: Steel
-EVs: 68 HP / 248 Def / 192 Spe
-Jolly Nature
-IVs: 0 Atk
-- Reflect
-- Light Screen
-- Body Press
-- Roar
+Araquanid @ Custap Berry
+Ability: Water Bubble
+Tera Type: Ghost
+EVs: 252 HP / 40 Def / 216 SpA
+Modest Nature
+- Sticky Web
+- Surf
+- Endeavor
+- Lunge
 
-Mimikyu @ Life Orb
-Ability: Disguise
+Iron Treads @ Air Balloon
+Ability: Quark Drive
 Tera Type: Ghost
 EVs: 252 Atk / 4 SpD / 252 Spe
 Jolly Nature
-- Swords Dance
-- Play Rough
-- Shadow Claw
-- Shadow Sneak
+- Stealth Rock
+- Earthquake
+- Ice Spinner
+- Rapid Spin
 
 Zapdos @ Choice Specs
 Ability: Static
@@ -30,32 +29,33 @@ IVs: 0 Atk
 - Volt Switch
 - Thunderbolt
 
-Iron Treads @ Air Balloon
-Ability: Quark Drive
-Tera Type: Ghost
-EVs: 252 Atk / 4 SpD / 252 Spe
-Jolly Nature
-- Earth Power
-- Stealth Rock
-- Ice Spinner
-- Rapid Spin
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+- Ice Beam
 
-Slither Wing @ Leftovers
-Ability: Protosynthesis
-Tera Type: Fire
-EVs: 252 Atk / 4 SpD / 252 Spe
-Adamant Nature
-- First Impression
-- Will-O-Wisp
-- U-turn
-- Flare Blitz
+Gardevoir @ Assault Vest
+Ability: Trace
+Tera Type: Water
+EVs: 252 HP / 152 SpA / 104 Spe
+Modest Nature
+- Moonblast
+- Psyshock
+- Mystical Fire
+- Vacuum Wave
 
-Suicune @ Leftovers
-Ability: Pressure
-EVs: 252 HP / 252 Def / 4 SpD
-Bold Nature
-- Calm Mind
-- Scald
-- Rest
-- Sleep Talk
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
 

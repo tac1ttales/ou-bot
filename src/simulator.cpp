@@ -6,6 +6,8 @@ static bool stallVol(const Side& s) {
     return s.has(Vol::Protect) || s.has(Vol::SpikyShield) || s.has(Vol::BanefulBunker) || s.has(Vol::BurningBulwark) || s.has(Vol::SilkTrap) || s.has(Vol::KingsShield);
 }
 
+bool canMegaEvolve(const Dex& dex, const Mon& mon) { return mon.altSpecies >= 0 && dex.species(mon.altSpecies).isMega; }
+
 void changeForme(const Dex& dex, Mon& mon) {
     if (mon.altSpecies < 0) return;
     std::swap(mon.species, mon.altSpecies);
@@ -46,7 +48,7 @@ ChoiceList Simulator::legalChoices(const State& s, int side) const {
 
     const bool canGimmick = !me.gimmickUsed && (dex_.rules().gimmick == rules::Gimmick::Terastallize
                                                     ? mon.teraType != Type::None
-                                                    : mon.altSpecies >= 0 && dex_.species(mon.altSpecies).isMega);
+                                                    : canMegaEvolve(dex_, mon));
     const bool choiceItem = mon.item == Item::choiceband || mon.item == Item::choicescarf || mon.item == Item::choicespecs;
     for (int i = 0; i < 4; i++) {
         const MoveSlot& slot = mon.moves[i];

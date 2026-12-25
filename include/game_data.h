@@ -9,6 +9,7 @@ struct GameInfo {
     std::string bot, opponent;     // for battles.csv; games.jsonl always has the player's name
     int milliseconds = 0;          // thinking time per decision
     std::string opponentTeam;      // packed; only known when we chose it ourselves
+    int replyTrial = 0;            // percent of the games in which --reply-trial uses the prediction, 0 = no trial
 };
 
 // Adds the battle to a folder: <battle>.log, one line in battles.csv and one JSON object in

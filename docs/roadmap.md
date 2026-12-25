@@ -28,6 +28,8 @@ The approach: [keep the search, and learn how it judges positions](decisions/000
 - [ ] The [small neural network](network.md) beats the learned formula, and is switched on
 - [x] It [remembers opponents](memory.md) between games
 - [x] It [improves its own teams](meta-teams.md#teams-that-get-better-the-pool) and invents original ones
+- [x] It plays a few well-practiced [master teams](masters.md)
+- [ ] [Predicting the opponent's next move](predicting-opponents.md) wins more ladder games, and is switched on
 - [x] Its battle rules are [checked against the real Showdown](showdown-rules.md)
 - [x] A [team builder](meta-teams.md) follows the current meta and recent usage, and makes both strong meta teams and original, wacky ones. The bot relies on the strong ones, unless a wacky team proves exceptional
 
@@ -47,5 +49,6 @@ The [target format](decisions/0004-champions-format.md) is Champions OU on Showd
 
 - [x] Stats, PP, shown HP and status odds are written and match Showdown's simulator
 - [x] The shared simulator supports Mega Evolution
+- [x] It [learned from its own games and from people](experiments/2026-12-24-champions-training.md) in Champions too
 - [ ] Moves, abilities and items that changed in Champions are handled
 - [x] It finishes a batch of local Champions battles, with [win rates recorded](experiments/2026-12-24-champions-baselines.md)

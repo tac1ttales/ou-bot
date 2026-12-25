@@ -14,7 +14,7 @@ find_package(Threads REQUIRED)
 add_library(oubot_core STATIC
   src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp
   src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
-  src/set_predictor.cpp src/damage_clues.cpp src/playstyle.cpp src/frameworks.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
+  src/set_predictor.cpp src/damage_clues.cpp src/playstyle.cpp src/synergy.cpp src/frameworks.cpp src/human_model.cpp src/reply_model.cpp src/habit_model.cpp src/expectation.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/account.cpp src/battle_room.cpp src/click_delay.cpp
   src/client.cpp src/game_data.cpp src/running_games.cpp src/opponent_memory.cpp
   src/play_reader.cpp src/skill.cpp
@@ -40,7 +40,7 @@ endif()
 
 
 # The metagame tool: usage report and team generator. See docs/meta-teams.md.
-add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/framework_learner.cpp src/mistakes.cpp)
+add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/masters.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/framework_learner.cpp src/mistakes.cpp)
 target_link_libraries(meta_core PUBLIC oubot_core)
 
 add_executable(oubot src/main.cpp)
@@ -71,6 +71,9 @@ add_test(NAME meta COMMAND test_meta ${CMAKE_SOURCE_DIR})
 add_executable(test_pool tests/test_pool.cpp)
 target_link_libraries(test_pool PRIVATE meta_core)
 add_test(NAME pool COMMAND test_pool ${CMAKE_SOURCE_DIR})
+add_executable(test_synergy tests/test_synergy.cpp)
+target_link_libraries(test_synergy PRIVATE meta_core)
+add_test(NAME synergy COMMAND test_synergy ${CMAKE_SOURCE_DIR})
 add_executable(test_replays tests/test_replays.cpp)
 target_link_libraries(test_replays PRIVATE meta_core)
 add_test(NAME replays COMMAND test_replays ${CMAKE_SOURCE_DIR})
@@ -86,6 +89,9 @@ add_test(NAME click_delay COMMAND test_click_delay ${CMAKE_SOURCE_DIR})
 add_executable(test_mastery tests/test_mastery.cpp)
 target_link_libraries(test_mastery PRIVATE oubot_core)
 add_test(NAME mastery COMMAND test_mastery ${CMAKE_SOURCE_DIR})
+add_executable(test_masters tests/test_masters.cpp)
+target_link_libraries(test_masters PRIVATE meta_core)
+add_test(NAME masters COMMAND test_masters ${CMAKE_SOURCE_DIR})
 add_executable(test_network tests/test_network.cpp)
 target_link_libraries(test_network PRIVATE meta_core)
 add_test(NAME network COMMAND test_network ${CMAKE_SOURCE_DIR})

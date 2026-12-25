@@ -1,0 +1,5 @@
+# The master teams, written by "oubot masters". See docs/masters.md.
+master cinderace_3 won 737.5 of 1000 against 2026-11-cfbe824f
+master great_tusk_by_moltres_scl won 728.5 of 1000 against 2026-11-cfbe824f
+master zamazenta_2 won 754 of 1000 against 2026-11-cfbe824f
+tried b8337b78d3f1398d/2026-11-cfbe824f

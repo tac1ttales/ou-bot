@@ -41,7 +41,7 @@ knew about the position.
 | Correct the general weights with 2,997 lessons from 1,000 games | Weaker: won 46% of 2,000 against the weights before. Studying only losses made it too gloomy about every lead |
 | The same without the gloom | No gain: won 48.6% of 1,600 |
 | Remember "in this matchup, that move was wrong" | No gain: over 3,596 other positions the choices got better by 0.02 points of win chance at most |
-| Correct what it knows about one team | Helps, most of all when there are few games. It is what the bot does now |
+| Correct what it knows about one team | Predicts winners a little better, but doesn't win more: +0.3 points (1.7) with the stall team. It is what the bot does now |
 
 For the last one we measured how well the bot predicts the winners of 2,500 games against teams it
 never practiced against. Lower is better, and it started at 0.4272:

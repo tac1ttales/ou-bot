@@ -1,0 +1,61 @@
+Tyranitar @ Choice Band
+Ability: Sand Stream
+Tera Type: Flying
+EVs: 252 Atk / 4 SpD / 252 Spe
+Adamant Nature
+- Knock Off
+- Stone Edge
+- Low Kick
+- Ice Punch
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Dragapult @ Life Orb
+Ability: Infiltrator
+Tera Type: Dragon
+EVs: 4 Atk / 252 SpA / 252 Spe
+Naive Nature
+- Dragon Darts
+- Draco Meteor
+- Shadow Ball
+- Will-O-Wisp
+
+Heatran @ Chople Berry
+Ability: Flash Fire
+Tera Type: Ghost
+EVs: 252 HP / 140 SpD / 116 Spe
+Calm Nature
+- Heavy Slam
+- Stealth Rock
+- Lava Plume
+- Earth Power
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Corviknight @ Rocky Helmet
+Ability: Pressure
+Tera Type: Dragon
+EVs: 248 HP / 252 Def / 8 SpD
+Impish Nature
+- Brave Bird
+- Defog
+- U-turn
+- Roost
+

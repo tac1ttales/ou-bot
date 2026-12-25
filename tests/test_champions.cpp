@@ -1,9 +1,13 @@
 // Checks what is new in Champions OU: Mega Evolution, Aegislash's stances and
 // the changed abilities. Also plays thousands of random battles in the simulator.
 //   test_champions <repository folder>
+#include <cmath>
 #include <cstdio>
 
 #include "battle_view.h"
+#include "evaluation.h"
+#include "game_plan.h"
+#include "human_model.h"
 #include "teams.h"
 
 static int failures = 0;
@@ -125,6 +129,38 @@ int main(int argc, char** argv) {
         const Mon& theirs = s.sides[1].mon();
         CHECK(dex.species(theirs.species).id == "manectricmega" && theirs.ability == Ability::intimidate && s.sides[1].gimmickUsed);
         CHECK(theirs.hp * 2 >= theirs.maxhp - 1 && theirs.hp * 2 <= theirs.maxhp + 1);
+    }
+    {   // The long-term plan counts a Pokemon that can still Mega Evolve as if it had, and notices
+        // when another one of its team used that up.
+        const State before = makeState(dex, {latios, manectric}, {corviknight, garchomp});
+        State start = before;
+        sim.step(start, Choice::switchTo(0), Choice::switchTo(0), rng);
+        State evolved = start, spent = start;
+        changeForme(dex, evolved.sides[0].mons[0]);
+        evolved.sides[0].gimmickUsed = true;
+        changeForme(dex, spent.sides[0].mons[1]);
+        spent.sides[0].gimmickUsed = true;
+        const GamePlan plan(dex, start);
+        for (const State& now : {evolved, spent}) {
+            const auto prepared = plan.look(now), fresh = GamePlan(dex, now).look(now);
+            CHECK(std::abs(prepared[0].duels - fresh[0].duels) < 1e-4 && std::abs(prepared[1].duels - fresh[1].duels) < 1e-4);
+            CHECK(std::abs(prepared[0].sweep - fresh[0].sweep) < 1e-4 && std::abs(prepared[1].sweep - fresh[1].sweep) < 1e-4);
+        }
+        CHECK(std::abs(plan.look(start)[0].activeDuel - plan.look(evolved)[0].activeDuel) < 1e-4);
+        CHECK(plan.look(spent)[0].duels < plan.look(start)[0].duels);
+        // The option itself is a fact about the side, until it is used.
+        const size_t option = static_cast<size_t>(Weight::CanTerastallize);
+        CHECK(featuresOf(dex, start, Weights())[option] == 1 && featuresOf(dex, evolved, Weights())[option] == 0);
+    }
+    {   // What people do: a move with Mega Evolution is described with the new types and stats.
+        State s = makeState(dex, {latios}, {garchomp});
+        sim.step(s, Choice::switchTo(0), Choice::switchTo(0), rng);
+        const ChoiceList choices = sim.legalChoices(s, 0);
+        const auto described = describeChoices(sim, s, 0, choices);
+        double normal = 0, mega = 0;
+        for (int i = 0; i < choices.count; i++)
+            if (choices.list[i].isMove() && choices.list[i].slot() == 0) (choices.list[i].gimmick() ? mega : normal) = described[static_cast<size_t>(i)][CF_damage];
+        CHECK(normal > 0 && mega > normal);
     }
     std::printf(failures ? "%d checks failed\n" : "all Champions checks passed\n", failures);
     return failures != 0;

@@ -23,6 +23,7 @@ constexpr int kDraftsPerStyle = 3;          // at least this many drafts for eve
 constexpr double kTrustInWins = 5;          // a style that wins 2 more in 100 gets 10% more drafts
 constexpr double kWeatherPartners = 0.06;   // on weather teams: how much a usual partner of the setter is worth
 constexpr double kPaperTrust = 60;          // when changing a team: +0.01 score makes a change 1.8 times as likely
+constexpr double kMismatch = 0.15;          // costs this much score for every part that does not fit the team
 constexpr double kTrustedMeetings = 300;    // ladder meetings that count as much as our own duel
 
 // Runs work(0) ... work(count - 1) on several threads.
@@ -154,6 +155,7 @@ TeamBuilder::Traits TeamBuilder::describe(const Candidate& c) const {
     t.base = species.base;
     if (const PokemonStats* p = meta_.find(c.usageId)) { t.weight = p->weight; t.popularity = std::max(p->usage, p->tournament); }
     t.sturdy = isSturdy(c.set);
+    t.role = roleOf(dex, c.set);
     const Weather weather = weatherBroughtBy(dex, c.set);
     t.bringsWeather = weather != Weather::None && weather != Weather::Sand;   // sand alone does not make a sand team
     t.mega = c.usageId != c.set.species;
@@ -202,6 +204,12 @@ double TeamBuilder::partnership(int a, int b) const {
     return together == p->teammates.end() ? 0 : std::min(3.0, together->second / usage);
 }
 
+std::vector<std::string> TeamBuilder::mismatches(const std::vector<int>& members) const {
+    std::vector<const TeamRole*> roles;
+    for (int c : members) roles.push_back(&traits_[c].role);
+    return ::mismatches(roles);
+}
+
 TeamScore TeamBuilder::score(const std::vector<int>& members, Style style, bool explain) const {
     TeamScore out;
     for (size_t t = 0; t < threats_.size(); t++) out.coverage += threats_[t].weight * answer(members, static_cast<int>(t));
@@ -232,6 +240,8 @@ TeamScore TeamBuilder::score(const std::vector<int>& members, Style style, bool 
         if (weak >= 2 && resist == 0) penalty(0.02 * weak, "nobody resists ", typeName(static_cast<Type>(attack)));
         else if (weak >= 3) penalty(0.015 * (weak - 2), "several weak to ", typeName(static_cast<Type>(attack)));
     }
+
+    for (const std::string& what : mismatches(members)) penalty(kMismatch, what.c_str());
 
     if (style == Style::Strong) {
         double proven = 0, partners = 0;
@@ -331,6 +341,7 @@ std::vector<int> TeamBuilder::change(const std::vector<int>& members, const std:
         if (c == members[slot] || (samePokemon != (traits_[c].base == traits_[members[slot]].base))) return;
         if (!legal(members, slot, c)) return;
         team[slot] = c;
+        if (!mismatches(team).empty()) return;
         // Better on paper means a better chance to be tried, but paper is often wrong.
         chance[c] = std::exp(kPaperTrust * score(team, Style::Strong, false).total);
     };
@@ -458,6 +469,7 @@ std::vector<BuiltTeam> TeamBuilder::build(Style style, int count, uint64_t seed)
         teams[i].members = starts[i];
         teams[i].score = score(starts[i], style, true);
     });
+    std::erase_if(teams, [&](const BuiltTeam& team) { return !mismatches(team.members).empty(); });
     std::sort(teams.begin(), teams.end(), [](const auto& a, const auto& b) { return a.score.total > b.score.total; });
     return teams;
 }

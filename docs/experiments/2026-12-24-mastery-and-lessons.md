@@ -8,7 +8,7 @@
   tournaments and Smogon's samples. They come from the same list as the opponents in practice, so these
   results can look better than they would against new teams
 - **Practice:** 6,000 games per team, in two rounds of 3,000, with the lessons from the lost games
-- **Settings:** `--explore 15 --guide 0`, scouting not in use. These are not the bot's current defaults
+- **Settings:** `--explore 15 --guide 0` and no scouting, unless a table says otherwise
 - **Command for the last match:**
 
 ```
@@ -30,6 +30,17 @@ number in brackets is its standard error: a gain below twice that number can be 
 | Everything visible | Hidden sets, 4,096 steps | 54.6% to 57.7% | +3.1 (2.6) | 52.9% (2.0) |
 | Hidden sets | Hidden sets, 4,096 steps | 53.4% to 54.8% | +1.4 (2.0) | 54.4% (1.6) |
 
+## Teams it never met, and lessons on their own
+
+Here practice used one half of the real teams (464) and the test the other half (450). Both played with
+hidden sets, scouting (`--scout 8`) and `--explore 30`. Practice took 512 steps per choice, the test 2,048.
+Every test battle was played three times, with the same opponent: without practice, with practice only,
+and with practice and the lessons from its losses.
+
+| Team | Without practice | Practice, no lessons | Practice and lessons | Gain from practice | Gain from lessons |
+| --- | --- | --- | --- | --- | --- |
+| stall | 62.7% | 68.2% | 68.5% | +5.5 (1.8) | +0.3 (1.7) |
+
 ## Results on the Showdown server
 
 | Practiced | Match | With mastery | Win rate (95% interval) |
@@ -37,30 +48,32 @@ number in brackets is its standard error: a gain below twice that number can be 
 | Everything visible | Same three teams on both sides, 200 ms | 206 won, 194 lost | 51.5% (47 to 56%) |
 | Everything visible | Against 345 real teams, 100 ms | 122 won, 123 lost. Without mastery: 115 won, 121 lost | 49.8% against 48.7% |
 | Hidden sets | Same three teams on both sides, 100 ms | 314 won, 286 lost | 52.3% (48 to 56%) |
+| Hidden sets | The same with the bot's default settings, 200 ms, 200 games from each side | 196 won, 204 lost | 49% (44 to 54%) |
+| Hidden sets, against half of the teams | Stall against the 311 different teams it never met, default settings, 150 ms | 282 won, 112 lost, 6 tied. Without mastery: 233 won, 157 lost, 10 tied | 71% against 60% |
 
-There were no ties and no refused choices in the first and third match. The second match was stopped before its
+There were no ties and no refused choices in the first, third and fourth match. In the first three, the side with
+mastery was always listed first, which may be a small advantage. The second match was stopped before its
 planned end because it showed no gain, so read it with care.
 
 ## Lessons from losses
 
-These were tested apart from mastery. The results are in [lessons.md](../lessons.md). Correcting the general
-weights made the bot weaker (46.1% of 2,000 games). Inside one team's practice, lessons improved the
-prediction of who wins a little. We have not played a match with and without lessons alone.
+Correcting the general weights with them made the bot weaker (46.1% of 2,000 games), so they only
+correct what it knows about one practiced team. There they improved the prediction of who wins a little
+([lessons.md](../lessons.md)), but in battles they added nothing we can see: +0.3 points (1.7) for stall.
 
 ## What it means
 
-Practice clearly helps when both sides see everything. With hidden sets, what is left is small: every match came
-out slightly above even, but none of them rules out luck. The third match would have needed about 324 wins
-in 600 to do that. So `--mastery` and `--lessons` stay off by default.
+- **It depends on the team.** The stall team clearly plays better after practice, also against teams it never
+  met. On the server the difference was 12 points, with a standard error of 3. It wins by patience, and the general weights come from all kinds of teams.
+- For the other three together no server match showed a gain.
+- **Lessons from losses** have not made the bot win more.
+- Battles where both sides see everything overstate the gain.
+- The practiced points predict winners better on the games kept aside (0.4847 before and 0.4600 after for
+  moltres_balance, for example). That alone did not turn into clearly better play.
 
-The practiced points do predict winners better on the games kept aside (0.4847 before and 0.4600 after for
-moltres_balance, for example). Better predictions of the winner did not turn into clearly better play.
+`--mastery` and `--lessons` are off by default.
 
 ## What it does not show
 
-- How it does against teams it never practiced against, except for three early tests with everything visible, older
-  weights and 800 pairs of games each: +3.2, +2.1 and +4.8 points (2.2 each).
-- Whether mastery helps with the bot's current defaults (`--guide 30`, `--scout 8`, `--explore 30`).
 - Whether it helps against a different bot. The opponent was always our own search.
-- Which of the two, the open or the hidden practice, is better. The difference is smaller than the noise.
-- How it does with the stall team. That one has not been practiced yet.
+- Why stall gains more. Patience is our guess, not something we measured.

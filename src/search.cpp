@@ -58,6 +58,7 @@ public:
         for (Choice c : options.rootChoices) if (allowed_.count < 14) allowed_.add(c);
         roots_ = theirs;
         both_.resize(theirs.size());
+        person_.resize(theirs.size());
         // What we expect of the opponent depends on the sets they have in each version.
         for (const State& world : theirs) {
             const ChoiceList choices = sim.legalChoices(world, 1);
@@ -111,7 +112,7 @@ public:
             visit(stats_[mine], s, 0, ours, node == 0);
             visit(stats_[yours], s, 1, theirs, node == 0);
             const Choice a = select(stats_[mine], s, 0, ours),
-                         b = node == 0 && careless_ > 0 && rng.unit() < careless_ ? carelessChoice(s, stats_[yours].arms, usual_[static_cast<size_t>(them)], sim_.legalChoices(s, 1), rng)
+                         b = node == 0 && careless_ > 0 && rng.unit() < careless_ ? carelessChoice(static_cast<size_t>(them), s, stats_[yours].arms, rng)
                              : node == 0 && bold_[static_cast<size_t>(them)] > 0 && rng.unit() < bold_[static_cast<size_t>(them)] ? boldChoice(stats_[mine], stats_[yours], s, them, sim_.legalChoices(s, 1), rng)
                              : select(stats_[yours], s, 1, theirs);
             path_.push_back({mine, yours, a.code, b.code, placeOf(s.sides[0], s.sides[0].active, a), placeOf(s.sides[1], s.sides[1].active, b)});
@@ -328,28 +329,32 @@ private:
         return 0;
     }
 
-    // A choice as a person might make it: usually a good one, sometimes not.
-    Choice carelessChoice(const State& s, const Arms& arms, const std::vector<double>& usual, const ChoiceList& options, Rng& rng) const {
-        std::array<double, 16> weight{};
-        double best = 0, total = 0;
-        for (Choice c : options) {
-            const Arm& arm = arms[c.code];
-            if (!arm.visits) return c;
-            best = std::max<double>(best, arm.total / arm.visits);
-        }
-        int n = 0;
-        if (usual.size() == static_cast<size_t>(options.count)) {
+    // Their choice now as a person might make it: usually a good one, sometimes not. The chances follow the
+    // win chances, which hardly move from one try to the next, so they are only worked out now and then.
+    Choice carelessChoice(size_t version, const State& s, const Arms& arms, Rng& rng) {
+        Careless& now = person_[version];
+        const std::vector<double>& usual = usual_[version];
+        if (!now.options.count) now.options = sim_.legalChoices(s, 1);
+        if (now.left-- <= 0) {
             std::vector<double> values;
-            for (Choice c : options) values.push_back(arms[c.code].total / arms[c.code].visits);
-            const std::vector<double> chances = personChances(usual, values, temperature_);
-            for (Choice c : options) { total += weight[static_cast<size_t>(n)] = lean_[static_cast<size_t>(kindOf(sim_.dex(), s.sides[1], c))] * chances[static_cast<size_t>(n)]; n++; }
-        } else for (Choice c : options) {
-            const Arm& arm = arms[c.code];
-            total += weight[static_cast<size_t>(n++)] = lean_[static_cast<size_t>(kindOf(sim_.dex(), s.sides[1], c))] * std::exp((arm.total / arm.visits - best) / temperature_);
+            double best = 0;
+            for (Choice c : now.options) {
+                const Arm& arm = arms[c.code];
+                if (!arm.visits) { now.left = 0; return c; }
+                values.push_back(arm.total / arm.visits);
+                best = std::max(best, values.back());
+            }
+            std::vector<double> chances;
+            if (usual.size() == values.size()) chances = personChances(usual, values, temperature_);
+            else for (double value : values) chances.push_back(std::exp((value - best) / temperature_));
+            double total = 0;
+            for (size_t i = 0; i < chances.size(); i++) now.upTo[i] = total += lean_[static_cast<size_t>(kindOf(sim_.dex(), s.sides[1], now.options.list[i]))] * chances[i];
+            now.left = 16;
         }
-        double left = rng.unit() * total;
-        for (int i = 0; i + 1 < options.count; i++) if ((left -= weight[static_cast<size_t>(i)]) < 0) return options.list[static_cast<size_t>(i)];
-        return options.list[static_cast<size_t>(options.count - 1)];
+        const size_t last = static_cast<size_t>(now.options.count - 1);
+        const double at = rng.unit() * now.upTo[last];
+        for (size_t i = 0; i < last; i++) if (at < now.upTo[i]) return now.options.list[i];
+        return now.options.list[last];
     }
 
     // The best option against one choice of ours that they might expect.
@@ -469,6 +474,8 @@ private:
     double careless_, temperature_, truthTries_, truthWeight_ = 1;
     Lean lean_;
     std::vector<double> bold_;                 // how often they predict us, for each version of their team
+    struct Careless { ChoiceList options; std::array<double, 14> upTo{}; int left = 0; };   // upTo: running total of the chances
+    std::vector<Careless> person_;             // for each version of their team
     std::vector<std::vector<double>> usual_;   // and how often people make each of their choices now
     const SearchOptions& options_;
     std::vector<std::array<float, Choice::kCodes>> guides_;

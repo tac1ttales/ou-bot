@@ -1,0 +1,60 @@
+Cinderace @ Heavy-Duty Boots
+Ability: Blaze
+Tera Type: Fire
+EVs: 224 HP / 32 Atk / 252 Spe
+Jolly Nature
+- Pyro Ball
+- U-turn
+- Court Change
+- Taunt
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Zamazenta @ Leftovers
+Ability: Dauntless Shield
+Tera Type: Steel
+EVs: 252 HP / 88 Def / 168 Spe
+Jolly Nature
+- Iron Defense
+- Body Press
+- Crunch
+- Heavy Slam
+
+Zapdos @ Heavy-Duty Boots
+Ability: Static
+Tera Type: Grass
+EVs: 248 HP / 252 Def / 8 SpA
+Bold Nature
+- Hurricane
+- Discharge
+- U-turn
+- Roost
+
+Ursaluna @ Flame Orb
+Ability: Guts
+Tera Type: Normal
+EVs: 248 HP / 252 Atk / 8 Def
+Adamant Nature
+- Facade
+- Headlong Rush
+- Fire Punch
+- Swords Dance
+
+Heatran @ Chople Berry
+Ability: Flash Fire
+Tera Type: Ghost
+EVs: 252 HP / 140 SpD / 116 Spe
+Calm Nature
+- Heavy Slam
+- Stealth Rock
+- Lava Plume
+- Earth Power
+

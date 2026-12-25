@@ -28,14 +28,15 @@ std::vector<Finding> studyLoss(const Simulator& sim, const std::vector<Moment>& 
     search.expected = nullptr;
     search.rootChoices.clear();
     search.theirCareless = search.theirBold = 0;    // what is right against someone who makes no mistakes
-    const double longer = options.timesLonger, perWorld = search.milliseconds / static_cast<double>(std::max(1, search.worldsPerThread));
+    const double longer = options.timesLonger, usual = search.milliseconds, perWorld = usual / std::max(1, search.worldsPerThread);
     if (search.iterations) search.iterations = static_cast<int>(search.iterations * longer);
     std::vector<Finding> out;
     for (const size_t at : turningPoints(moments, options.turns)) {
         const Moment& m = moments[at];
         if (m.worlds.empty()) continue;
         search.worldsPerThread = static_cast<int>(m.worlds.size());
-        search.milliseconds = static_cast<int>(perWorld * longer * static_cast<double>(m.worlds.size()));
+        // When scouting, one search holds all the worlds, so their number doesn't matter.
+        search.milliseconds = static_cast<int>(search.scout > 0 ? usual * longer : perWorld * longer * static_cast<double>(m.worlds.size()));
         search.seed++;
         size_t next = 0;
         const SearchResult result = ::search(sim, [&](Rng&) { return m.worlds[next++ % m.worlds.size()]; }, search);

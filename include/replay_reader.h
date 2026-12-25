@@ -28,6 +28,7 @@ struct Replay {
     std::array<int, 2> ratings{};          // before the battle, 0 = not told
     double result = 0.5;                   // 1 = p1 won
     std::vector<ReplayTurn> turns;
+    std::array<SeenPlay, 2> plays;         // everything each player did, turn by turn
 };
 
 // The log is one line of the files that scripts/update_replays.js writes. A replay that we

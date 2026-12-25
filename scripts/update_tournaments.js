@@ -10,6 +10,8 @@
 //      and does the same for the opponents it meets that way.
 //   3. It keeps tournament battles (their names start with "smogtours-") and
 //      ladder battles above minRating.
+//   4. Where data/meta/tournaments.json sets savedMinRating, it also takes the battles rated that
+//      high among those that update_replays.js has downloaded.
 // The result is data/meta/<format>/tournament.json. Downloads are kept in
 // build/tournaments, so a second run only fetches what is new.
 'use strict';
@@ -27,6 +29,7 @@ const MAX_PLAYERS = 120, MAX_BATTLES = 500;   // enough to learn from, without h
 const root = path.join(__dirname, '..');
 const metaDir = path.join(root, 'data', 'meta', format);
 const cacheDir = path.join(root, 'build', 'tournaments');
+const savedDir = path.join(root, 'build', 'replays', format);
 const dex = Dex.forFormat(format);
 const validator = TeamValidator.get(format);
 const oneOfEachItem = dex.formats.getRuleTable(dex.formats.get(format)).has('itemclause');
@@ -121,6 +124,17 @@ async function main() {
         for (let i = lane; i < newest.length; i += 3) out.push(await read(newest[i]));
         return out;
     }))).flat().filter(Boolean);
+    // Battles that update_replays.js already downloaded cost the website nothing. With few tournament battles
+    // to learn from, as in Champions, they are the main source.
+    if (start.savedMinRating && fs.existsSync(savedDir)) {
+        const have = new Set(newest);
+        for (const file of fs.readdirSync(savedDir).filter(f => f.endsWith('.jsonl')))
+            for (const line of fs.readFileSync(path.join(savedDir, file), 'utf8').split('\n')) {
+                if (!line.endsWith('}')) continue;           // cut off by a stop
+                const replay = JSON.parse(line);
+                if (replay.rating >= start.savedMinRating && replay.uploadtime >= oldest && !have.has(replay.id)) battles.push(replay);
+            }
+    }
 
     // --- read teams ---
     // The same player with the same six Pokemon counts once, however many battles they played.
@@ -148,7 +162,8 @@ async function main() {
         const team = completeTeam(side.pokemon, sets, stats, dex, oneOfEachItem);
         const problems = !team ? ['no known set for one of them'] : problemsOf(team);
         if (problems) { leftOut++; if (process.env.VERBOSE) console.log(`  left out: ${side.player}, ${problems[0]}`); continue; }
-        teams.push({event: isTournament(replay.id) ? 'Smogon tournament' : `ladder, rated ${replay.rating}`, player: side.player, battles: played, wins, date: new Date(replay.uploadtime * 1000).toISOString().slice(0, 10),
+        // Ladder players did not sign up to be named, so only tournament teams keep their player.
+        teams.push({event: isTournament(replay.id) ? 'Smogon tournament' : `ladder, rated ${replay.rating}`, player: isTournament(replay.id) ? side.player : '', battles: played, wins, date: new Date(replay.uploadtime * 1000).toISOString().slice(0, 10),
             link: `https://replay.pokemonshowdown.com/${replay.id}`, exact: false, pokemon: team});
     }
     let complete6 = 0;

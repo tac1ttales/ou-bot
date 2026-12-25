@@ -22,6 +22,7 @@ public:
         SkillEstimate::Evidence skill{};   // see skill.h
         Habits habits{};
         int choices = 0;               // how many choices that is based on
+        Traits traits{};               // see habit_model.h
     };
 
     explicit OpponentMemory(const Dex& dex) : dex_(dex) {}

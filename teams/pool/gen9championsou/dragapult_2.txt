@@ -1,0 +1,60 @@
+Dragapult @ Life Orb
+Ability: Clear Body
+Level: 50
+EVs: 2 Atk / 32 SpA / 32 Spe
+Naive Nature
+- Draco Meteor
+- Dragon Darts
+- Fire Blast
+- Shadow Ball
+
+Corviknight @ Leftovers
+Ability: Pressure
+Level: 50
+EVs: 32 HP / 32 Def / 2 SpD
+Impish Nature
+- Iron Defense
+- Body Press
+- Roost
+- Defog
+
+Volcarona @ Sitrus Berry
+Ability: Flame Body
+Level: 50
+EVs: 31 HP / 28 Def / 7 Spe
+Bold Nature
+- Quiver Dance
+- Fiery Dance
+- Giga Drain
+- Morning Sun
+
+Floette-Eternal @ Floettite
+Ability: Flower Veil
+Level: 50
+EVs: 32 HP / 32 Def / 2 SpD
+Bold Nature
+- Calm Mind
+- Draining Kiss
+- Synthesis
+- Moonblast
+
+Garchomp @ Rocky Helmet
+Ability: Rough Skin
+Level: 50
+EVs: 32 HP / 32 Def / 2 SpD
+Relaxed Nature
+- Dragon Tail
+- Earthquake
+- Flamethrower
+- Stealth Rock
+
+Kingambit @ Black Glasses
+Ability: Supreme Overlord
+Level: 50
+EVs: 32 HP / 32 Atk / 2 SpD
+Adamant Nature
+- Swords Dance
+- Sucker Punch
+- Kowtow Cleave
+- Iron Head
+

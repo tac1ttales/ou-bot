@@ -362,16 +362,24 @@ private:
     std::array<std::array<bool, 4>, 6> used_{};
 };
 
+// How many separate searches share the steps of one choice. When scouting, one search holds all the
+// guesses at the other team. Otherwise each guess gets its own, unless nothing is hidden.
+static int searchesPerChoice(const SearchOptions& search, bool hidden) {
+    constexpr int kGuesses = 4;
+    if (search.scout > 0) return std::max(1, search.scoutTrees);
+    return hidden ? kGuesses : 1;
+}
+
 double masteryGame(const Simulator& sim, const std::vector<FullSet>& ours, const std::vector<FullSet>& theirs, const Mastery* mastery, SearchOptions search,
                    uint64_t seed, const SetPredictor* sets, std::vector<State>* positions, std::vector<Moment>* moments) {
     Rng rng(seed);
     State s;
     for (size_t i = 0; i < ours.size(); i++) s.sides[0].mons[i] = buildMon(sim.dex(), ours[i]);
     for (size_t i = 0; i < theirs.size(); i++) s.sides[1].mons[i] = buildMon(sim.dex(), theirs[i]);
-    constexpr int kGuesses = 4;
+    if (!sets) search.scout = 0;                     // when nothing is hidden, there is nothing to find out
     search.threads = 1;
-    search.worldsPerThread = sets ? kGuesses : 1;    // when nothing is hidden, there is only one world
-    if (sets) search.iterations /= kGuesses;
+    search.worldsPerThread = searchesPerChoice(search, sets);
+    search.iterations /= search.worldsPerThread;
     std::array<std::optional<Fog>, 2> fog;           // what we, and they, have seen
     if (sets) for (auto& f : fog) f.emplace(sim.dex(), *sets);
     const auto learned = mastery ? mastery->judge(sim.dex(), search.weights) : nullptr;
@@ -438,7 +446,8 @@ Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::v
                 if (won == 0 && !heldOut && o.study.turns > 0) {
                     SearchOptions deep = search;
                     deep.seed = rng.next();
-                    if (o.sets) deep.iterations /= static_cast<int>(moments.empty() ? 1 : moments[0].worlds.size());
+                    if (!o.sets) deep.scout = 0;
+                    deep.iterations /= searchesPerChoice(deep, o.sets);
                     if (round) deep.team = soFar.judge(dex, search.weights);
                     for (const Finding& f : studyLoss(sim, moments, deep, o.study)) {
                         seen.push_back({unknowns.describe(dex, moments[f.moment].worlds[0], search.weights), static_cast<float>(f.truth), kLessonVotes, false});

@@ -8,7 +8,7 @@ each one belongs to, who decides when two disagree, and how a new one is allowed
 | Step | Question | Decided by | Features that take part |
 | --- | --- | --- | --- |
 | 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, frameworks, damage clues |
-| 2. Their play | What will they choose? | `SearchOptions::expected`, `theirCareless`, `guide` | human move model, opponent profile, skill estimate |
+| 2. Their play | What will they choose? | `Expectation`, `SearchOptions::expected`, `guide` | prediction of this player, human move model, opponent profile |
 | 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
 | 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |
 | 5. Search | Which choice wins most often? | `search()` | the search guide, scouting, hiding surprises |
@@ -45,6 +45,7 @@ Information only flows down this table. A later step never changes an earlier on
 | Moves that run out of PP | weights `attack_empty` and so on | on | 711 to 685: no gain shown, but it costs nothing ([experiment](experiments/2026-12-24-power-points.md)) |
 | Human replays guide the search | `--guide` | 30 | about 54% of 1,900 games |
 | Scouting | `--scout` | 8 | 755 to 612 and 4 ties on the server (55%), listed first in about half of the games |
+| Predicting what this opponent does now | `--reply` | 0 (off) | better choices against what people really did, but no gain against bots. A ladder trial has to decide ([how](predicting-opponents.md)) |
 | Set guesses that explain the damage | `--damage` | on | 766 to 672 and 2 ties on the server (53%) |
 | Set guesses that fit the framework of their whole team | `--frameworks` | on | much better guesses at what people carry, but even in matches: 993 to 1,005 and 3 ties. On because the project owner asked for it and it costs nothing ([experiment](experiments/2026-12-24-frameworks.md)) |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
@@ -53,7 +54,8 @@ Information only flows down this table. A later step never changes an earlier on
 | Hiding our surprises | `--hide` | off | no gain: 253 to 257 with sample teams, 250 to 282 with wacky teams |
 | Extra time on close turns, deeper endgames | `--pace`, `--endgame` | off | 84 to 89 |
 | Playing endgames out quickly | `--playout` | off | 199 to 198 and 3 ties |
-| Mastered teams, lessons from losses | `--mastery`, `--lessons` | off | 206 to 194, then 314 to 286 after practice with hidden sets: too close to call |
+| [Master teams](masters.md), with what the bot learned by practicing them | `--team masters`, `--mastery` | on | 338 of 600 against the bot's own pool. With the same four teams on both sides, practice won 339 of 600 |
+| Lessons from losses | `--lessons` | off | no gain in games: 68.5% with them, 68.2% without |
 | Neural network instead of the weights | `--network` | off | 1,496 to 1,311 with hidden sets (53%), but the same 67 to 33 against Foul Play as without it. While it is on, the weights that `train` improves are not used |
 | Waiting before it clicks, in public games only | `--click-delay` | 35 | for looks, not strength: costs no thinking time with up to 3 games at once ([how it works](ladder.md#waiting-before-it-clicks)) |
 | Expecting careless mistakes | `--careless` | off | no gain in three matches |

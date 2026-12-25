@@ -52,6 +52,7 @@ static std::string toJson(const Dex& dex, const BattleRecord& r, const GameInfo&
     auto numberOrNull = [](int n) { return n ? std::to_string(n) : std::string("null"); };
     out << "{\"battle\":" << quoted(r.room) << ",\"date\":" << quoted(date) << ",\"format\":" << quoted(std::string(dex.rules().format))
         << ",\"source\":" << quoted(info.source) << ",\"bot\":" << quoted(info.bot) << ",\"version\":" << quoted(kVersion) << ",\"ms\":" << info.milliseconds
+        << ",\"reply\":" << r.reply << ",\"reply_trial\":" << info.replyTrial
         << ",\"side\":" << quoted(r.me == 1 ? "p2" : "p1") << ",\"result\":" << r.result << ",\"ending\":" << quoted(r.ending) << ",\"turns\":" << r.turns
         << ",\"rating_before\":" << numberOrNull(r.ratingBefore) << ",\"rating_after\":" << numberOrNull(r.ratingAfter)
         << ",\"opponent\":" << quoted(r.opponent) << ",\"opponent_rating\":" << numberOrNull(r.opponentRating)
@@ -67,7 +68,11 @@ static std::string toJson(const Dex& dex, const BattleRecord& r, const GameInfo&
         for (size_t k = 0; k < counts.size(); k++) out << (k ? "," : "") << round3(counts[k]);
         out << "]";
     }
-    out << "}";
+    out << "},\"opponent_traits\":{\"choices\":" << r.traits.choices << ",\"care\":[";
+    for (size_t k = 0; k < r.traits.care.size(); k++) out << (k ? "," : "") << round3(r.traits.care[k]);
+    out << "],\"more\":[";
+    for (size_t i = 0; i < r.traits.more.size(); i++) out << (i ? "," : "") << round3(r.traits.more[i]);
+    out << "]}";
     // Only what the battle showed. An empty item or ability means it was never seen.
     out << ",\"opponent_seen\":[";
     for (size_t i = 0; i < r.theirs.size(); i++) {

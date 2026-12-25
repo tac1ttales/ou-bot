@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "damage_clues.h"
+#include "expectation.h"
 #include "frameworks.h"
 #include "json.h"
 #include "play_reader.h"
@@ -69,11 +70,16 @@ public:
         SkillEstimate::Evidence skill{};                         // how carefully they chose, see skill.h
         int choices = 0;
         Habits habits{};                          // what they lean toward, with any team
+        Traits traits{};                          // the same in more detail, see habit_model.h
     };
     void setRecall(Recall recall) { recall_ = std::move(recall); }
     SkillEstimate& skill() { return skill_; }
     const SkillEstimate& skill() const { return skill_; }
+    Expectation& expectation() { return expectation_; }
+    const Expectation& expectation() const { return expectation_; }
     const SeenPlay& theirPlay() const { return readers_[1 - std::max(0, me_)].play(); }   // their choices so far
+    const SeenPlay& playOf(int side) const { return readers_[side].play(); }                 // 0 for p1, 1 for p2
+    Past theirPast() const { return {&playOf(1 - std::max(0, me_)), &playOf(std::max(0, me_)), turn_}; }
     std::vector<std::string> theirSpecies() const;
     // Our guesses about one Pokemon, by name, to see which ones their choices support.
     std::vector<std::string> guessesFor(const Mon& mon) const;
@@ -147,6 +153,7 @@ private:
     std::vector<FullSet> ownTeam_;
     Recall recall_;
     SkillEstimate skill_;
+    Expectation expectation_;
     std::array<PlayReader, 2> readers_{PlayReader(0), PlayReader(1)};
     int me_ = -1, turn_ = 0, lastMover_ = -1;
     std::array<SideView, 2> sides_;

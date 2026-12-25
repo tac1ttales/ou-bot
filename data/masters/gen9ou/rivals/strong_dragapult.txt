@@ -1,0 +1,61 @@
+Dragapult @ Choice Specs
+Ability: Infiltrator
+Tera Type: Ghost
+EVs: 252 SpA / 4 SpD / 252 Spe
+Timid Nature
+- Draco Meteor
+- Shadow Ball
+- Flamethrower
+- U-turn
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Scizor @ Choice Band
+Ability: Technician
+Tera Type: Steel
+EVs: 120 HP / 252 Atk / 136 Spe
+Adamant Nature
+- Bullet Punch
+- U-turn
+- Knock Off
+- Close Combat
+
+Garchomp @ Rocky Helmet
+Ability: Rough Skin
+Tera Type: Ghost
+EVs: 252 HP / 216 Def / 40 Spe
+Impish Nature
+- Earthquake
+- Dragon Tail
+- Stealth Rock
+- Spikes
+
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+EVs: 248 HP / 232 SpD / 28 Spe
+Calm Nature
+IVs: 0 Atk
+- Flamethrower
+- Roost
+- Hurricane
+- Roar
+
+Iron Treads @ Air Balloon
+Ability: Quark Drive
+Tera Type: Ghost
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Stealth Rock
+- Earthquake
+- Ice Spinner
+- Rapid Spin
+

@@ -1,60 +1,63 @@
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Iron Treads @ Air Balloon
+Ability: Quark Drive
+Tera Type: Ghost
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Stealth Rock
+- Earthquake
+- Ice Spinner
+- Rapid Spin
+
+Slither Wing @ Assault Vest
+Ability: Protosynthesis
+Tera Type: Fire
+EVs: 252 Atk / 4 SpD / 252 Spe
+Adamant Nature
+- First Impression
+- Earthquake
+- U-turn
+- Flare Blitz
+
+Darkrai @ Focus Sash
+Ability: Bad Dreams
+Tera Type: Ghost
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Dark Pulse
+- Ice Beam
+- Sludge Bomb
+- Focus Blast
+
 Primarina @ Assault Vest
 Ability: Torrent
 Tera Type: Poison
 EVs: 252 HP / 208 SpA / 48 SpD
 Modest Nature
 - Moonblast
-- Draining Kiss
+- Psychic Noise
 - Surf
 - Flip Turn
 
-Darkrai @ Choice Specs
-Ability: Bad Dreams
-Tera Type: Poison
+Volcanion @ Choice Specs
+Ability: Water Absorb
+Tera Type: Ground
 EVs: 4 Def / 252 SpA / 252 Spe
-Timid Nature
-- Dark Pulse
+Modest Nature
+IVs: 0 Atk
+- Steam Eruption
+- Flamethrower
 - Sludge Bomb
-- Focus Blast
-- Ice Beam
-
-Zapdos @ Leftovers
-Ability: Static
-Tera Type: Grass
-EVs: 248 HP / 252 Def / 8 SpA
-Bold Nature
-- Hurricane
-- Discharge
-- U-turn
-- Roost
-
-Slither Wing @ Choice Band
-Ability: Protosynthesis
-Tera Type: Fire
-EVs: 252 Atk / 4 SpD / 252 Spe
-Adamant Nature
-- First Impression
-- Wild Charge
-- U-turn
-- Flare Blitz
-
-Keldeo @ Choice Specs
-Ability: Justified
-Tera Type: Water
-EVs: 252 SpA / 4 SpD / 252 Spe
-Timid Nature
-- Surf
-- Secret Sword
-- Vacuum Wave
-- Flip Turn
-
-Mimikyu @ Life Orb
-Ability: Disguise
-Tera Type: Ghost
-EVs: 252 Atk / 4 SpD / 252 Spe
-Jolly Nature
-- Swords Dance
-- Play Rough
-- Shadow Claw
-- Shadow Sneak
+- Earth Power
 

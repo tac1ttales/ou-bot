@@ -37,7 +37,8 @@ private:
         int16_t species = -1;                   // as it was at the start
         bool terastallized = false;
         Status status = Status::None;
-        float speed = 0;                        // without boosts, paralysis and Tailwind
+        std::array<float, 2> speed{};           // by form, without boosts, paralysis and Tailwind
+        int8_t startForm = 0;                   // the form that the prepared numbers are for
         float recovery = 0;                     // share of its HP that its item gives back per turn. Healing
                                                 // moves don't count: they cost the turn it needs to attack
         bool burnHurts = true, poisonHurts = true;
@@ -58,6 +59,8 @@ private:
         int count = 0;
     };
 
+    // Form 1 is after using the gimmick. Mega Evolution costs nothing, so whoever can still do it
+    // counts as if it already had.
     // [used its gimmick since][target used its gimmick since][kind][target]
     using Damage = std::array<std::array<std::array<Six, 2>, 2>, 2>;
 

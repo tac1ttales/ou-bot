@@ -66,9 +66,26 @@ Battles on a local server, 0.2 seconds of thinking per move, 0 illegal choices:
 Both opponents are weak. The attacking bot never Mega Evolves and never switches
 by choice, so these numbers say nothing yet about play against people.
 
+## What it learned
+
+The bot has its own numbers for Champions, and uses them without any option:
+
+- `data/weights/gen9championsou.txt`: how much each fact about a position is worth, from 25,000 games
+  against itself. `can_terastallize` stands for "can still Mega Evolve" here.
+- `data/human/gen9championsou/human_model.txt`: what people do, from 9,006 public replays. It
+  tells the search where to look first.
+- `data/meta/gen9championsou/tournament.json`: teams of players rated 1400 or higher.
+- The [long-term plan](game-plan.md) counts a Pokemon that can still Mega Evolve as if it had.
+- `teams/pool/gen9championsou`: its own teams, which it plays with by default. Against freshly built ones they
+  won 209 and lost 191, so they are about as strong.
+
+Against the version without all this it won 331 games, lost 207 and tied 2 on the local server
+([experiment](experiments/2026-12-24-champions-training.md)). `bash scripts/weekly.sh gen9championsou` brings
+in new replays.
+
 ## Not modelled in the look-ahead
 
-Eject Button, Trace, Imposter, Illusion, Innards Out, Unnerve and Leppa Berry.
+Imposter, Illusion, Innards Out, Unnerve and Leppa Berry.
 The bot can still meet them in battle, but it does not plan for them.
 
 ## Rebuild the data

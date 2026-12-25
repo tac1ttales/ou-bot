@@ -17,6 +17,7 @@ public:
     virtual void finished(double) {}   // the battle is over: 1 = won, 0 = lost
 
     struct Idea { std::string label; double share = 0, winChance = 0.5; };   // share: part of the search spent on it
+    int reply = 0;                 // --reply: how much it relies on the prediction of the opponent, for the saved data
     std::string lastThought;       // one line on why, for the battle log
     std::vector<Idea> lastIdeas;   // the same as numbers, for the saved data
 };

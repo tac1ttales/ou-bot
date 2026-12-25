@@ -26,7 +26,7 @@ struct LadderPlan {
     int clickDelay = 0;           // percent of the choices that wait a moment before they are sent, see click_delay.h
     int statusSeconds = 300;      // say what is going on when nothing else was printed for this long
     std::function<std::vector<FullSet>(const std::string& opponent)> nextTeam;   // "" = not known yet
-    std::function<std::unique_ptr<Bot>()> nextBot;
+    std::function<std::unique_ptr<Bot>(const std::string& room)> nextBot;
     std::function<bool()> stopping;                    // true: start no more games
     std::function<void(BattleRecord&)> onFinish;
     const RunningGames* running = nullptr;   // where to note the running battles; those of an earlier run are continued

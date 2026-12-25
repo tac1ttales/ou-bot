@@ -189,6 +189,7 @@ public:
     const MoveData& move(int index) const { return moves_[index]; }
     const SpeciesData& species(int index) const { return species_[index]; }
     size_t speciesCount() const { return species_.size(); }
+    size_t moveCount() const { return moves_.size(); }
     const ItemData* item(std::string_view id) const;
     rules::Nature nature(std::string_view id) const;   // neutral when unknown
     double effectiveness(Type attack, Type defend) const { return chart_[int(attack)][int(defend)]; }

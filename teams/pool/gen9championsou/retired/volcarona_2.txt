@@ -1,0 +1,60 @@
+Volcarona @ Sitrus Berry
+Ability: Flame Body
+Level: 50
+EVs: 31 HP / 28 Def / 7 Spe
+Bold Nature
+- Quiver Dance
+- Fiery Dance
+- Giga Drain
+- Morning Sun
+
+Meganium @ Meganiumite
+Ability: Mega Sol
+Level: 50
+EVs: 21 HP / 32 SpA / 13 Spe
+Modest Nature
+- Weather Ball
+- Solar Beam
+- Synthesis
+- Dazzling Gleam
+
+Archaludon @ Shuca Berry
+Ability: Stamina
+Level: 50
+EVs: 26 HP / 32 SpA / 8 Spe
+Modest Nature
+- Electro Shot
+- Draco Meteor
+- Flash Cannon
+- Aura Sphere
+
+Corviknight @ Leftovers
+Ability: Pressure
+Level: 50
+EVs: 32 HP / 32 Def / 2 SpD
+Impish Nature
+- Iron Defense
+- Body Press
+- Roost
+- Defog
+
+Garchomp @ Choice Scarf
+Ability: Rough Skin
+Level: 50
+EVs: 2 HP / 32 Atk / 32 Spe
+Jolly Nature
+- Earthquake
+- Outrage
+- Stone Edge
+- Stealth Rock
+
+Tyranitar @ Choice Band
+Ability: Sand Stream
+Level: 50
+EVs: 11 HP / 32 Atk / 23 Spe
+Adamant Nature
+- Ice Punch
+- Knock Off
+- Stone Edge
+- Thunder Punch
+

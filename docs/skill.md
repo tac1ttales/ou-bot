@@ -64,6 +64,9 @@ these numbers can't show yet that strong players predict more often.
 
 ## Using it
 
+**Since December 24 the bot predicts opponents in a better way, which is still being tested and off by default: see [predicting-opponents.md](predicting-opponents.md).
+With `--reply 90` it takes the place of `--careless`.**
+
 Hoping for a mistake that never comes is dangerous. So everything here is a separate switch:
 
 | Switch | What it does |

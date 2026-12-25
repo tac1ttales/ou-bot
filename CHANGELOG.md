@@ -4,14 +4,21 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+Version 2026-12-25.1 contains everything below.
+
 ### Added
 
+- Master teams: up to six different teams that the bot has practiced a lot, now its default in Gen 9 OU (three so far). `oubot masters` tests them, replaces weak ones and practices again when the meta changes ([masters.md](docs/masters.md)).
+- Champions OU has learned numbers, a model of what people do, a long-term plan that knows Mega Evolution, and teams of its own ([experiment](docs/experiments/2026-12-24-champions-training.md)).
+- Every team must fit together: rain needs partners that use it, somebody sets entry hazards, and so on ([meta-teams.md](docs/meta-teams.md#do-the-six-fit-together)).
+- More variety: the teams shown last have to wait, and `oubot grow` looks for other versions of each team. `--playstyle rain` searches for one kind of team.
+- The bot can predict what the opponent will do now, with two small neural networks that learned from replays. Off by default (`--reply`, [predicting-opponents.md](docs/predicting-opponents.md)). `--reply-trial 50` uses it in a random half of the ladder games.
 - Frameworks: the bot reads what the opponent's whole team is built around, at team preview and again every turn, and guesses each hidden set to match (`--frameworks`, [frameworks.md](docs/frameworks.md)). `metatool frameworks` shows what it learned from battles between people.
 - The bot counts moves that run out of PP when it judges a position ([experiment](docs/experiments/2026-12-24-power-points.md)).
 - The bot prints its version when it starts, `oubot version` prints only that, and saved games say which version played them (`version` in `games.jsonl`).
 - After an accidental stop, `ladder` goes back to its running games when it starts again.
 - In public games, the bot sometimes waits a random moment between choosing and clicking (`--click-delay`, [ladder.md](docs/ladder.md#waiting-before-it-clicks)).
-- A pool of the bot's own teams, which `oubot grow` keeps improving. It also invents original teams. The bot plays with the pool by default ([meta-teams.md](docs/meta-teams.md)).
+- A pool of the bot's own teams, which `oubot grow` keeps improving. It also invents original teams. The bot plays with the pool when you ask for it, or when a format has no master teams ([meta-teams.md](docs/meta-teams.md)).
 - Playstyles: the builder drafts teams for sun, rain, sand, snow, hyper offense, bulky offense, balance and stall, and practices against each as often as people bring it. `metatool styles` shows which are common and which win.
 - Anyone on Showdown can challenge the bot to unrated games: `oubot accept --public yes`, or `oubot ladder --challenges yes` next to rated ones ([ladder.md](docs/ladder.md)).
 - The long-term plan knows about priority moves, and endgames are judged with their own numbers (`--late`, [experiment](docs/experiments/2026-12-24-priority-and-endgames.md)).

@@ -38,6 +38,8 @@ struct BattleRecord {
     std::string ourTeam;           // packed, as sent to the server
     std::vector<SeenMon> theirs;   // what the opponent showed
     SkillEstimate skill;           // how carefully they played
+    Traits traits;                 // how they differ from other people
+    int reply = 0;                 // how much our bot relied on the prediction of the opponent, see --reply
     std::string recognized;        // what we remembered about them, for people
 };
 

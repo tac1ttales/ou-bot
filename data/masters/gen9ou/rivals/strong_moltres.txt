@@ -1,0 +1,61 @@
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+EVs: 248 HP / 248 SpD / 12 Spe
+Calm Nature
+- Flamethrower
+- Roost
+- U-turn
+- Roar
+
+Scizor @ Choice Band
+Ability: Technician
+Tera Type: Steel
+EVs: 120 HP / 252 Atk / 136 Spe
+Adamant Nature
+- Bullet Punch
+- U-turn
+- Knock Off
+- Close Combat
+
+Kyurem @ Assault Vest
+Ability: Pressure
+Tera Type: Poison
+EVs: 120 HP / 216 SpA / 76 SpD / 96 Spe
+Modest Nature
+- Ice Beam
+- Freeze-Dry
+- Earth Power
+- Draco Meteor
+
+Iron Treads @ Booster Energy
+Ability: Quark Drive
+Tera Type: Ghost
+EVs: 252 Atk / 4 SpD / 252 Spe
+Jolly Nature
+- Stealth Rock
+- Rapid Spin
+- Earthquake
+- Ice Spinner
+
+Zamazenta @ Leftovers
+Ability: Dauntless Shield
+Tera Type: Electric
+EVs: 96 Atk / 240 Def / 172 Spe
+Jolly Nature
+- Iron Defense
+- Body Press
+- Crunch
+- Stone Edge
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+

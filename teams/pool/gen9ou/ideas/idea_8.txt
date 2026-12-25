@@ -1,60 +1,60 @@
-Zamazenta @ Leftovers
-Ability: Dauntless Shield
-Tera Type: Electric
-EVs: 96 Atk / 240 Def / 172 Spe
-Jolly Nature
-- Iron Defense
-- Body Press
-- Crunch
-- Stone Edge
-
-Mimikyu @ Life Orb
-Ability: Disguise
+Araquanid @ Custap Berry
+Ability: Water Bubble
 Tera Type: Ghost
-EVs: 252 Atk / 4 SpD / 252 Spe
-Jolly Nature
-- Swords Dance
-- Play Rough
-- Shadow Claw
-- Shadow Sneak
-
-Zapdos @ Choice Specs
-Ability: Static
-Tera Type: Flying
-EVs: 4 Def / 252 SpA / 252 Spe
-Timid Nature
-IVs: 0 Atk
-- Hurricane
-- Heat Wave
-- Volt Switch
-- Thunderbolt
+EVs: 252 HP / 40 Def / 216 SpA
+Modest Nature
+- Sticky Web
+- Surf
+- Endeavor
+- Lunge
 
 Iron Treads @ Air Balloon
 Ability: Quark Drive
 Tera Type: Ghost
 EVs: 252 Atk / 4 SpD / 252 Spe
 Jolly Nature
-- Earth Power
 - Stealth Rock
+- Earthquake
 - Ice Spinner
 - Rapid Spin
 
-Slither Wing @ Leftovers
+Slither Wing @ Heavy-Duty Boots
 Ability: Protosynthesis
 Tera Type: Fire
 EVs: 252 Atk / 4 SpD / 252 Spe
 Adamant Nature
-- Morning Sun
+- First Impression
 - Close Combat
-- U-turn
+- Morning Sun
 - Flare Blitz
 
-Suicune @ Leftovers
-Ability: Pressure
-EVs: 252 HP / 252 Def / 4 SpD
-Bold Nature
-- Calm Mind
-- Scald
-- Rest
-- Sleep Talk
+Darkrai @ Choice Specs
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+- Dark Pulse
+- Sludge Bomb
+- Focus Blast
+- Ice Beam
+
+Gardevoir @ Assault Vest
+Ability: Trace
+Tera Type: Water
+EVs: 252 HP / 152 SpA / 104 Spe
+Modest Nature
+- Moonblast
+- Psyshock
+- Mystical Fire
+- Vacuum Wave
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Draining Kiss
 

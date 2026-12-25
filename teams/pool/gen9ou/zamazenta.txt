@@ -34,7 +34,7 @@ Ability: Quark Drive
 Tera Type: Ghost
 EVs: 252 Atk / 4 SpD / 252 Spe
 Jolly Nature
-- Earth Power
+- Stealth Rock
 - Earthquake
 - Ice Spinner
 - Rapid Spin

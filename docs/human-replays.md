@@ -72,6 +72,8 @@ something else is clearly good. `personChances` in `src/human_model.cpp` combine
 | What people usually do | 42% |
 | Both together | 45% |
 
+A newer and better prediction of the opponent's next choice is explained in [predicting-opponents.md](predicting-opponents.md).
+
 ## What we use it for
 
 **The search.** With `--guide 30`, the bot starts its thinking with what a strong player would

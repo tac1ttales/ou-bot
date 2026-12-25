@@ -95,6 +95,7 @@ void BattleRoom::handleLine(const std::string& line, const Send& send) {
 void BattleRoom::finish(const std::string& winner) {
     record_.result = winner.empty() ? 0.5 : toId(winner) == toId(username_) ? 1.0 : 0.0;
     record_.turns = view_->turn();
+    record_.reply = bot_.reply;
     // Not view_->me(): after a reconnection to a battle that ended, no request tells it.
     if (record_.me >= 0) record_.theirs = view_->side(1 - record_.me).mons;
     record_.opponentIsBot = botCheck_.answer(1000);    // it had the whole battle to find out
@@ -120,6 +121,7 @@ void BattleRoom::remember() {
     BattleView::Recall recall;
     if (memory_) recall = memory_->recall(record_.opponent, view_->theirSpecies());
     view_->skill().begin(record_.opponentRating, recall.skill, recall.choices, recall.habits);
+    view_->expectation().begin(record_.opponentRating, recall.traits);
     if (record_.recognized.empty() && !recall.sets.empty()) {
         record_.recognized = "team recognized: " + std::to_string(recall.shared) + " of 6 Pokemon as in " + recall.source;
         if (recall.games) record_.recognized += "; " + std::to_string(recall.games) + " earlier games against this player";
@@ -145,6 +147,8 @@ void BattleRoom::decide(const Send& send) {
         record_.totalMs += ms;
         record_.slowestMs = std::max(record_.slowestMs, ms);
         if (view_->skill().choices() > record_.skill.choices()) record_.log += "## " + view_->skill().describe() + "\n";
+        if (view_->expectation().game().choices > record_.traits.choices) record_.log += "## " + view_->expectation().describe() + "\n";
+        if (view_->expectation().game().choices >= record_.traits.choices) record_.traits = view_->expectation().game();
         if (view_->skill().choices() >= record_.skill.choices()) record_.skill = view_->skill();
         record_.log += "## " + bot_.name() + " chose " + options[pick].label + (bot_.lastThought.empty() ? "" : "; " + bot_.lastThought) + "\n";
         if (options.size() > 1) record_.choices.push_back({view_->turn(), options[pick].label, ms, bot_.lastIdeas});

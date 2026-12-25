@@ -227,7 +227,7 @@ void Client::ladder(const LadderPlan& plan) {
     // Starts to play in a battle, or goes back to one.
     auto begin = [&](const RunningGame& info, const std::vector<FullSet>& team) {
         Game game;
-        game.bot = plan.nextBot();
+        game.bot = plan.nextBot(info.room);
         game.room = std::make_unique<BattleRoom>(dex_, *game.bot, info.room, username_, team, true);
         game.room->record().challenged = info.challenged;
         game.room->useMemory(memory_);

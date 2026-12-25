@@ -54,7 +54,9 @@ private:
 class SearchBot : public Bot {
 public:
     SearchBot(const Simulator& sim, const SetPredictor& sets, const SearchOptions& options, const PaceOptions& pace, std::vector<std::shared_ptr<Influence>> influences)
-        : sim_(sim), sets_(sets), options_(options), pace_(pace), influences_(std::move(influences)), rng_(options.seed) {}
+        : sim_(sim), sets_(sets), options_(options), pace_(pace), influences_(std::move(influences)), rng_(options.seed) {
+        if (options.expectPeople) reply = static_cast<int>(options.replyShare * 100 + 0.5);
+    }
     std::string name() const override { return "search"; }
     size_t choose(BattleView& view, const std::vector<BattleView::Option>& options) override {
         SearchOptions o = options_;
@@ -77,6 +79,12 @@ public:
             o.theirRating = skill.rating();
             if (o.people) o.theirTemperature = usualTemperature(o.theirRating) * skill.comparedToRating();
         }
+        // The prediction is only for turns on which both choose at the same time. What people send in after
+        // a Pokemon fainted, it never learned.
+        Expectation& expectation = view.expectation();
+        expectation.update(options_, view.theirPlay());
+        const bool bothChoose = view.me() >= 0 && !view.preview() && !view.request()["forceSwitch"][size_t{0}].asBool();
+        if (bothChoose) expectation.guide(o, sim_, view.theirPast());
         // Bold predictions are expected as often as this player makes them, and not every turn.
         o.theirBold = options_.theirBold * skill.trust() * skill.bold();
         double stakes = 1;
@@ -111,6 +119,7 @@ public:
             const GamePlan plan(sim_.dex(), guess);
             lastThought += " | Plan: " + plan.describe(guess, 0) + ". Theirs: " + plan.describe(guess, 1) + ".";
         }
+        if (bothChoose) expectation.expect(o, sim_, view.theirPast(), result);
         if (!view.preview()) skill.expect(view.turn(), theirOptions(view, result));
         const ActionResult picked = options_.ownPerson ? likeAPerson(result) : options_.ownBold > 0 && rng_.unit() < options_.ownBold ? predict(result) : options_.ownTemperature > 0 ? careless(result.actions) : vary(wishes(view, result));
         for (const auto& influence : influences_) influence->decided(view, result, picked);

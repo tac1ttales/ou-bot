@@ -14,6 +14,7 @@
 
 #include "meta.h"
 #include "search.h"
+#include "synergy.h"
 
 enum class Style {
     Strong,   // popular, proven Pokemon that work together
@@ -29,7 +30,7 @@ struct Threat {
 // Why a team got its score. All parts add up to total.
 struct TeamScore {
     double coverage = 0;          // how well it answers the common Pokemon, 0 to 1
-    double structure = 0;         // 0 or less: missing jobs and shared weaknesses
+    double structure = 0;         // 0 or less: missing jobs, shared weaknesses and parts that do not fit together
     double popularity = 0;        // strong teams only: proven picks and partners
     double total = 0;
     std::vector<std::string> problems;
@@ -63,9 +64,12 @@ public:
                                      const std::function<void(int, int, int)>& onRound = {}) const;
 
     std::vector<FullSet> sets(const BuiltTeam& team) const;
+    // What does not fit together, see synergy.h. build() only returns teams without any of it.
+    std::vector<std::string> mismatches(const std::vector<int>& members) const;
     Playstyle playstyle(const BuiltTeam& team) const { return playstyleOf(sim_.dex(), sets(team)); }
     // The same team with one thing changed: another set for one Pokemon, or another Pokemon. ideas:
     // sets that proved themselves on other teams; it often picks one of those. Unchanged when nothing fits.
+    // The new team always fits together.
     std::vector<int> change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng) const;
     // Duels the sets that were added to the metagame since the last time, so that they can be used.
     void learnNewSets();
@@ -87,6 +91,7 @@ private:
         bool sturdy = false, bringsWeather = false, stealthRock = false, hazardRemoval = false, physical = false, special = false, choice = false, mega = false;
         double outspeeds = 0;     // share of the threats it is faster than
         std::array<int8_t, kTypeCount> weakness{};   // +1 weak, -1 resists, per attacking type
+        TeamRole role;            // for how well the team fits together
         double weight = 0;        // see PokemonStats
         double popularity = 0;    // the higher of ladder and tournament usage
     };

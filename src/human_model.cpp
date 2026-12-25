@@ -81,7 +81,7 @@ std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, 
     // How the two active Pokemon stand against each other
     const double danger = facing ? bestShare(dex, s, 1 - side) : 0;
     const bool faster = facing && isFaster(s, side);
-    double best = 0;                         // our best damage without Terastallizing
+    double best = 0;                         // our best damage without the gimmick
     std::array<double, 4> shares{};
     if (facing)
         for (int i = 0; i < 4; i++)
@@ -90,7 +90,7 @@ std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, 
     const int boosted = sumOf(me.boosts, true), dropped = sumOf(me.boosts, false);
     const bool trouble = me.has(Vol::LeechSeed) || me.has(Vol::Yawn) || me.has(Vol::Confusion) || me.has(Vol::SaltCure) || me.has(Vol::Encore) || me.has(Vol::Perish);
 
-    State after = s;                         // the same position after Terastallizing
+    State after = s;                         // the same position after Terastallizing or Mega Evolving
     double dangerAfter = danger;
     bool teraReady = false;
 
@@ -133,8 +133,10 @@ std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, 
             if (!teraReady) {
                 teraReady = true;
                 Mon& m = after.sides[side].mon();
-                m.terastallized = true;
-                if (m.teraType != Type::Stellar) { m.types[0] = m.teraType; m.types[1] = Type::None; }
+                if (dex.rules().gimmick == rules::Gimmick::Terastallize) {
+                    m.terastallized = true;
+                    if (m.teraType != Type::Stellar) { m.types[0] = m.teraType; m.types[1] = Type::None; }
+                } else changeForme(dex, m);      // Mega Evolution
                 dangerAfter = bestShare(dex, after, 1 - side);
             }
             const double before = share;

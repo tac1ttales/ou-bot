@@ -69,6 +69,13 @@ int OpponentMemory::load(const std::string& folder) {
                 game.habits.expected[k] = j["opponent_skill"]["expected"][k].asNumber();
             }
             game.choices = j["opponent_skill"]["choices"].asInt();
+            // From another version of the bot, the numbers may mean something else.
+            const Json& traits = j["opponent_traits"];
+            if (traits["more"].size() == game.traits.more.size()) {
+                for (size_t i = 0; i < game.traits.more.size(); i++) game.traits.more[i] = static_cast<float>(traits["more"][i].asNumber());
+                game.traits.choices = traits["choices"].asNumber();
+                for (size_t k = 0; k < game.traits.care.size(); k++) game.traits.care[k] = traits["care"][k].asNumber();
+            }
             add(j["opponent"].asString(), std::move(game));
             count++;
         }
@@ -153,6 +160,9 @@ BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std
                 out.habits.expected[k] += game->habits.expected[k];
             }
         }
+        for (size_t i = 0; i < out.traits.more.size(); i++) out.traits.more[i] += game->traits.more[i];
+        out.traits.choices += game->traits.choices;
+        for (size_t k = 0; k < out.traits.care.size(); k++) out.traits.care[k] += game->traits.care[k];
         const int shared = sharedWith(game->team);
         if (shared > out.shared) {
             out.shared = shared;

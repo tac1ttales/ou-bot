@@ -16,7 +16,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | C++ bot that finishes local OU battles | Done |
 | Win rates against simple bots | Done |
 | Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md). Next 55: [42 won, 13 lost](docs/experiments/2026-12-25-more-ladder-games.md) |
-| Its own teams | A pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
+| Its own teams | Three well-practiced [master teams](docs/masters.md), and a pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
 | Battles against Foul Play, a strong open bot | Ahead: 71 won and 29 lost with the newest version tested |
 | Battles against Kakuna, a large neural network | Ahead: 72 won and 28 lost with the newest version tested |
 | Learns from its own games | Done, see [training](docs/training.md) |
@@ -25,7 +25,8 @@ Every decision and result is recorded, including the ones that don't work out.
 | Builds its own strong and wacky teams | Done, see [team building](docs/meta-teams.md) |
 | Remembers opponents between games | Done, see [opponent memory](docs/memory.md) |
 | Suggests moves for a game you play yourself | Done, not tried on public Showdown, see [the advisor](docs/advisor.md) |
-| Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md) |
+| Predicts the opponent's next move | Built, but off until [a trial on the ladder](docs/predicting-opponents.md#the-real-test-a-trial-on-the-ladder) |
+| Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md), with [its own training](docs/experiments/2026-12-24-champions-training.md) |
 
 The full plan is in the [roadmap](docs/roadmap.md).
 
@@ -48,7 +49,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-The newest version is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Against that afternoon's version of itself, it won 228 and lost 166 with the same teams. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. The [ladder games](docs/experiments/2026-12-25-more-ladder-games.md) do.
+The bot is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Those matches used the evening version of December 24. The newest version, 2026-12-25.1, has only played against that one: [126 won, 74 lost](docs/experiments/2026-12-25-completed-version.md) with its own teams, and about even with the same teams. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. The [ladder games](docs/experiments/2026-12-25-more-ladder-games.md) do.
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -69,6 +70,7 @@ cd build && ctest && cd ..                                # tests, a few seconds
 ./build/oubot accept                                      # play it yourself in a browser
 ./build/oubot accept --style wacky                        # build odd teams and play with those
 ./build/oubot grow                                        # improve its own teams, see docs/meta-teams.md
+./build/oubot masters                                     # test and practice its master teams, see docs/masters.md
 ./build/oubot train                                       # play nonstop and improve, see docs/training.md
 ./build/advisor                                           # move advice for a battle you play yourself
 ./build/oubot ladder --games 3                             # rated games, local unless you say otherwise
@@ -76,8 +78,8 @@ cd build && ctest && cd ..                                # tests, a few seconds
 node scripts/make_replay.js replay.html logs/*.log        # watch saved battles
 ```
 
-In Gen 9 OU, ou-bot plays with [its own pool of teams](docs/meta-teams.md#teams-that-get-better-the-pool) in `teams/pool`.
-Without a pool, or with `--team build`, it builds new teams from last month's Smogon statistics when it
+In Gen 9 OU, ou-bot plays its [master teams](docs/masters.md), which it has practiced a lot. `--team teams/pool/gen9ou`
+plays [its own pool of teams](docs/meta-teams.md#teams-that-get-better-the-pool) instead. With `--team build`, it builds new teams from last month's Smogon statistics when it
 starts, which can take a minute or two. `--team teams/balance.txt` uses a fixed team.
 
 `./build/oubot` without a command lists every option. The code also builds for Windows
@@ -131,7 +133,10 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `src/log_reader.cpp`, `src/advisor.cpp` | suggests moves for a battle you play yourself; see [docs/advisor.md](docs/advisor.md) |
 | `src/trainer.cpp` | plays nonstop to find better numbers for `evaluation.cpp`; see [docs/training.md](docs/training.md) |
 | `src/network.cpp`, `src/network_trainer.cpp` | a small neural network that can judge positions instead; off, see [docs/network.md](docs/network.md) |
-| `src/mastery.cpp`, `src/lessons.cpp` | extra knowledge about practiced teams, and lessons from losses; off, see [docs/mastery.md](docs/mastery.md) |
+| `src/masters.cpp` | tests the master teams and keeps them up to date; see [docs/masters.md](docs/masters.md) |
+| `src/synergy.cpp` | the rules for six Pokémon that fit together |
+| `src/reply_model.cpp`, `src/habit_model.cpp`, `src/expectation.cpp` | predict what the opponent will do now; off, see [docs/predicting-opponents.md](docs/predicting-opponents.md) |
+| `src/mastery.cpp`, `src/lessons.cpp` | extra knowledge about practiced teams, used for the master teams, and lessons from losses (off); see [docs/mastery.md](docs/mastery.md) |
 | `src/teams.cpp`, `src/main.cpp` | team files and the command line |
 
 [docs/design.md](docs/design.md) shows how the parts fit together, and which ones are switched on and why.
@@ -165,6 +170,8 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | [Training](docs/training.md) | How do I let it play nonstop and improve? |
 | [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
+| [Master teams](docs/masters.md) | Which teams does it play, and how were they chosen? |
+| [Predicting opponents](docs/predicting-opponents.md) | How does it guess the next move, and does that help? |
 | [Frameworks](docs/frameworks.md) | How does it read the plan of the opponent's whole team? |
 | [Battle rules](docs/showdown-rules.md) | Does the bot know Showdown's rules, and how is that checked? |
 | [Opponent memory](docs/memory.md) | What does it remember about players, and does that help? |

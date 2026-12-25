@@ -250,8 +250,13 @@ Advice Advisor::advise() {
     o.seed = rng_.next();
     for (const auto& option : choices) o.rootChoices.push_back(option.choice);
     if (options_.frameworks) view_->studyTeam(*options_.frameworks);
+    if (now == Waiting::Move) {                  // only when both choose at the same time
+        view_->expectation().update(options_, view_->theirPlay());
+        view_->expectation().guide(o, sim_, view_->theirPast());
+    }
     if (options_.readDamage) view_->studyDamage(sets_, rng_);
     const SearchResult result = search(sim_, [&](Rng& rng) { return view_->sampleWorld(sets_, rng); }, o);
+    if (now == Waiting::Move) view_->expectation().expect(o, sim_, view_->theirPast(), result);
     for (const ActionResult& action : result.actions)
         for (const auto& option : choices)
             if (option.choice == action.choice) { advice.ideas.push_back({option.label, action.value, action.share}); break; }

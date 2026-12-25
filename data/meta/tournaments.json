@@ -25,9 +25,10 @@
       "9d8709c541b66f4c", "993c24f7e40c15bf", "91472e76b8ea0da0"]
   },
   "gen9championsou": {
-    "about": "No tournament replays found yet, so only highly rated ladder battles",
+    "about": "No tournament replays found yet, so only highly rated ladder battles: those of the best players, and those rated savedMinRating or higher that update_replays.js downloaded",
     "threads": [],
     "minRating": 1600,
+    "savedMinRating": 1400,
     "replays": [],
     "pastes": []
   }

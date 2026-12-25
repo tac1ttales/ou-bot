@@ -85,6 +85,12 @@ int main(int argc, char** argv) {
                     CHECK(x.hp == y.hp && x.item == y.item && x.moves[3].id == y.moves[3].id);
                     CHECK(w.sides[1].mons[i].species == at.worlds[0].sides[1].mons[i].species && w.sides[1].mons[i].alive() == at.worlds[0].sides[1].mons[i].alive());
                 }
+        // When scouting, one search holds all the guesses, and it gets all the steps of the choice.
+        search.scout = 8;
+        moments.clear();
+        masteryGame(sim, a, b, nullptr, search, 5, &sets, nullptr, &moments);
+        CHECK(!moments.empty() && moments[0].worlds.size() == 8);
+        search.scout = 0;
         o.stopping = [] { return true; };
         CHECK(practiceTeam(sim, "test", a, {b}, search, o).games == 0);
         CHECK(loadMasteries((folder / "missing").string()).empty());

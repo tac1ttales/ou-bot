@@ -40,8 +40,8 @@ them for as long as you let it.
 ./build/oubot grow --rounds 10 --cores 4
 ```
 
-The teams are in `teams/pool/gen9ou`. When that folder has teams, the bot plays with them, and
-doesn't need to build anything when it starts. Use `--team build` to get fresh ones anyway.
+The teams are in `teams/pool/gen9ou`. The best of them become [master teams](masters.md), which
+the bot plays with. Without master teams it plays with this folder, and doesn't need to build anything when it starts. Use `--team build` to get fresh ones anyway.
 
 A new pool starts with a knockout between 48 built teams and the ones that good players published.
 The best eight stay. Then every round has four steps:
@@ -78,10 +78,11 @@ difference counts.
 **Isn't a fixed pool easier to predict?** It would be with one team. So:
 
 - Two teams share at most three Pokémon, and no Pokémon is on more than four teams.
-- The bot rotates. A team it has just shown is less likely to come again, and it remembers what
-  each opponent has seen.
-- When another set for one Pokémon turns out about as strong, the bot keeps both versions and
-  switches between them. Those are the files that end in `_b` and `_c`.
+- The bot rotates. The half of its teams that was shown last has to wait, so with six teams nobody sees
+  one again before three others. It also remembers what each opponent has seen.
+- Every team can have three more versions: the same six Pokémon with another set for one of them. Every fourth round
+  of `grow` looks for some, and `--versions yes` does only that. They must do about as well as the usual version in
+  the exam. The bot switches between them. Those are the files that end in `_b`, `_c` and `_d`.
 - `grow` keeps changing the teams, and the metagame changes them too: after new statistics, every
   team takes a new exam.
 
@@ -89,6 +90,40 @@ difference counts.
 teams, each with 240 practice battles, against how the same teams did in 3,100 battles on the server.
 Practice with open teams did not predict those results at all. Practice where both sides guess the hidden
 sets did, though weakly. So the pool only uses the second kind.
+
+## Do the six fit together?
+
+Winning practice battles is not enough. One team in the pool had Pelipper, which brings rain, but only
+Pelipper itself and Zapdos got anything out of it. It still won its exam, because the other five were strong.
+A better sixth Pokémon would have done more. So now a team must also follow these rules:
+
+| Rule | Example |
+| --- | --- |
+| Whoever brings sun, rain or snow needs at least two partners that live from it | Pelipper with Barraskewda and Ogerpon-Wellspring |
+| Whoever needs a weather or terrain needs a partner that brings it | Swift Swim, Aurora Veil, Grassy Glide |
+| Two Pokémon never bring different weathers | |
+| In Champions, a Pokémon with its Mega Stone counts as the Mega. It may bring weather just for its own attacks | Mega Charizard Y |
+| Trick Room needs three slow Pokémon | |
+| Reflect, Light Screen and Aurora Veil need two partners that raise their own stats behind them | Dragonite with Dragon Dance |
+| Sticky Web needs four attackers that profit from slower opponents | |
+| Somebody sets entry hazards | Stealth Rock |
+| When a teammate loses a quarter or more to Stealth Rock, somebody removes it | Rapid Spin, unless it wears Heavy-Duty Boots |
+| Never three Pokémon weak to the same type when nobody resists it, or five when only one does | |
+
+The rules hold for every team that the bot builds, changes or invents. `oubot grow` first retires teams
+that break one. `src/synergy.cpp` has the rules, with the numbers to play with at the top.
+
+**Are these the right rules?** We checked them against 914 teams of good players, and 73% break none. The
+hazard rules are the strictest: 12% of those teams set no hazards, and 9% fear Stealth Rock without
+removing it. All 7 weather teams that fail, out of 70 with sun or rain, come from replays, where we had to
+guess the hidden sets. Rules that good players break more often, such as "only one Pokémon removes hazards", were
+dropped. A team can follow every rule and still be mediocre. The practice and the exam decide that.
+
+Do you want a team of one playstyle? This searches for the best rain team and lets it take the exam:
+
+```
+./build/oubot grow --playstyle rain --rounds 1
+```
 
 ## Playstyles
 
@@ -144,8 +179,8 @@ The builder uses the numbers twice. Every style gets at least three drafts, and 
 winning ones get more. The practice battles meet each style as often as people bring it. The more a style is
 expected, the more it counts, so a team that only beats rare styles drops out.
 
-`bash scripts/weekly.sh` refreshes all of this. Champions OU has no saved battles yet, so there the
-builder works without playstyles.
+`bash scripts/weekly.sh` refreshes all of this. For Champions OU, use `bash scripts/weekly.sh gen9championsou`.
+It has few strong teams to count, so there "strong" stays close to everyone.
 
 ## The separate tool
 
@@ -237,6 +272,7 @@ were right. Expect less for real players, because those test teams used sets tha
 | `include/playstyle.h`, `src/playstyle.cpp` | names the playstyle of a team, with known or hidden sets |
 | `include/style_stats.h`, `src/style_stats.cpp` | counts playstyles in saved battles, and which of them win |
 | `include/teambuilder.h`, `src/teambuilder.cpp` | the four steps above; the numbers to play with are at the top |
+| `include/synergy.h`, `src/synergy.cpp` | the rules for six Pokémon that fit together |
 | `include/team_pool.h`, `src/team_pool.cpp` | the pool that `oubot grow` improves |
 | `src/own_teams.cpp` | what `oubot` runs when it starts: a shorter version of the four steps, then the test for the wacky team |
 | `src/meta_main.cpp` | the command line of `metatool` |
@@ -301,6 +337,9 @@ freshly built ones ([details](experiments/2026-12-24-team-pool.md)).
 ([details](experiments/2026-12-24-original-teams.md)). One is in the pool: `zamazenta`. The other
 is `ideas/idea_1.txt`. The simulator's exam wanted it in place of `greattusk_3`, but that team did better on
 the server (64%), so it stayed.
+
+**Do teams that fit together win more?** No, about as much: 495 of 1,000 against the pool from before
+([details](experiments/2026-12-25-teamwork.md)).
 
 ## What we learned
 

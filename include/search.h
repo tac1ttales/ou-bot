@@ -20,6 +20,7 @@ constexpr int kMaxVersions = 8;    // of one player's team in one search
 
 struct Mastery;
 class Frameworks;
+struct PeopleModels;
 
 constexpr bool kReadDamage = true;     // --damage
 
@@ -54,6 +55,11 @@ struct SearchOptions {
     // together with the win chances, and the temperature is relative to what is usual there.
     std::function<std::vector<double>(const State&, int side, const ChoiceList&, int rating)> people;
     int theirRating = 0;        // 0 = unknown
+    // Expecting what people really do now: in this share of the tries, the opponent's choice this turn
+    // follows the prediction in expectation.h, together with the win chances. It takes the place of
+    // theirCareless.
+    std::shared_ptr<const PeopleModels> expectPeople;
+    double replyShare = 0;
     // In this share of the tries, they predict one of our likely choices and pick what is best
     // against it, even when it is worse against the rest.
     double theirBold = 0;

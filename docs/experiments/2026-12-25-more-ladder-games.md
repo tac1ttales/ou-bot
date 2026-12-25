@@ -9,6 +9,8 @@ The [first 31 public games](2026-12-24-first-ladder-games.md) went 24 to 7. How 
 
 **42 won, 13 lost.** That is 76%, with a likely range (95%) of 64% to 86%.
 
+The same version went on to 66 wins in its first 86 games. The causes below are from the first 55.
+
 The two groups of games can't be compared directly. On the ladder you meet stronger players as your rating rises, so the same
 bot wins less often later. These games don't show whether the new version is better than the old one.
 

@@ -1,0 +1,60 @@
+Dragonite @ Dragoninite
+Ability: Multiscale
+Level: 50
+EVs: 32 SpA / 2 SpD / 32 Spe
+Timid Nature
+- Draco Meteor
+- Hurricane
+- Flamethrower
+- Roost
+
+Primarina @ Assault Vest
+Ability: Torrent
+Level: 50
+EVs: 26 HP / 32 SpA / 8 Spe
+Modest Nature
+- Ice Beam
+- Moonblast
+- Psychic Noise
+- Sparkling Aria
+
+Hydreigon @ Choice Scarf
+Ability: Levitate
+Level: 50
+EVs: 2 HP / 32 SpA / 32 Spe
+Timid Nature
+- Dark Pulse
+- Draco Meteor
+- Flamethrower
+- U-turn
+
+Glimmora @ Red Card
+Ability: Toxic Debris
+Level: 50
+EVs: 32 HP / 27 Def / 7 Spe
+Bold Nature
+- Mortal Spin
+- Sludge Bomb
+- Power Gem
+- Stealth Rock
+
+Azumarill @ Life Orb
+Ability: Huge Power
+Level: 50
+EVs: 32 HP / 32 Atk / 2 SpD
+Adamant Nature
+- Whirlpool
+- Play Rough
+- Liquidation
+- Knock Off
+
+Archaludon @ Leftovers
+Ability: Stamina
+Level: 50
+EVs: 26 HP / 32 SpA / 8 Spe
+Modest Nature
+- Flash Cannon
+- Draco Meteor
+- Thunderbolt
+- Aura Sphere
+

@@ -10,6 +10,7 @@
 
 #include "game_data.h"
 #include "search.h"
+#include "settings.h"
 
 static int failures = 0;
 static void check(bool ok, const char* what) {
@@ -20,6 +21,7 @@ static void check(bool ok, const char* what) {
 
 class FirstBot : public Bot {
 public:
+    FirstBot() { reply = 90; }
     std::string name() const override { return "first"; }
     size_t choose(BattleView&, const std::vector<BattleView::Option>& options) override {
         lastIdeas = {{options[0].label, 1.0, 0.25}};
@@ -78,7 +80,7 @@ int main(int argc, char** argv) {
     const std::string dir = (std::filesystem::temp_directory_path() / "oubot_test_data").string();
     std::filesystem::remove_all(dir);
     room.record().room = "battle/../x";           // a server must not choose where we write
-    saveGame(dir, dex, room.record(), {"test", "first", room.record().opponent, 5, ""});
+    saveGame(dir, dex, room.record(), {"test", "first", room.record().opponent, 5, "", 50});
     check(std::filesystem::exists(dir + "/battle____x.log"), "file names are made safe");
     std::stringstream saved;
     saved << std::ifstream(dir + "/games.jsonl").rdbuf();
@@ -86,6 +88,16 @@ int main(int argc, char** argv) {
     check(game["opponent"].asString() == "A \"quoted\" name", "names survive the trip through JSON");
     check(game["rating_after"].asInt() == 1124 && game["result"].asInt() == 1 && game["side"].asString() == "p2", "result and rating are saved");
     check(game["opponent_seen"][0]["moves"][0].asString() == "earthquake", "seen moves are saved");
+    check(game["reply_trial"].asInt() == 50 && game["reply"].asInt() == 90, "whether the prediction was used is saved");
+    int chosen = 0, repeats = 0;
+    for (int i = 0; i < 4000; i++) {
+        const std::string name = "battle-gen9ou-" + std::to_string(2500000 + i), next = "battle-gen9ou-" + std::to_string(2500001 + i);
+        chosen += chosenForTrial(name, 50);
+        repeats += chosenForTrial(name, 50) == chosenForTrial(next, 50);
+        if (chosenForTrial(name, 50) != chosenForTrial(name + "-abcpw", 50)) check(false, "a battle stays in its half when it gets a password");
+    }
+    check(chosen > 1850 && chosen < 2150 && repeats > 1850 && repeats < 2150, "the trial chooses half of the battles, without a pattern");
+    check(!chosenForTrial("battle-gen9ou-1", 0) && chosenForTrial("battle-gen9ou-1", 100), "0% is never and 100% is always");
     check(game["decisions"][0]["ideas"][0][2].asNumber() == 0.25, "win estimates are saved");
     std::filesystem::remove_all(dir);
     // Registered bots, as Showdown's user page shows them.

@@ -4,7 +4,12 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-25 | [Is the completed version better than the one on the ladder?](2026-12-25-completed-version.md) | With its own teams yes: 126 won, 74 lost. With the same teams about even: 168 to 152, 1 tied |
+| 2026-12-25 | [Are teams that fit together as strong?](2026-12-25-teamwork.md) | Yes, but not stronger: 495 of 1,000 against the old teams |
 | 2026-12-25 | [How did the next 55 ladder games go?](2026-12-25-more-ladder-games.md) | 42 won, 13 lost. Two losses came from misreading the battle, both fixed |
+| 2026-12-24 | [Are a few tested master teams better than what the bot builds?](2026-12-24-master-teams.md) | Yes: 338 of 600 against the bot's own pool. One of the four was dropped later |
+| 2026-12-24 | [Does the bot play better when it predicts people?](2026-12-24-predicting-opponents.md) | It predicts them better, but matches against bots show no gain. Off until a ladder trial |
+| 2026-12-24 | [Does training also help in Champions OU?](2026-12-24-champions-training.md) | Yes: 331 won, 207 lost, 2 tied. Its own teams are no better than fresh ones |
 | 2026-12-24 | [Does reading the plan of the whole team help?](2026-12-24-frameworks.md) | Much better guesses, but matches are even: 993 won, 1,005 lost, 3 tied |
 | 2026-12-24 | [Should the bot care about running out of PP?](2026-12-24-power-points.md) | No gain shown: 711 won, 685 lost, 4 tied. On, because it costs nothing |
 | 2026-12-24 | [Is the complete version better than the one before?](2026-12-24-complete-version.md) | Yes: 228 to 166 with the same teams, 277 to 114 with its own. Against Foul Play 71 to 29 |
@@ -24,7 +29,7 @@ Every strength claim in this project points to an entry here.
 | 2026-12-24 | [Does searching with hidden sets make the bot stronger?](2026-12-24-scouting.md) | Scouting yes: 755 won, 612 lost, 4 tied. Hiding no |
 | 2026-12-24 | [Is the bot ahead of Foul Play now?](2026-12-24-foul-play-final.md) | Yes: 67 won, 33 lost |
 | 2026-12-24 | [Does the neural network do better against Foul Play?](2026-12-24-foul-play-network.md) | No difference: 67 won, 33 lost, the same as without it |
-| 2026-12-24 | [Do practicing a team and studying losses make the bot stronger?](2026-12-24-mastery-and-lessons.md) | Not proven: 314 won, 286 lost with practiced teams |
+| 2026-12-24 | [Do practicing a team and studying losses make the bot stronger?](2026-12-24-mastery-and-lessons.md) | It depends on the team. Clearly for stall, 71% instead of 60%. Not for three others |
 | 2026-12-24 | [Which new features did not prove themselves?](2026-12-24-features-left-off.md) | Extra time, mastered teams, hiding surprises and, so far, the neural network. They are off |
 | 2026-12-24 | [Can it play five long games without losing on time?](2026-12-24-battle-clock.md) | One was lost at turn 222. After the fix, one finished after 363 turns, and four were past turn 295 without a loss on time |
 | 2026-12-24 | [Which new parts help when the sets are hidden?](2026-12-24-hidden-sets.md) | Scouting, human replays and the long-term plan. Together 133 won, 77 lost against the version before |

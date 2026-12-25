@@ -23,6 +23,8 @@ const char* playstyleId(Playstyle p);                // "hyperoffense", for file
 // The style with this id, or Stall + 1 when there is none.
 int playstyleFromId(std::string_view id);
 
+// Its ability in battle. A Pokemon that holds its Mega Stone gets the ability of its Mega Evolution.
+std::string abilityInBattle(const Dex& dex, const FullSet& set);
 // Puts more effort into surviving than into attacking and speed.
 bool isSturdy(const FullSet& set);
 // The weather it brings when it enters the battle. None for most Pokemon.

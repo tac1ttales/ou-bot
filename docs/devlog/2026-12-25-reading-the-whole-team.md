@@ -23,5 +23,5 @@
 ## Next
 
 - Teams that fit together better, with fewer repeated Pokémon.
-- Predicting the opponent's next move.
+- Finish [predicting the opponent's next move](../predicting-opponents.md).
 - The lone Pokémon that heals and gets sturdier.

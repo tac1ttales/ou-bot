@@ -8,7 +8,7 @@
 
 struct LearnOptions {
     std::string folder;          // with the .jsonl files of scripts/update_replays.js
-    std::string out;             // folder for what it learned: human_model.txt and weights.txt
+    std::string out;             // folder for what it learned: human_model.txt, reply_model.txt, habit_model.txt and weights.txt
     std::string idea;            // new weights go here too, for `oubot train` to test; empty = don't
     Weights start;               // where to begin; what the replays can't tell stays as it is
     int rounds = 6;              // how often to go through all choices
@@ -16,11 +16,12 @@ struct LearnOptions {
     uint64_t seed = 1;
 };
 
-// Learns two things: which choices people make (human_model.h), and from who won, how much each
+// Learns three things: which choices people make, with a quick model (human_model.h) and with a slower
+// and better one (reply_model.h) that also gets to know single players (habit_model.h), and from who won, how much each
 // fact about a position is worth (evaluation.h). Prints how well both predict the newest
 // replays, which it did not learn from.
 //
-// New numbers only replace old ones when they are better. The model of human choices must
+// New numbers only replace old ones when they are better. A model of human choices must
 // predict the newest replays better than the saved one. New weights must pass the quiz and the
 // exam of `oubot train`.
 int learnFromReplays(const Simulator& sim, const SetPredictor& sets, const LearnOptions& options);

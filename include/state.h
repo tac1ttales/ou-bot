@@ -77,6 +77,8 @@ struct Mon {
 // Switches a Pokemon to its other forme. HP never changes. A Mega Evolution
 // brings a new ability and is final; Aegislash can change back.
 void changeForme(const Dex& dex, Mon& mon);
+// Whether it holds its Mega Stone and has not used it. Its team may have used up its one Mega Evolution.
+bool canMegaEvolve(const Dex& dex, const Mon& mon);
 
 struct Side {
     std::array<Mon, 6> mons{};

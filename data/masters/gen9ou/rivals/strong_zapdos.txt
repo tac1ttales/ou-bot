@@ -1,0 +1,62 @@
+Zapdos @ Heavy-Duty Boots
+Ability: Static
+Tera Type: Steel
+EVs: 248 HP / 252 Def / 8 SpA
+Bold Nature
+IVs: 0 Atk
+- Hurricane
+- Volt Switch
+- Thunder Wave
+- Roost
+
+Landorus-Therian @ Choice Scarf
+Ability: Intimidate
+Tera Type: Ground
+EVs: 252 Atk / 4 SpA / 252 Spe
+Naive Nature
+- Earthquake
+- Stone Edge
+- U-turn
+- Stealth Rock
+
+Kyurem @ Assault Vest
+Ability: Pressure
+Tera Type: Poison
+EVs: 120 HP / 216 SpA / 76 SpD / 96 Spe
+Modest Nature
+- Ice Beam
+- Freeze-Dry
+- Earth Power
+- Draco Meteor
+
+Scizor @ Heavy-Duty Boots
+Ability: Technician
+Tera Type: Steel
+EVs: 248 HP / 252 Atk / 8 SpD
+Adamant Nature
+- Bullet Punch
+- U-turn
+- Knock Off
+- Defog
+
+Kingambit @ Air Balloon
+Ability: Supreme Overlord
+Tera Type: Fire
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Swords Dance
+- Sucker Punch
+- Low Kick
+- Iron Head
+
+Walking Wake @ Choice Specs
+Ability: Protosynthesis
+Tera Type: Water
+EVs: 12 HP / 244 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hydro Steam
+- Draco Meteor
+- Flamethrower
+- Dragon Pulse
+

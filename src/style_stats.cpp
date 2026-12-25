@@ -98,7 +98,9 @@ StyleStats measureStyles(const Dex& dex, const SetPredictor& sets, const std::ve
     }
     for (int i = 0; i < kPlaystyles; i++) {
         out.ladder[i] /= std::max(1, 2 * out.battles);
-        out.strong[i] = strongTeams ? strong[i] / strongTeams : out.ladder[i];
+        // A handful of strong teams says little, so the numbers start as if 100 of them were like everyone's.
+        constexpr double kLikeEveryone = 100;
+        out.strong[i] = (strong[i] + kLikeEveryone * out.ladder[i]) / (strongTeams + kLikeEveryone);
         if (olderTeams && newerTeams) out.trend[i] = newer[i] / newerTeams - older[i] / olderTeams;
         if (out.wins[i].battles > 0) out.wins[i].edge /= out.wins[i].battles;
         for (auto& r : out.against[i]) if (r.battles > 0) r.edge /= r.battles;

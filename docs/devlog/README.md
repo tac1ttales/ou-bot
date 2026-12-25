@@ -2,6 +2,7 @@
 
 What happened, newest first. Each entry says what was done, what was learned and what comes next. Failed attempts belong here too.
 
+- [2026-12-25: Master teams, and version 2026-12-25.1](2026-12-25-master-teams.md)
 - [2026-12-25: Reading the whole team, and two misreadings](2026-12-25-reading-the-whole-team.md)
 - [2026-12-24: Better rules, and teams of its own](2026-12-24-rules-and-its-own-teams.md)
 - [2026-12-24: The first public games](2026-12-24-first-public-games.md)

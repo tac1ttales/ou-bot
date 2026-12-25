@@ -1,0 +1,62 @@
+Hydrapple @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Poison
+EVs: 248 HP / 248 Def / 12 Spe
+Bold Nature
+IVs: 0 Atk
+- Nasty Plot
+- Fickle Beam
+- Giga Drain
+- Earth Power
+
+Darkrai @ Life Orb
+Ability: Bad Dreams
+Tera Type: Poison
+EVs: 252 SpA / 4 SpD / 252 Spe
+Timid Nature
+- Dark Pulse
+- Ice Beam
+- Sludge Bomb
+- Focus Blast
+
+Scizor @ Choice Band
+Ability: Technician
+Tera Type: Steel
+EVs: 120 HP / 252 Atk / 136 Spe
+Adamant Nature
+- Bullet Punch
+- U-turn
+- Knock Off
+- Close Combat
+
+Iron Treads @ Eject Button
+Ability: Quark Drive
+Tera Type: Ghost
+EVs: 240 HP / 252 SpD / 16 Spe
+Careful Nature
+- Stealth Rock
+- Earthquake
+- Knock Off
+- Rapid Spin
+
+Primarina @ Assault Vest
+Ability: Torrent
+Tera Type: Poison
+EVs: 252 HP / 208 SpA / 48 SpD
+Modest Nature
+- Moonblast
+- Psychic Noise
+- Surf
+- Flip Turn
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
