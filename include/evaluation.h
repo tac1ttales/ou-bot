@@ -26,6 +26,8 @@ enum class Weight : uint8_t {
     ActiveHp, Faster, TypeAdvantage, OutspeedsTeam, LastPokemon, MustReplace, TeamTypeAdvantage, BoostWhenHealthy, BoostWhenFaster,
     // The long-term plan, see game_plan.h. While all of these are 0, no plan is made.
     PlanDuels, PlanAnswers, PlanLateSweep, PlanActiveDuel,
+    // Moves of living Pokemon that have no PP left, and those with one or two uses (attacks) or up to three (healing).
+    AttackEmpty, AttackLow, HealingEmpty, HealingLow,
     Count
 };
 constexpr size_t kWeights = static_cast<size_t>(Weight::Count);

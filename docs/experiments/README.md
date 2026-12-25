@@ -4,19 +4,22 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-25 | [How did the next 55 ladder games go?](2026-12-25-more-ladder-games.md) | 42 won, 13 lost. Two losses came from misreading the battle, both fixed |
+| 2026-12-24 | [Does reading the plan of the whole team help?](2026-12-24-frameworks.md) | Much better guesses, but matches are even: 993 won, 1,005 lost, 3 tied |
+| 2026-12-24 | [Should the bot care about running out of PP?](2026-12-24-power-points.md) | No gain shown: 711 won, 685 lost, 4 tied. On, because it costs nothing |
 | 2026-12-24 | [Is the complete version better than the one before?](2026-12-24-complete-version.md) | Yes: 228 to 166 with the same teams, 277 to 114 with its own. Against Foul Play 71 to 29 |
 | 2026-12-24 | [Why did the bot think its own Aurora Veil was bad?](2026-12-24-aurora-veil.md) | It had seen it in only 42 positions. Learned again with battles made for it: 595 won, 504 lost with screens on both teams |
 | 2026-12-24 | [Does the bot get stronger when it knows Showdown's rules better?](2026-12-24-showdown-rules.md) | Probably: 212 won, 170 lost, 3 tied against the version before |
 | 2026-12-24 | [Can the bot invent strong teams of its own?](2026-12-24-original-teams.md) | Yes: two original teams won 550 of 1,000 against freshly built strong teams |
 | 2026-12-24 | [Do teams that the bot keeps improving beat freshly built ones?](2026-12-24-team-pool.md) | Yes, on average: 557 of 1,000. Three of its six teams made the difference |
 | 2026-12-24 | [Do priority moves in the plan and separate endgame numbers help?](2026-12-24-priority-and-endgames.md) | Winners are predicted clearly better, but matches against ourselves are even: 355 won, 345 lost |
-| 2026-12-24 | [Does the opponent's playstyle tell us their hidden sets?](2026-12-24-style-guesses.md) | Too little to matter: at most about one point of win rate. Not built |
+| 2026-12-24 | [Does the opponent's playstyle tell us their hidden sets?](2026-12-24-style-guesses.md) | Too little on its own: at most about one point of win rate. A [wider version](2026-12-24-frameworks.md) was built later |
 | 2026-12-24 | [Do our guesses break down where alpha-poke's did?](2026-12-24-alpha-poke-lessons.md) | They did, in rare cases. Fixed: with unusual speed, wrong guesses fell from 24% to 0% |
 | 2026-12-24 | [How did the first public ladder games go?](2026-12-24-first-ladder-games.md) | 24 won, 7 lost, rating 1000 to 1379. Games played to the end: 7 to 7 |
 | 2026-12-24 | [Does learning their sets from damage help?](2026-12-24-damage-clues.md) | Much better guesses, and a small gain: 766 won, 672 lost, 2 tied |
 | 2026-12-24 | [Do teams get better when the builder knows about playstyles?](2026-12-24-playstyles.md) | Probably a little: 538 of 1,000 against the teams from before |
 | 2026-12-24 | [Should the bot rely on strong teams?](2026-12-24-strong-teams.md) | Yes: 293 of 500 against the old mix with wacky teams. No wacky team was good enough in five builds |
-| 2026-12-24 | [How does the bot do against Metamon's Kakuna?](2026-12-24-kakuna.md) | Ahead: 69 won, 31 lost |
+| 2026-12-24 | [How does the bot do against Metamon's Kakuna?](2026-12-24-kakuna.md) | Ahead: 69 won, 31 lost. A later version won 72 and lost 28 |
 | 2026-12-24 | [Can the bot learn by itself which moves to think about first?](2026-12-24-move-network.md) | About as well as from people: 1,521 won, 1,471 lost |
 | 2026-12-24 | [Does searching with hidden sets make the bot stronger?](2026-12-24-scouting.md) | Scouting yes: 755 won, 612 lost, 4 tied. Hiding no |
 | 2026-12-24 | [Is the bot ahead of Foul Play now?](2026-12-24-foul-play-final.md) | Yes: 67 won, 33 lost |

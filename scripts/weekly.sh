@@ -22,6 +22,7 @@ fi
 # The last 14 days, so a missed week is made up for. At most 5000 battles.
 node scripts/update_replays.js "$format" 14 1000 5000
 build/metatool styles --format "$format" --replays "build/replays/$format"
+build/metatool frameworks --format "$format" --replays "build/replays/$format"
 
 for folder in "${SHOWDOWN:-}" ../showdown-new ../pokemon-showdown ../showdown/node_modules/pokemon-showdown; do
     if [ -n "$folder" ] && [ -d "$folder/dist/sim" ]; then showdown=$folder; break; fi

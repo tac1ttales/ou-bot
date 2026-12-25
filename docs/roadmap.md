@@ -22,7 +22,7 @@ Each milestone has a test that says when it is done. Tick a box only when the ev
 The approach: [keep the search, and learn how it judges positions](decisions/0006-learn-to-judge-positions.md).
 
 - [x] It is ahead of Foul Play in local battles ([71 to 29](experiments/2026-12-24-complete-version.md))
-- [x] It is ahead of Kakuna in local battles ([69 to 31](experiments/2026-12-24-kakuna.md))
+- [x] It is ahead of Kakuna in local battles ([69 to 31, later 72 to 28](experiments/2026-12-24-kakuna.md))
 - [x] It [learns from its own games](training.md)
 - [x] It learns from [battles between people](human-replays.md)
 - [ ] The [small neural network](network.md) beats the learned formula, and is switched on
@@ -36,7 +36,7 @@ The approach: [keep the search, and learn how it judges positions](decisions/000
 - [ ] Smogon's bot policy is read again, since staff say it may change
 - [x] The bot can [play rated games](ladder.md), first on a local copy of the public setup, then in public
 - [x] The bot account is registered
-- [x] The [first public games](experiments/2026-12-24-first-ladder-games.md) are played: 24 won, 7 lost
+- [x] The [first public games](experiments/2026-12-24-first-ladder-games.md) are played: 24 won, 7 lost. The [next 55](experiments/2026-12-25-more-ladder-games.md): 42 won, 13 lost
 - [ ] Top 100, then top 25, then #1
 
 On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [research notes](research/existing-bots.md) for how realistic each target looks.

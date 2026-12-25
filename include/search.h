@@ -19,6 +19,7 @@ Kind kindOf(const Dex& dex, const Side& side, Choice choice);
 constexpr int kMaxVersions = 8;    // of one player's team in one search
 
 struct Mastery;
+class Frameworks;
 
 constexpr bool kReadDamage = true;     // --damage
 
@@ -56,6 +57,7 @@ struct SearchOptions {
     // In this share of the tries, they predict one of our likely choices and pick what is best
     // against it, even when it is worse against the rest.
     double theirBold = 0;
+    std::shared_ptr<const Frameworks> frameworks;    // lets their whole team decide our guesses at each set; null = off, see frameworks.h
     bool readDamage = kReadDamage;   // whether our guesses at their sets explain the damage so far, see damage_clues.h
     double followClues = 0;     // how much our guesses at their sets follow their choices
     bool askTheirs = false;     // also report what the opponent could do

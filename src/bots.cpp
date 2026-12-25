@@ -81,9 +81,12 @@ public:
         o.theirBold = options_.theirBold * skill.trust() * skill.bold();
         double stakes = 1;
         for (const auto& influence : influences_) stakes = std::max(stakes, influence->stakes(view));
-        if (options_.readDamage) {      // takes a few milliseconds, which the search gives up
+        std::string framework;
+        if (options_.frameworks || options_.readDamage) {      // takes a few milliseconds, which the search gives up
             const auto start = std::chrono::steady_clock::now();
-            view.studyDamage(sets_, rng_);
+            // First the team, because the sets that explain the damage are drawn with its hints.
+            if (options_.frameworks) framework = describe(view.studyTeam(*options_.frameworks));
+            if (options_.readDamage) view.studyDamage(sets_, rng_);
             const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
             o.milliseconds = std::max(o.milliseconds / 2, o.milliseconds - static_cast<int>(spent));
         }
@@ -103,6 +106,7 @@ public:
                 break;
             }
         }
+        if (!framework.empty()) lastThought += " | Their team: " + framework + ".";
         if (!o.judgeFor && o.weights.usesPlan()) {
             const GamePlan plan(sim_.dex(), guess);
             lastThought += " | Plan: " + plan.describe(guess, 0) + ". Theirs: " + plan.describe(guess, 1) + ".";

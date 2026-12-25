@@ -6,7 +6,9 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Added
 
-- Saved games say which version of the bot played them (`version` in `games.jsonl`).
+- Frameworks: the bot reads what the opponent's whole team is built around, at team preview and again every turn, and guesses each hidden set to match (`--frameworks`, [frameworks.md](docs/frameworks.md)). `metatool frameworks` shows what it learned from battles between people.
+- The bot counts moves that run out of PP when it judges a position ([experiment](docs/experiments/2026-12-24-power-points.md)).
+- The bot prints its version when it starts, `oubot version` prints only that, and saved games say which version played them (`version` in `games.jsonl`).
 - After an accidental stop, `ladder` goes back to its running games when it starts again.
 - In public games, the bot sometimes waits a random moment between choosing and clicking (`--click-delay`, [ladder.md](docs/ladder.md#waiting-before-it-clicks)).
 - A pool of the bot's own teams, which `oubot grow` keeps improving. It also invents original teams. The bot plays with the pool by default ([meta-teams.md](docs/meta-teams.md)).
@@ -51,6 +53,8 @@ Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- The bot could crash when the opponent's last Pokémon had come back with Revival Blessing, because it still counted as knocked out.
+- The bot forgot Flash Fire when the ability was shown by its boost, and used a Fire move again. That cost a ladder game.
 - The bot thought that its own Aurora Veil was bad for it ([experiment](docs/experiments/2026-12-24-aurora-veil.md)).
 - When an opponent hid a battle, the bot left it, lost on time and saved nothing. It now plays on under the battle's new name.
 - Many rules now match Showdown: Taunt, Encore and Disable on a move that was already chosen, the order of effects at the end of a turn, Phantom Force and similar moves, Defiant, trapping moves, and more. In 24,050 new turns, 99.6% end exactly the same, up from 94.3%.

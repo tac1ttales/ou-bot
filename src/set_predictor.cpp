@@ -91,6 +91,11 @@ static double shareOf(const std::map<std::string, double, std::less<>>& shares, 
     return it == shares.end() ? 0 : it->second;
 }
 
+static double liftOf(const std::map<std::string, double, std::less<>>& lifts, std::string_view id) {
+    auto it = lifts.find(id);
+    return it == lifts.end() ? 1 : it->second;
+}
+
 // Draws an index with the given chances. The chances need not add up to 1.
 static size_t drawIndex(const std::vector<double>& chances, Rng& rng) {
     double total = 0;
@@ -183,16 +188,20 @@ FullSet SetPredictor::drawFromLadder(const Ladder& ladder, const Evidence& seen,
     const Template* written = &none;
     std::vector<double> chances;
     if (!ladder.templates.empty() && rng.unit() < kWrittenShare) {
+        // Not weighed when the Pokemon has changed its forme since.
+        const bool weighed = seen.hints && seen.hints->written.size() == ladder.templates.size();
         double total = 0;
-        for (size_t i = 0; i < ladder.templates.size(); i++) { chances.push_back(ladder.popularity[i] * fit(ladder.templates[i], seen) / ladder.templates[i].weight); total += chances.back(); }
+        for (size_t i = 0; i < ladder.templates.size(); i++) { chances.push_back(ladder.popularity[i] * (weighed ? seen.hints->written[i] : 1) * fit(ladder.templates[i], seen) / ladder.templates[i].weight); total += chances.back(); }
         if (total > 0) written = &ladder.templates[drawIndex(chances, rng)];
     }
     // One of the options, by how common each is on the ladder. "" when nothing is left.
-    auto choose = [&](const Shares& shares, const std::vector<std::string>& options, auto&& allowed) -> std::string {
+    static const Shares noHints;
+    const SetHints* hints = seen.hints.get();
+    auto choose = [&](const Shares& shares, const Shares& lifts, const std::vector<std::string>& options, auto&& allowed) -> std::string {
         std::vector<std::string> ids;
         chances.clear();
-        for (const std::string& id : options) if (allowed(id)) { ids.push_back(id); chances.push_back(shareOf(shares, id) + 0.01); }
-        if (ids.empty()) for (const auto& [id, share] : shares) if (allowed(id)) { ids.push_back(id); chances.push_back(share); }
+        for (const std::string& id : options) if (allowed(id)) { ids.push_back(id); chances.push_back((shareOf(shares, id) + 0.01) * liftOf(lifts, id)); }
+        if (ids.empty()) for (const auto& [id, share] : shares) if (allowed(id)) { ids.push_back(id); chances.push_back(share * liftOf(lifts, id)); }
         return ids.empty() ? "" : ids[drawIndex(chances, rng)];
     };
     auto anything = [](const std::string&) { return true; };
@@ -207,20 +216,20 @@ FullSet SetPredictor::drawFromLadder(const Ladder& ladder, const Evidence& seen,
         if (out.moves.size() >= 4) break;
         if (std::any_of(slot.begin(), slot.end(), [&](const std::string& m) { return contains(seen.moves, m); })) continue;
         if (std::none_of(slot.begin(), slot.end(), newMove)) continue;
-        out.moves.push_back(choose(ladder.moves, slot, newMove));
+        out.moves.push_back(choose(ladder.moves, hints ? hints->moves : noHints, slot, newMove));
     }
     while (out.moves.size() < 4) {
-        const std::string m = choose(ladder.moves, {}, newMove);
+        const std::string m = choose(ladder.moves, hints ? hints->moves : noHints, {}, newMove);
         if (m.empty()) break;
         out.moves.push_back(m);
     }
-    out.ability = !seen.ability.empty() ? seen.ability : choose(ladder.abilities, written->abilities, anything);
+    out.ability = !seen.ability.empty() ? seen.ability : choose(ladder.abilities, noHints, written->abilities, anything);
     if (seen.tera != Type::None) {
         out.tera = seen.tera;
     } else {
         std::vector<std::string> types;
         for (Type t : written->tera) types.push_back(toId(typeName(t)));
-        const std::string type = choose(ladder.tera, rng.unit() < kWrittenTera ? types : std::vector<std::string>{}, anything);
+        const std::string type = choose(ladder.tera, hints ? hints->tera : noHints, rng.unit() < kWrittenTera ? types : std::vector<std::string>{}, anything);
         for (int t = 0; t < kTypeCount; t++) if (toId(typeName(static_cast<Type>(t))) == type) out.tera = static_cast<Type>(t);
     }
 
@@ -231,7 +240,7 @@ FullSet SetPredictor::drawFromLadder(const Ladder& ladder, const Evidence& seen,
     } else if (!seen.item.empty()) {
         out.item = seen.item;
     } else {
-        out.item = choose(ladder.items, written->items, [&](const std::string& i) {
+        out.item = choose(ladder.items, hints ? hints->items : noHints, written->items, [&](const std::string& i) {
             const ItemData* data = dex_.item(i);
             if (!data) return false;
             if (data->choice && (seen.notChoice || statusMoves > 1)) return false;
@@ -339,6 +348,34 @@ double SetPredictor::moveShare(const std::string& species, const std::string& mo
     return it == ladder->moves.end() ? 0 : it->second;
 }
 
+double SetPredictor::choiceShare(const std::string& species, const std::string& choice) const {
+    const Ladder* ladder = ladderFor(species);
+    if (!ladder) return 0;
+    return shareOf(choice[0] == 'i' ? ladder->items : choice[0] == 'm' ? ladder->moves : ladder->tera, choice.substr(5));
+}
+
+double SetPredictor::abilityShare(const std::string& species, const std::string& ability) const {
+    const Ladder* ladder = ladderFor(species);
+    return ladder ? shareOf(ladder->abilities, ability) : 0;
+}
+
+void SetPredictor::weighWritten(const std::string& species, SetHints& hints) const {
+    hints.written.clear();
+    const Ladder* ladder = ladderFor(species);
+    if (!ladder) return;
+    // One slot often lists several moves: what counts is their average, by how common each is.
+    auto average = [](const std::vector<std::string>& options, const Shares& shares, const Shares& lifts) {
+        double total = 0, lifted = 0;
+        for (const std::string& id : options) { const double share = shareOf(shares, id) + 0.01; total += share; lifted += share * liftOf(lifts, id); }
+        return total > 0 ? lifted / total : 1;
+    };
+    for (const Template& t : ladder->templates) {
+        double lift = average(t.items, ladder->items, hints.items);
+        for (const auto& slot : t.slots) lift *= average(slot, ladder->moves, hints.moves);
+        hints.written.push_back(lift);
+    }
+}
+
 FullSet SetPredictor::sample(const Evidence& seen, Rng& rng, bool handPickedOnly) const {
     const int seenSpecies = dex_.speciesIndex(seen.species);
     if (seenSpecies >= 0 && dex_.species(seenSpecies).isMega) {
@@ -350,6 +387,7 @@ FullSet SetPredictor::sample(const Evidence& seen, Rng& rng, bool handPickedOnly
         before.item = mega.megaStone;
         before.itemGone = false;
         before.ability.clear();
+        before.hints = nullptr;
         before.minSpeed = 0;
         before.maxSpeed = 100000;
         FullSet set = sample(before, rng, handPickedOnly);

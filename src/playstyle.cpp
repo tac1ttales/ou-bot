@@ -118,19 +118,19 @@ Playstyle playstyleOf(const Dex& dex, const std::vector<FullSet>& team) {
 
 // ---------------------------------------------------------------- team preview
 
-StyleReader::Habit StyleReader::guess(const Evidence& seen) const {
-    constexpr int kGuesses = 200;
+StyleReader::Habit StyleReader::guess(const Evidence& seen, int guesses) const {
     Rng rng(1);   // always the same guesses, so the same team always gets the same answer
     Habit out;
-    for (int i = 0; i < kGuesses; i++) out.add(dex_, sets_.sample(seen, rng), 1.0 / kGuesses);
+    for (int i = 0; i < guesses; i++) out.add(dex_, sets_.sample(seen, rng), 1.0 / guesses);
     return out;
 }
 
-StyleReader::StyleReader(const Dex& dex, const SetPredictor& sets) : dex_(dex), sets_(sets) {
+StyleReader::StyleReader(const Dex& dex, const SetPredictor& sets, bool withHabits) : dex_(dex), sets_(sets) {
+    if (!withHabits) return;
     for (int i = 0; i < static_cast<int>(dex.speciesCount()); i++) {
         Evidence nothing;
         nothing.species = dex.species(i).id;
-        habits_[nothing.species] = guess(nothing);
+        habits_[nothing.species] = guess(nothing, 200);
     }
 }
 
@@ -143,6 +143,6 @@ StyleShares StyleReader::read(const std::vector<std::string>& species) const {
 
 StyleShares StyleReader::read(const std::vector<Evidence>& seen) const {
     std::vector<Habit> team;
-    for (const Evidence& e : seen) team.push_back(guess(e));
+    for (const Evidence& e : seen) team.push_back(guess(e, 60));   // this happens during a battle, so it has to be quick
     return combine(team);
 }

@@ -1,5 +1,7 @@
 # 2026-12-24: Does the opponent's playstyle tell us their hidden sets?
 
+*Later the same day we did build a wider version of this idea: [frameworks](2026-12-24-frameworks.md).*
+
 ## Question
 
 The team builder can now read a playstyle, such as rain or stall, from six Pokémon. The same Pokémon often

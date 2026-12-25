@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "framework_learner.h"
 #include "replay_reader.h"
 #include "style_stats.h"
 #include "teambuilder.h"
@@ -17,6 +18,7 @@ static const char* const kHelp = R"(usage: metatool <command> [options]
 commands
   report     the most used Pokemon, what is rising and falling, and what beats them
   styles     which playstyles (sun, rain, stall, ...) people bring, and which of them win
+  frameworks learn how a team's plan (Sticky Web, rain, stall, ...) changes what each Pokemon carries
   build      build teams and save them as files for oubot's --team option
   samples    save sample and tournament teams as files, to use as opponents
 
@@ -27,8 +29,8 @@ options (defaults in brackets)
   --drafts N        teams to draft before choosing the best ones [32]
   --practice N      practice battles per draft in the first round, 0 = skip [40]
   --out DIR         where to save teams [teams/generated]
-  --top N           rows in the report [20]
-  --replays DIR     styles: measure again from these battles, and save the result
+  --top N           rows in the report [20], and for each framework [6]
+  --replays DIR     styles, frameworks: measure again from these battles, and save the result
                     [without it: show what was measured last time]
   --days N          styles: how many days of battles to count [60]
   --threads N       processor threads to use [4]
@@ -105,6 +107,59 @@ static void showStyles(const StyleStats& s) {
             std::printf("  %s beats %s: %s in %.0f battles\n", name(i), name(k), edgeText(r.edge).c_str(), r.battles);
 }
 
+static void showScores(const GuessScores& without, const GuessScores& with) {
+    std::printf("Chance given to what turned out to be true, without and with frameworks:\n");
+    std::printf("%-14s %18s %18s %18s\n", "", "item", "each hidden move", "Tera type");
+    for (size_t k = 0; k < kScoredTurns.size(); k++) {
+        std::printf("%-14s", k ? ("turn " + std::to_string(kScoredTurns[k])).c_str() : "team preview");
+        for (auto part : {&GuessScore::items, &GuessScore::moves, &GuessScore::tera}) {
+            const auto &a = without[k].*part, &b = with[k].*part;
+            std::printf("    %5.1f%% -> %4.1f%%", 100 * a.chance / std::max(1L, a.count), 100 * b.chance / std::max(1L, b.count));
+        }
+        std::printf("\n");
+    }
+}
+
+// Learns from the older battles and checks on the newer ones, which it has never seen. The file is only
+// replaced when frameworks make those guesses better. It then learns from all battles.
+static void learnFrameworks(const Dex& dex, const std::string& replays, const std::string& file, int threads) {
+    const SetPredictor sets(dex);
+    const std::vector<std::string> lines = loadReplayLines(replays);
+    if (lines.size() < 2000) { std::printf("Only %zu battles, too few to learn from. Keeping the old file.\n", lines.size()); return; }
+    const size_t cut = lines.size() * 4 / 5;
+    const std::vector<std::string> older(lines.begin(), lines.begin() + static_cast<long>(cut)), newer(lines.begin() + static_cast<long>(cut), lines.end());
+    std::printf("Learning from %zu battles, checking on the %zu after them...\n", older.size(), newer.size());
+    std::fflush(stdout);
+    const Frameworks trial = FrameworkLearner::learn(dex, sets, shownTeams(dex, older, threads), threads);
+    const GuessScores without = scoreGuesses(dex, sets, nullptr, newer, threads), with = scoreGuesses(dex, sets, &trial, newer, threads);
+    showScores(without, with);
+    double gain = 0;
+    for (size_t k = 0; k < kScoredTurns.size(); k++)
+        for (auto part : {&GuessScore::items, &GuessScore::moves, &GuessScore::tera})
+            gain += (with[k].*part).logarithm - (without[k].*part).logarithm;
+    if (gain <= 0) { std::printf("No better than without frameworks. Keeping the old file.\n"); return; }
+    const Frameworks all = FrameworkLearner::learn(dex, sets, shownTeams(dex, lines, threads), threads);
+    all.save(file);
+    std::printf("Saved the habits of %d Pokemon in %s\n", all.species(), file.c_str());
+}
+
+static void showFrameworks(const Dex& dex, const Meta& meta, const std::string& file, int rows) {
+    if (!std::filesystem::exists(file)) { std::printf("Nothing learned yet. Run: metatool frameworks --replays build/replays/<format>\n"); return; }
+    const SetPredictor sets(dex);
+    const Frameworks frameworks(dex, sets, file);
+    std::map<std::string, double> usage;
+    for (const PokemonStats& p : meta.ranking()) usage[p.id] = p.usage;
+    std::printf("What changes most when a team follows a framework: how often on other teams -> on these\n");
+    for (int f = 0; f < kFrameworks; f++) {
+        std::printf("\n%s\n", frameworkName(f));
+        const auto changes = frameworks.changes(f, usage);
+        for (size_t i = 0; i < changes.size() && i < static_cast<size_t>(rows); i++) {
+            const auto& c = changes[i];
+            std::printf("  %-20s %-24s %3.0f%% -> %3.0f%%\n", dex.species(dex.speciesIndex(c.species)).name.c_str(), c.choice.c_str(), 100 * c.without, 100 * c.with);
+        }
+    }
+}
+
 static void describe(const Dex& dex, const Meta& meta, const TeamBuilder& builder, const BuiltTeam& team) {
     for (int c : team.members) {
         const Candidate& candidate = meta.candidates()[c];
@@ -152,6 +207,12 @@ int main(int argc, char** argv) try {
             else std::printf("Only %d battles, too few to judge. Keeping the old numbers.\n\n", fresh.battles);
         }
         showStyles(loadStyles(file));
+        return 0;
+    }
+    if (command == "frameworks") {
+        const std::string file = "data/meta/" + format + "/frameworks.txt";
+        if (options.count("replays")) learnFrameworks(dex, options["replays"], file, number("threads", 4));
+        showFrameworks(dex, meta, file, number("top", 6));
         return 0;
     }
     if (command == "samples") {

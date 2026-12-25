@@ -26,6 +26,8 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | --- | --- | --- |
 | [Playstyles](experiments/2026-12-24-playstyles.md) | Build teams for every style, and practice against each as often as people bring it | 538 of 1,000, probably a small gain |
 | [Priority moves in the plan, and endgame numbers](experiments/2026-12-24-priority-and-endgames.md) | Know that Sucker Punch can finish a faster foe, and judge endgames with their own numbers | predicts winners clearly better, but 355 to 345 in matches |
+| [Reading the plan of the whole team](frameworks.md) | Six names at team preview already say a lot: a Sticky Web team carries other items than a stall team | hidden items guessed right 57% of the time instead of 48% (at turn 10), but [993 won, 1,005 lost, 3 tied](experiments/2026-12-24-frameworks.md) |
+| [Counting moves that run out](experiments/2026-12-24-power-points.md) | A Pokémon whose healing move is used up is worth less | 711 won, 685 lost, 4 tied |
 | [Better guesses for unusual Pokémon](experiments/2026-12-24-alpha-poke-lessons.md) | Handle Pokémon that are faster than their usual sets, or have no known sets | wrong speed guesses nearly gone; wins not tested |
 | [Remembering opponents](experiments/2026-12-24-opponent-memory.md) | Use what we saw in earlier games against them | 232 of 400 with it, 211 of 400 without |
 | [Ladder statistics for guesses](experiments/2026-12-24-guessing-and-tera.md) | Guess sets from what people really use | better guesses, but 106 of 200 games |
@@ -52,7 +54,7 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | Pick the choice with the best chance to win instead of the most tried one | 48 of 100, no gain |
 | [Learn from people what a position is worth](experiments/2026-12-24-human-replays.md) | no gain; the bot's own games teach that better |
 | [Tournament teams](experiments/2026-12-24-tournament-data.md) as a second source for the team builder | no measurable gain, but the data is still used |
-| [Guess sets from the opponent's playstyle](experiments/2026-12-24-style-guesses.md) | not built: it could add about one point of win rate at most |
+| [Guess sets from the opponent's playstyle](experiments/2026-12-24-style-guesses.md) | the style alone says too little: about one point of win rate at most. Later we built a wider version, [frameworks](frameworks.md), which looks at the whole plan |
 | Choose a team for a known opponent | looked good at first (91 of 150), but a second test didn't confirm it |
 
 ## Looked at, but not used

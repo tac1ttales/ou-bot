@@ -7,7 +7,7 @@ each one belongs to, who decides when two disagree, and how a new one is allowed
 
 | Step | Question | Decided by | Features that take part |
 | --- | --- | --- | --- |
-| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, damage clues |
+| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, frameworks, damage clues |
 | 2. Their play | What will they choose? | `SearchOptions::expected`, `theirCareless`, `guide` | human move model, opponent profile, skill estimate |
 | 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
 | 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |
@@ -42,9 +42,11 @@ Information only flows down this table. A later step never changes an earlier on
 | --- | --- | --- | --- |
 | Learned weights with the long-term plan | `--weights`, `--plan` | on | 505 won, 394 lost, 1 tied on the server |
 | Separate weights for endgames | `--late` | on | predicts winners better, but even in matches together with priority moves in the plan: 355 to 345 ([experiment](experiments/2026-12-24-priority-and-endgames.md)) |
+| Moves that run out of PP | weights `attack_empty` and so on | on | 711 to 685: no gain shown, but it costs nothing ([experiment](experiments/2026-12-24-power-points.md)) |
 | Human replays guide the search | `--guide` | 30 | about 54% of 1,900 games |
 | Scouting | `--scout` | 8 | 755 to 612 and 4 ties on the server (55%), listed first in about half of the games |
 | Set guesses that explain the damage | `--damage` | on | 766 to 672 and 2 ties on the server (53%) |
+| Set guesses that fit the framework of their whole team | `--frameworks` | on | much better guesses at what people carry, but even in matches: 993 to 1,005 and 3 ties. On because the project owner asked for it and it costs nothing ([experiment](experiments/2026-12-24-frameworks.md)) |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
 | Strong teams, a wacky one only when exceptional | `--style` | best | 293 of 500 against half strong, half wacky ([experiment](experiments/2026-12-24-strong-teams.md)) |
 | Teams from the pool that `grow` improves | `--team` | on | 557 of 1,000 against freshly built teams ([experiment](experiments/2026-12-24-team-pool.md)) |

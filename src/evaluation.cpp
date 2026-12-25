@@ -25,6 +25,7 @@ static constexpr WeightInfo kInfo[] = {
     {"active_hp", 0}, {"faster", 0}, {"type_advantage", 0}, {"outspeeds_team", 0}, {"last_pokemon", 0}, {"must_replace", 0},
     {"team_type_advantage", 0}, {"boost_when_healthy", 0}, {"boost_when_faster", 0},
     {"plan_duels", 0}, {"plan_answers", 0}, {"plan_late_sweep", 0}, {"plan_active_duel", 0},
+    {"attack_empty", 0}, {"attack_low", 0}, {"healing_empty", 0}, {"healing_low", 0},
 };
 static_assert(sizeof kInfo / sizeof kInfo[0] == kWeights, "every weight needs a name and a number");
 
@@ -181,6 +182,15 @@ static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
             }
         }
         out.endMon();
+        for (const MoveSlot& slot : m.moves) {
+            if (slot.id < 0 || slot.pp > 3) continue;
+            const MoveData& move = dex.move(slot.id);
+            if (move.damaging()) {
+                if (slot.pp <= 2) out.add(slot.pp <= 0 ? Weight::AttackEmpty : Weight::AttackLow, 1);
+            } else if (move.has(F_HEAL)) {
+                out.add(slot.pp <= 0 ? Weight::HealingEmpty : Weight::HealingLow, 1);
+            }
+        }
         for (const Mon& f : foe.mons) {
             if (!f.alive()) continue;
             outsped += m.stats[SPE] > f.stats[SPE];

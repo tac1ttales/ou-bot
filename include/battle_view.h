@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "damage_clues.h"
+#include "frameworks.h"
 #include "json.h"
 #include "play_reader.h"
 #include "set_predictor.h"
@@ -91,6 +92,9 @@ public:
     struct Option { Choice choice; std::string command, label; };
     std::vector<Option> options() const;
 
+    // Reads the framework of their team from everything shown so far, and lets the guesses at their
+    // sets follow it. Call it before every choice, so that it stays up to date.
+    FrameworkChances studyTeam(const Frameworks& frameworks);
     // Works out which sets explain the damage so far. sampleWorld then draws from those, until
     // the next line of the battle arrives. Call it once before each search.
     void studyDamage(const SetPredictor& sets, Rng& rng);
@@ -122,6 +126,7 @@ private:
     void onStart(const std::vector<std::string>& p);
     void onEnd(const std::vector<std::string>& p);
     void readSource(const std::vector<std::string>& p);
+    void learnAbility(SeenMon& mon, const std::string& ability) const;
     void noteDamage(int target, double before);
     void endOfTurn();
     void checkBoots(int side);

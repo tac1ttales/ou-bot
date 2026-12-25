@@ -161,6 +161,37 @@ Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::string& j
     return out;
 }
 
+ReplayTeams readTeams(const Dex& dex, const std::string& jsonLine) {
+    ReplayTeams out;
+    const Json j = Json::parse(jsonLine);
+    const auto lines = splitString(j["log"].asString(), '\n');
+    int pokemon = 0;
+    for (const std::string& line : lines) {
+        if (startsWith(line, "|player|")) {
+            const auto p = splitString(line, '|');
+            const int s = p[2] == "p2" ? 1 : 0;
+            if (p.size() > 3 && !p[3].empty() && out.players[s].empty()) {
+                out.players[s] = toId(p[3]);
+                if (p.size() > 5) out.ratings[s] = std::atoi(p[5].c_str());
+            }
+        } else if (startsWith(line, "|poke|")) {
+            pokemon++;
+            if (has(line, "Zoroark") || has(line, "Zorua")) return out;
+        }
+    }
+    if (pokemon != 12) return out;
+    out.time = static_cast<long>(j["uploadtime"].asNumber());
+    Facts facts = collect(dex, lines);
+    BattleView view(dex);
+    for (const std::string& line : lines) view.handleLine(line);
+    for (int s = 0; s < 2; s++) {
+        if (view.side(s).mons.size() != 6) { out.teams = {}; return out; }
+        for (size_t i = 0; i < 6; i++) facts.sets[s][i].species = view.side(s).mons[i].seen.species;
+        out.teams[s] = std::move(facts.sets[s]);
+    }
+    return out;
+}
+
 std::vector<std::string> loadReplayLines(const std::string& folder) {
     std::vector<std::pair<long, std::string>> found;
     std::error_code ignored;

@@ -41,6 +41,7 @@ commands
   master      practice a lot with single teams, to play them better; see docs/mastery.md
   grow        improve the bot's own pool of teams, for as long as you let it; see docs/meta-teams.md
   ladder      search for rated games; see docs/ladder.md
+  version     print which version this is
   learn       learn from replays of battles between people; see docs/human-replays.md
   mistakes    measure which mistakes people make at each rating, from the same replays
   teams       print random packed teams (used to test team legality)
@@ -66,6 +67,8 @@ options (defaults in brackets)
                     0 = off [0]
   --hide N          keep our surprises: also search N other sets that our team could have, so that
                     the opponent can't plan for what they haven't seen; 0 = off, at most 7 [0]
+  --frameworks no   guess each set without looking at the rest of their team (Sticky Web, rain, stall,
+                    ...); see docs/frameworks.md [yes]
   --damage yes|no   guess the opponent's sets from the damage they deal and take [yes]
   --scout N         look for moves that show the opponent's sets: search N possible teams of
                     theirs together instead of one by one; 0 = off, at most 8 [8]
@@ -93,7 +96,7 @@ options (defaults in brackets)
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
   --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
-  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-guess, --vs-weights, --vs-plan, --vs-late, --vs-playout
+  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-frameworks, --vs-guess, --vs-weights, --vs-plan, --vs-late, --vs-playout
                     the same settings for the arena opponent
   --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off" [off]
   --lessons FILE    study every lost battle, keep the lessons in this file, and use those about
@@ -395,7 +398,7 @@ static void remember(OpponentMemory* memory, const BattleRecord& r) {
     memory->add(r.opponent, std::move(game));
 }
 
-static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, const HumanModel& people, SearchOptions search) {
+static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, const HumanModel& people, const std::shared_ptr<const Frameworks>& theirFrameworks, SearchOptions search) {
     const int games = o.number("games", 10), parallel = std::max(1, o.number("parallel", 1));
     const uint64_t seed = static_cast<uint64_t>(o.number("seed", 1));
     std::atomic<int> nextGame{0};
@@ -437,6 +440,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.truthTries = o.number("vs-truth", static_cast<int>(so.truthTries * 100 + 0.5)) / 100.0;
                 so.theirBold = o.number("vs-bold", static_cast<int>(so.theirBold * 100 + 0.5)) / 100.0;
                 so.followClues = o.number("vs-clues", static_cast<int>(so.followClues * 100 + 0.5)) / 100.0;
+                so.frameworks = o.get("vs-frameworks", o.get("frameworks", "yes")) == "yes" ? theirFrameworks : nullptr;
                 so.readDamage = o.get("vs-damage", so.readDamage ? "yes" : "no") == "yes";
                 so.ownPerson = o.number("vs-person", 0);
                 so.ownBold = o.number("vs-predicts", 0) / 100.0;
@@ -579,7 +583,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     client.login();
     if (plan.acceptChallenges)
         std::printf("Anyone can now challenge %s to unrated %s games. It plays at most %d at the same time.\n", name.c_str(), std::string(dex.rules().title).c_str(), plan.parallel);
-    std::printf("logged in as %s, bot version %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str(), kVersion);
+    std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
     std::signal(SIGINT, onInterrupt);
     client.onStart = [&](const std::string& room) {
         if (isPublic) std::printf("watch: https://play.pokemonshowdown.com/%s\n", room.c_str());
@@ -715,6 +719,8 @@ static int trainBot(const Options& o, const Simulator& sim, const SetPredictor& 
 int main(int argc, char** argv) try {
     if (argc < 2) { std::fputs(kHelp, stdout); return 0; }
     const std::string command = argv[1];
+    if (command == "version") { std::printf("%s\n", kVersion); return 0; }
+    if (command != "teams") std::printf("ou-bot, version %s\n", kVersion);   // teams only prints teams
     Options o;
     for (int i = 2; i < argc; i++) {
         const std::string key = argv[i];
@@ -732,6 +738,7 @@ int main(int argc, char** argv) try {
     const std::string guess = o.get("guess", "ladder");
     const SetPredictor sets(dex, usesLadder(guess));
     const SetPredictor theirSets(dex, usesLadder(o.get("vs-guess", guess)));   // for the arena opponent
+    const auto frameworks = loadFrameworks(dex, sets), theirFrameworks = loadFrameworks(dex, theirSets);
     if (command == "teams") {
         Rng rng(static_cast<uint64_t>(o.number("seed", 1)));
         for (int i = 0; i < o.number("games", 10); i++) std::printf("%s\n", packTeam(dex, sets.randomTeam(rng)).c_str());
@@ -797,6 +804,7 @@ int main(int argc, char** argv) try {
     search.truthTries = o.number("truth", 50) / 100.0;
     search.theirBold = o.number("bold", 0) / 100.0;
     search.followClues = o.number("clues", 0) / 100.0;
+    search.frameworks = o.get("frameworks", "yes") == "yes" ? frameworks : nullptr;
     search.readDamage = o.get("damage", kReadDamage ? "yes" : "no") == "yes";
     HumanModel people;
     if (useHumanGuide(search, sim, people)) {
@@ -820,7 +828,7 @@ int main(int argc, char** argv) try {
         if (!o.get("user", "").empty()) throw std::runtime_error("accept with --public or --parallel takes challenges from anyone, so leave out --user");
         return ladder(o, dex, sim, sets, search, command);
     }
-    if (command == "arena") return arena(o, dex, sim, sets, theirSets, people, search);
+    if (command == "arena") return arena(o, dex, sim, sets, theirSets, people, theirFrameworks, search);
     if (command == "accept" || command == "challenge") {
         search.masteries = masteriesFrom(o, search);
         auto bot = makeBot(o.get("bot", "search"), sim, sets, search, paceFrom(o), influencesFrom(o, sim, search));

@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "game_data.h"
+#include "search.h"
 
 static int failures = 0;
 static void check(bool ok, const char* what) {
@@ -101,6 +102,20 @@ int main(int argc, char** argv) {
         const auto start = std::chrono::steady_clock::now();
         check(!hanging.answer(50) && std::chrono::steady_clock::now() - start < std::chrono::seconds(1), "a slow website doesn't hold the battle up");
     }
+    // --- a Pokemon that comes back with Revival Blessing is alive again ---
+    BattleView revived(dex);
+    for (const char* line : {"|poke|p2|Rabsca, F|", "|poke|p2|Kingambit, M|", "|switch|p2a: Kingambit|Kingambit, M|100/100", "|-damage|p2a: Kingambit|0 fnt",
+                             "|faint|p2a: Kingambit", "|switch|p2a: Rabsca|Rabsca, F|100/100", "|-heal|p2: Kingambit|50/100|[from] move: Revival Blessing"})
+        revived.handleLine(line);
+    check(!revived.side(1).mons[1].fainted && revived.side(1).mons[1].hp == 0.5, "Revival Blessing brings a Pokemon back");
+
+    // --- a guess where the battle is already over must not stop the search ---
+    const Simulator sim(dex);
+    SearchOptions options;
+    options.milliseconds = 5;
+    options.threads = 1;
+    check(search(sim, [](Rng&) { return State{}; }, options).actions.empty(), "nothing to choose, and no crash");
+
     if (!failures) std::printf("battle room: all checks passed\n");
     return failures ? 1 : 0;
 }

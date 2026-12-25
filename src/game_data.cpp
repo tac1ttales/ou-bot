@@ -98,7 +98,7 @@ void saveGame(const std::string& dir, const Dex& dex, const BattleRecord& r, con
     // The name comes from the server, so keep only what a file name should have.
     std::string file;
     for (const char c : r.room) file += (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ? c : '_';
-    std::ofstream(dir + "/" + file + ".log") << r.log;
+    std::ofstream(dir + "/" + file + ".log") << "## bot version " << kVersion << "\n" << r.log;
 
     const std::string table = dir + "/battles.csv", date = timeNow();
     const bool isNew = !std::filesystem::exists(table);

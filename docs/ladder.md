@@ -165,7 +165,7 @@ you give it `--logs`, so local and public games can be used together.
 
 Each object in `games.jsonl` has:
 
-- **`version`:** which version of the bot played. Games before December 24, 2026, 22:00 UTC have none.
+- **`version`:** which version of the bot played. `./build/oubot version` prints the one you have, and each log starts with it. Games before December 24, 2026, 22:00 UTC have none.
 - **The game:** `date`, `format`, `source` (such as `public ladder`), `side`, `result` (1 win,
   0 loss, 0.5 tie), `ending` (`played`, `forfeit` or `timeout`), `turns`.
 - **Ratings:** `rating_before`, `rating_after`, `opponent_rating`. `null` means the server didn't say.

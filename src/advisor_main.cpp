@@ -159,6 +159,7 @@ int main(int argc, char** argv) try {
     useHumanGuide(search, sim, people, data);
     search.exploration = kExplorePercent / 100.0;
     search.scout = kScoutTeams;
+    search.frameworks = loadFrameworks(dex, sets, data);
     search.seed = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
 
     const std::filesystem::path saved = "teams/advisor/last-team.txt";   // stays on this computer

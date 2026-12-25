@@ -14,7 +14,7 @@ find_package(Threads REQUIRED)
 add_library(oubot_core STATIC
   src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp
   src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
-  src/set_predictor.cpp src/damage_clues.cpp src/playstyle.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
+  src/set_predictor.cpp src/damage_clues.cpp src/playstyle.cpp src/frameworks.cpp src/human_model.cpp src/replay_reader.cpp src/battle_view.cpp src/bots.cpp src/teams.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/account.cpp src/battle_room.cpp src/click_delay.cpp
   src/client.cpp src/game_data.cpp src/running_games.cpp src/opponent_memory.cpp
   src/play_reader.cpp src/skill.cpp
@@ -40,7 +40,7 @@ endif()
 
 
 # The metagame tool: usage report and team generator. See docs/meta-teams.md.
-add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/mistakes.cpp)
+add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/framework_learner.cpp src/mistakes.cpp)
 target_link_libraries(meta_core PUBLIC oubot_core)
 
 add_executable(oubot src/main.cpp)
@@ -56,7 +56,7 @@ add_executable(nettool src/network_main.cpp)
 target_link_libraries(nettool PRIVATE meta_core)
 
 enable_testing()
-foreach(name damage damage_clues simulator game_plan champions battle_room memory skill secrets advisor guesses running_games)
+foreach(name damage damage_clues simulator game_plan champions battle_room memory skill secrets advisor guesses frameworks running_games)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE oubot_core)
   add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})

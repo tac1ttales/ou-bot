@@ -132,6 +132,9 @@ public:
             }
             node = next;
         }
+        // This guess at their team has nothing left to play. That should not happen, but a wrong
+        // guess must never stop the bot.
+        if (path_.empty()) { iterations_++; return; }
         const float weight = us ? 1 : static_cast<float>(truthWeight_);
         for (const Step& step : path_) {
             Arm& a = stats_[step.ours].arms[step.a];

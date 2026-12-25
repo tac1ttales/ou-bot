@@ -41,8 +41,9 @@ Playstyle mostLikely(const StyleShares& shares);
 // can share one reader.
 class StyleReader {
 public:
-    // Works out the habits of every species once, which takes about a second.
-    StyleReader(const Dex& dex, const SetPredictor& sets);
+    // Works out the habits of every species once, which takes about a second. Only the first way of
+    // reading needs them.
+    StyleReader(const Dex& dex, const SetPredictor& sets, bool withHabits = true);
     // From the six species alone.
     StyleShares read(const std::vector<std::string>& species) const;
     // With what the battle has shown about them so far. Slower: it guesses each such set again.
@@ -57,7 +58,7 @@ private:
     };
     friend Playstyle playstyleOf(const Dex& dex, const std::vector<FullSet>& team);
     static StyleShares combine(const std::vector<Habit>& team);
-    Habit guess(const Evidence& seen) const;
+    Habit guess(const Evidence& seen, int guesses) const;
 
     const Dex& dex_;
     const SetPredictor& sets_;

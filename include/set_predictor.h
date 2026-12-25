@@ -5,6 +5,7 @@
 #pragma once
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -25,6 +26,16 @@ struct FullSet {
 // Turns a set into the numbers the simulator needs (full HP, no status).
 Mon buildMon(const Dex& dex, const FullSet& set);
 
+// Ladder statistics: how often people choose something, from 0 to 1, by id.
+using ChoiceShares = std::map<std::string, double, std::less<>>;
+
+// What the rest of the team says about one set: how much more often than usual each choice is made.
+// 2 = twice as often. A choice that is missing is as common as usual. See frameworks.h.
+struct SetHints {
+    ChoiceShares items, moves, tera;
+    std::vector<double> written;   // the same for each written set, filled in by SetPredictor
+};
+
 // What has been observed about one opposing Pokemon.
 struct Evidence {
     std::string species;
@@ -37,6 +48,7 @@ struct Evidence {
     bool notBoots = false;         // took hazard damage
     bool notVest = false;          // used a status move
     int minSpeed = 0, maxSpeed = 100000;   // bounds on speed, Choice Scarf included
+    std::shared_ptr<const SetHints> hints;     // null = guess without looking at the team
 };
 
 class SetPredictor {
@@ -47,6 +59,10 @@ public:
     FullSet sample(const Evidence& seen, Rng& rng, bool handPickedOnly = false) const;
     // How often this Pokemon has the move on the ladder, from 0 to 1.
     double moveShare(const std::string& species, const std::string& move) const;
+    double choiceShare(const std::string& species, const std::string& choice) const;    // "item leftovers", "tera ghost" or "move roost"
+    double abilityShare(const std::string& species, const std::string& ability) const;
+    // Works out what the hints mean for the sets that somebody wrote down.
+    void weighWritten(const std::string& species, SetHints& hints) const;
     // Complete random team of Battle Factory OU sets, for test opponents.
     std::vector<FullSet> randomTeam(Rng& rng) const;
 
@@ -61,8 +77,7 @@ private:
         std::string role;
         bool fromOu = false;
     };
-    // How often people on the ladder choose something, from 0 to 1, by id.
-    using Shares = std::map<std::string, double, std::less<>>;
+    using Shares = ChoiceShares;
     struct Spread { std::string nature; std::array<int, 6> evs{}; double share = 0; };
     struct Ladder {
         Shares items, abilities, moves, tera;

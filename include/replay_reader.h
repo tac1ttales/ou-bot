@@ -34,5 +34,15 @@ struct Replay {
 // cannot read reliably (it broke off, or has a Pokemon that disguises itself) has no turns.
 Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::string& jsonLine, Rng& rng, int worldsPerPlayer = 0);
 
+// Both teams of a replay: the six Pokemon of each, with everything that the whole battle showed about
+// them. The items are the ones they started with. Empty when we cannot read the replay reliably.
+struct ReplayTeams {
+    long time = 0;
+    std::array<std::string, 2> players;
+    std::array<int, 2> ratings{};          // before the battle, 0 = not told
+    std::array<std::vector<Evidence>, 2> teams;
+};
+ReplayTeams readTeams(const Dex& dex, const std::string& jsonLine);
+
 // All lines of all .jsonl files in a folder, oldest battle first.
 std::vector<std::string> loadReplayLines(const std::string& folder);

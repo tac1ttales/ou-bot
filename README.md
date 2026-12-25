@@ -6,7 +6,7 @@ It searches ahead with Monte Carlo tree search, guesses what it can't see about 
 
 Every decision and result is recorded, including the ones that don't work out.
 
-> **Status: early development.** The bot plays full battles on a local server. It has not played on the public ladder.
+> **Status: early development.** The bot plays full battles on a local server and rated games on the public ladder.
 
 ## Where things stand
 
@@ -15,10 +15,10 @@ Every decision and result is recorded, including the ones that don't work out.
 | Research on existing bots | First pass done, see [existing bots](docs/research/existing-bots.md) |
 | C++ bot that finishes local OU battles | Done |
 | Win rates against simple bots | Done |
-| Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md) |
+| Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md). Next 55: [42 won, 13 lost](docs/experiments/2026-12-25-more-ladder-games.md) |
 | Its own teams | A pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
 | Battles against Foul Play, a strong open bot | Ahead: 71 won and 29 lost with the newest version tested |
-| Battles against Kakuna, a large neural network | Ahead: 69 won and 31 lost |
+| Battles against Kakuna, a large neural network | Ahead: 72 won and 28 lost with the newest version tested |
 | Learns from its own games | Done, see [training](docs/training.md) |
 | Learns from battles between people | Done, see [human replays](docs/human-replays.md) |
 | Small neural network | Built, but off: it did [no better against Foul Play](docs/experiments/2026-12-24-foul-play-network.md) |
@@ -26,7 +26,6 @@ Every decision and result is recorded, including the ones that don't work out.
 | Remembers opponents between games | Done, see [opponent memory](docs/memory.md) |
 | Suggests moves for a game you play yourself | Done, not tried on public Showdown, see [the advisor](docs/advisor.md) |
 | Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md) |
-| Public ladder | [Ready to try](docs/ladder.md), once the bot account is registered |
 
 The full plan is in the [roadmap](docs/roadmap.md).
 
@@ -38,7 +37,7 @@ All battles were on a local server, and no choice was refused.
 | --- | --- | --- | --- | --- |
 | Gen 9 OU | **Foul Play, a strong search bot** | **71** | **29** | [Complete version](docs/experiments/2026-12-24-complete-version.md) |
 | Gen 9 OU | Foul Play, with that morning's version | 67 | 33 | [First win](docs/experiments/2026-12-24-foul-play-final.md) |
-| Gen 9 OU | **Kakuna, a neural network from the Metamon project** | **69** | **31** | [Kakuna](docs/experiments/2026-12-24-kakuna.md) |
+| Gen 9 OU | **Kakuna, a neural network from the Metamon project** | **72** | **28** | [Kakuna](docs/experiments/2026-12-24-kakuna.md) |
 | Gen 9 OU | Foul Play, with the first learned numbers | 76 | 74 | [Learning from its own games](docs/experiments/2026-12-24-self-play-learning.md) |
 | Gen 9 OU | Foul Play, before learning, two matches | 40 | 60 | [Rematch](docs/experiments/2026-12-24-foul-play-rematch.md), [two changes](docs/experiments/2026-12-24-guessing-and-tera.md) |
 | Gen 9 OU | Foul Play without its own set collection, before learning | 23 | 27 | [First batches](docs/experiments/2026-12-24-gen9-ou-first-batches.md) |
@@ -49,7 +48,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-The newest version is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Against that afternoon's version of itself, it won 228 and lost 166 with the same teams. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 69%, with a likely range of 59% to 77%. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people.
+The newest version is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Against that afternoon's version of itself, it won 228 and lost 166 with the same teams. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. The [ladder games](docs/experiments/2026-12-25-more-ladder-games.md) do.
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -127,6 +126,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `src/opponent_memory.cpp` | remembers opponents and recognizes teams; see [docs/memory.md](docs/memory.md) |
 | `src/meta.cpp`, `src/teambuilder.cpp`, `src/own_teams.cpp` | reads what people play and builds teams for it |
 | `src/playstyle.cpp`, `src/style_stats.cpp` | names the playstyle of a team, and counts what people play |
+| `src/frameworks.cpp`, `src/framework_learner.cpp` | reads the plan of the opponent's whole team, and learns those plans from battles between people |
 | `src/team_pool.cpp` | keeps the bot's own teams and improves them |
 | `src/log_reader.cpp`, `src/advisor.cpp` | suggests moves for a battle you play yourself; see [docs/advisor.md](docs/advisor.md) |
 | `src/trainer.cpp` | plays nonstop to find better numbers for `evaluation.cpp`; see [docs/training.md](docs/training.md) |
@@ -165,6 +165,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | [Training](docs/training.md) | How do I let it play nonstop and improve? |
 | [Playing Foul Play](docs/foul-play.md) | How do I set up the strongest opponent? |
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
+| [Frameworks](docs/frameworks.md) | How does it read the plan of the opponent's whole team? |
 | [Battle rules](docs/showdown-rules.md) | Does the bot know Showdown's rules, and how is that checked? |
 | [Opponent memory](docs/memory.md) | What does it remember about players, and does that help? |
 | [The advisor](docs/advisor.md) | How do I get move suggestions, and when may I use them? |

@@ -47,3 +47,7 @@ plan_duels              88.08
 plan_answers            13.19
 plan_late_sweep        182.60
 plan_active_duel        28.35
+attack_empty           -25.00
+attack_low             -15.00
+healing_empty          -38.00
+healing_low            -18.00

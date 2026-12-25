@@ -137,6 +137,12 @@ void BattleView::checkBoots(int side) {
     }
 }
 
+// Only abilities that the species can have: Skill Swap and the like can show another one.
+void BattleView::learnAbility(SeenMon& mon, const std::string& ability) const {
+    const int index = dex_.speciesIndex(mon.seen.species);
+    if (index >= 0 && contains(dex_.species(index).abilities, ability)) mon.seen.ability = ability;
+}
+
 // "[from] item: Leftovers" and "[from] ability: Rough Skin" reveal their owner's item or ability.
 void BattleView::readSource(const std::vector<std::string>& p) {
     const std::string item = tagged(p, "[from] item: "), ability = tagged(p, "[from] ability: "), of = tagged(p, "[of] ");
@@ -146,8 +152,7 @@ void BattleView::readSource(const std::vector<std::string>& p) {
     if (!mon) return;
     if (!item.empty() && p[1] != "-enditem" && p[1] != "-item") mon->seen.item = toId(item);
     if (!ability.empty()) {
-        const int index = dex_.speciesIndex(mon->seen.species);
-        if (index >= 0 && contains(dex_.species(index).abilities, toId(ability))) mon->seen.ability = toId(ability);
+        learnAbility(*mon, toId(ability));
     }
 }
 
@@ -501,6 +506,7 @@ void BattleView::handleLine(const std::string& line) {
         const std::string from = tagged(p, "[from] ");
         const double before = mon->hp;
         readHp(*mon, arg(p, 3));
+        if (mon->fainted && mon->hp > 0) { mon->fainted = false; mon->status = Status::None; }   // Revival Blessing
         if (cmd == "-damage" && from.empty()) { noteDamage(s, before); if (lastMover_ != s) mon->timesHit++; }   // not the price of its own Substitute
         if (from == "Stealth Rock" || from == "Spikes") { mon->seen.notBoots = true; rockCheck_[s] = -1; }
         if (from == "confusion") {        // it hit itself instead of moving
@@ -558,6 +564,7 @@ void BattleView::handleLine(const std::string& line) {
     } else if (cmd == "-swapboost") {
         std::swap(live.boosts, sides_[1 - s].live.boosts);
     } else if (cmd == "-start") {
+        if (startsWith(arg(p, 3), "ability: ")) learnAbility(*mon, effectId(arg(p, 3)));   // "ability: Flash Fire"
         onStart(p);
     } else if (cmd == "-end") {
         onEnd(p);
@@ -897,6 +904,13 @@ void BattleView::nameSlots(Side& side, const SideView& view) const {
         for (const Mon& m : side.mons) if (m.species >= 0 && dex_.species(m.species).base == wisher) side.wishHp = m.maxhp / 2;
     }
     side.movedThisTurn = view.acted;
+}
+
+FrameworkChances BattleView::studyTeam(const Frameworks& frameworks) {
+    if (me_ < 0) return {};
+    std::vector<Evidence*> team;
+    for (SeenMon& mon : sides_[1 - me_].mons) team.push_back(&mon.seen);
+    return frameworks.study(team);
 }
 
 void BattleView::studyDamage(const SetPredictor& sets, Rng& rng) {
