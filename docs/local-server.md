@@ -126,8 +126,16 @@ the two above and replaces them:
 ./scripts/build_fast.sh
 ```
 
-It builds the bot twice. The first one counts which parts of its own code run most while it thinks. The second one is
-arranged for that, and uses everything your processor can do. On our test computer it looked at 196,000 positions per second instead of
+This is called **profile-guided optimization**. A compiler turns C++ into instructions for the processor, but it has to guess
+which parts will run a lot. So the script lets it find out:
+
+1. It builds a bot that counts how often each part of its own code runs.
+2. That bot thinks for about ten seconds. The counts are the *profile*.
+3. It builds the bot again with the profile. The compiler puts the instructions that run most next to each other, and makes the
+   usual way through each `if` the quickest one. It's like moving the tools you always need to the front of the drawer.
+
+The last build may also use every instruction that your own processor knows (`-march=native`). The rules for choosing a move stay the
+same, the bot only gets through them faster, so it looks at more positions in the same time. On our test computer it looked at 196,000 positions per second instead of
 147,000. `./build/oubot speed` measures yours. The program then runs only on computers with the same kind of processor, so build
 again on another one. It needs the compiler g++.
 

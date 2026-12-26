@@ -18,6 +18,7 @@ One thread, the same positions each time:
 | The last two together | 188,000 | nearly |
 | Eight numbers at once in the long-term plan instead of six | no change, thrown away | yes |
 
+The fourth row is called profile-guided optimization. [The setup guide](../local-server.md#a-faster-build) explains it in plain words.
 `./scripts/build_fast.sh` does the best combination. A later measurement with `oubot speed` gave 147,000 and 196,000.
 
 ## What it is worth
