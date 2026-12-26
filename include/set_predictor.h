@@ -59,6 +59,8 @@ struct Evidence {
     bool mayHold(const ItemData& item) const;  // whether nothing we saw speaks against it
 };
 
+class Legal;
+
 class SetPredictor {
 public:
     // useLadder = false ignores the ladder statistics, to compare the two ways of guessing.
@@ -66,6 +68,7 @@ public:
     // handPickedOnly leaves out sets assembled from usage statistics, which may not be legal together.
     FullSet sample(const Evidence& seen, Rng& rng, bool handPickedOnly = false) const;
     // How often this Pokemon has the move on the ladder, from 0 to 1.
+    bool knowsHabits(const std::string& species) const { return ladderFor(species) != nullptr; }    // whether there are statistics about it
     double moveShare(const std::string& species, const std::string& move) const;
     double choiceShare(const std::string& species, const std::string& choice) const;    // "item leftovers", "tera ghost" or "move roost"
     double abilityShare(const std::string& species, const std::string& ability) const;
@@ -98,6 +101,7 @@ private:
     const Ladder* ladderFor(const std::string& species) const;
 
     static Template readTemplate(const Json& j);
+    static Template withoutBanned(Template t, const Legal& legal);
     FullSet draw(const Template& t, const Evidence& seen, Rng& rng) const;
     FullSet fitSpeed(const Evidence& seen, const std::function<FullSet()>& drawOne) const;
     double fit(const Template& t, const Evidence& seen) const;

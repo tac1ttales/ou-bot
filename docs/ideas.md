@@ -34,6 +34,11 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | [Counting moves that run out](experiments/2026-12-24-power-points.md) | A Pokémon whose healing move is used up is worth less | 711 won, 685 lost, 4 tied |
 | [Looking for the reason when a move fails](surprises.md) | Notice that Nuzzle didn't paralyze, and suspect a Covert Cloak | hidden items guessed right 52% of the time instead of 46%; 153 won, 146 lost, 1 tied |
 | [Expecting their Terastallization](tera.md) | Which type will it be, who gets it, and when? | clearly better guesses; 603 won, 596 lost, 1 tied |
+| [Seeing through Zoroark's disguise](disguise.md) | Work out how likely it is that the Pokémon in front of us is really Zoroark | 170 won, 128 lost, 2 tied when both teams have one; 96 to 101 and 3 ties without one |
+| [Leaving circles](luck.md) | When ahead in a battle that goes round in circles, try something else instead of accepting a tie | no ties while ahead in 60 stall battles, 10 in 120 before |
+| [Strong team styles](team-styles.md) | Know what weather, terrain, Regenerator and lasting hazards are worth, and recognize 24 plans instead of 7 | winners predicted better, but [1,007 won, 959 lost](experiments/2026-12-25-team-styles.md), so no proven gain |
+| [Noticing abilities that stay silent](experiments/2026-12-26-unseen-teams.md) | Poison that doesn't hurt means Magic Guard or Poison Heal | 415 abilities known instead of 327 in 190 battles, none of the new ones wrong; wins not tested separately |
+| [Abilities that work in stages, and the whole Pokédex](experiments/2026-12-26-stage-abilities.md) | Know every Pokémon, move, item and ability, whatever is legal at the moment | 86% of 42,887 special turns were right, now 99.9%; 155 won, 155 lost, 2 tied |
 | [Roost, Levitate and Air Balloon](experiments/2026-12-25-roost-levitate-balloon.md) | Know exactly who touches the ground, also with Gravity and other rare effects | 88% of 21,442 special turns were right, now 99.99%; 170 won, 148 lost, 2 tied |
 | [Teams that must fit together](experiments/2026-12-25-teamwork.md) | No rain team without Pokémon that use the rain | 495 of 1,000 against the old teams, so about as strong. Kept because the teams make sense |
 | [Better guesses for unusual Pokémon](experiments/2026-12-24-alpha-poke-lessons.md) | Handle Pokémon that are faster than their usual sets, or have no known sets | wrong speed guesses nearly gone; wins not tested |
@@ -47,8 +52,10 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | --- | --- | --- |
 | [Neural network](network.md) | Judge positions with a small network instead of the formula | 1,496 to 1,311 against our own bot, but [no better against Foul Play](experiments/2026-12-24-foul-play-network.md) |
 | [Second network](experiments/2026-12-24-move-network.md) | Learn by itself which moves to look at first | 1,521 to 1,471 against the guide from people |
+| [Networks that teach themselves in rounds](experiments/2026-12-25-network-rounds.md) | The bot's long searches teach the networks, which then guide the next searches | round 4 against round 1: 1,025 to 968 and 7 ties. 57% at 20 ms, but no proven gain at 150 ms or against Foul Play |
+| [Safer moves](experiments/2026-12-25-luck.md) | Of two equally good moves, take the one that a critical hit or a miss can't ruin | 479 won, 521 lost. The search already counts the risk |
 | [Practice for a team you choose yourself](experiments/2026-12-24-mastery-and-lessons.md) | Use the practice numbers outside the master teams | helped the stall team, 71% instead of 60%. No clear gain for three others |
-| [Predicting the opponent's next move](predicting-opponents.md) | Two small neural networks learn from people what the opponent will do now | top guess right 46.8% instead of 40.7% in ladder games, but 448 to 451 against itself and no gain against Foul Play. The trial on the ladder is [even so far](experiments/2026-12-25-ladder-by-version.md#the-trial-with-predictions), 47 of 58 with it and without it |
+| [Predicting the opponent's next move](predicting-opponents.md) | Two small neural networks learn from people what the opponent will do now | top guess right 46.8% instead of 40.7% in ladder games, but 448 to 451 against itself and no gain against Foul Play. A wider network that learned from 2.5 million battles is [right 56% of the time instead of 52%](predicting-opponents.md#do-more-battles-help). The trial on the ladder is [even so far](experiments/2026-12-25-ladder-by-version.md#the-trial-with-predictions), 47 of 58 with it and without it |
 | [Calculating sacrifices](experiments/2026-12-25-sacrifices.md) | What can a badly hurt Pokémon still do, and what does giving it up gain? | 407 won, 389 lost, 4 tied |
 | [Lessons from losses](lessons.md) | Correct the formula after each lost game | no gain; correcting the general numbers made the bot weaker |
 | [Hiding our surprises](experiments/2026-12-24-scouting.md) | Don't give away our own set too early | 253 to 257, and 250 to 282 with wacky teams |
@@ -64,6 +71,7 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | [Expect the opponent to repeat old choices](experiments/2026-12-25-old-choices.md) | made the bot weaker: 144 of 300 with it, 186 of 300 without |
 | [Play the best three choices out to the end before clicking](experiments/2026-12-25-sacrifices.md#part-3-playing-it-out-before-clicking) | clearly weaker, for example 27 won, 53 lost |
 | Trust the prediction of their next move completely | 273 won, 326 lost, 1 tied. It waited for mistakes that never came |
+| [Separate plans for each outcome of the dice](experiments/2026-12-25-luck.md) | 94 to 106 and 102 to 98; 86 to 113 and 1 tie with more time |
 | The Cresselia master team | 35 of 99 games won, so it had to leave |
 | Pick the choice with the best chance to win instead of the most tried one | 48 of 100, no gain |
 | [Learn from people what a position is worth](experiments/2026-12-24-human-replays.md) | no gain; the bot's own games teach that better |
@@ -78,5 +86,7 @@ All the changes of December 24 up to the evening were also [tested together](exp
 
 ## Not finished
 
+- [`oubot run`](run.md), the bot that plays, studies and tests what it learned by itself. The program [works](experiments/2026-12-25-oubot-run.md), but nothing shows yet that it gets stronger that way
+- Playing against stall, the [hardest kind of team](experiments/2026-12-26-unseen-teams.md) for the bot
 - Testing on the ladder whether the endgame fixes help against the plans that [cost the bot its first ladder games](experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost)
 - Healing moves, such as Recover, in the long-term plan

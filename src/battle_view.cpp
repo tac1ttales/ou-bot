@@ -43,6 +43,8 @@ SeenMon* BattleView::find(const std::string& ident) {
     return nullptr;
 }
 
+constexpr double kStaysDisguised = 0.75;     // in battles between people it stays in 81% of the time, see docs/experiments/2026-12-26-disguise.md
+
 void BattleView::readHp(SeenMon& mon, const std::string& condition) {
     const auto parts = splitString(condition, ' ');
     const std::string& hp = parts[0];
@@ -56,19 +58,25 @@ void BattleView::readHp(SeenMon& mon, const std::string& condition) {
     if (mon.status != before) { mon.statusTurns = 0; mon.resting = false; }
 }
 
+// Formes that last only while the Pokemon stays, and the one it goes back to.
+static const std::vector<std::pair<std::string, std::string>> passingFormes = {
+    {"aegislashblade", "aegislash"}, {"miniormeteor", "minior"}, {"wishiwashischool", "wishiwashi"}, {"darmanitanzen", "darmanitan"}, {"darmanitangalarzen", "darmanitangalar"}};
+
 void BattleView::switchIn(const std::vector<std::string>& p, bool replace) {
     strike_ = {};
     const int s = sideOf(arg(p, 2));
     checkBoots(s);          // not the other side: when both come in together, the rocks hit after both messages
     SideView& side = sides_[s];
     // It only looked like another Pokemon (Illusion), so what its hits said was about the wrong one.
-    if (replace && side.active >= 0) {
+    if (replace && s != me_ && me_ >= 0) takeOffMask(toId(splitString(arg(p, 3), ',')[0]));
+    if (replace && side.active >= 0 && !mask_.broke) {
         side.mons[side.active].clues.clear();
         side.mons[side.active].outcomes.clear();
     }
+    if (!replace && s != me_ && me_ >= 0) settleDisguise();
     const std::string name = arg(p, 2).substr(std::min<size_t>(5, arg(p, 2).size()));
     const auto details = splitString(arg(p, 3), ',');
-    const std::string species = toId(details[0]);
+    const std::string shown = toId(details[0]), species = shown == "morpekohangry" ? "morpeko" : shown;
     const int index = dex_.speciesIndex(species);
     const std::string base = index >= 0 ? dex_.species(index).base : species;
     auto baseOf = [&](const SeenMon& m) {
@@ -78,11 +86,14 @@ void BattleView::switchIn(const std::vector<std::string>& p, bool replace) {
     if (!replace && side.active >= 0) {
         // Leaving: Regenerator and Natural Cure act now, and stay-only knowledge is dropped.
         SeenMon& old = side.mons[side.active];
+        old.leftAsItself = !old.fainted && ownAbilityWorks(s);
         old.tempTypes.clear();
         old.movesThisStay.clear();
         old.tempSpecies.clear();
         old.tempAbility.clear();
-        if (old.seen.species == "aegislashblade") old.seen.species = "aegislash";
+        old.loafs = false;
+        if (!(old.terastallized && baseOf(old) == "morpeko")) old.stage = 0;
+        for (const auto& [now, usual] : passingFormes) if (old.seen.species == now) old.seen.species = usual;
         if (old.status == Status::Toxic) old.statusTurns = 0;
         old.rested = !old.fainted && knownAbility(1 - s) != "neutralizinggas";
     }
@@ -90,16 +101,23 @@ void BattleView::switchIn(const std::vector<std::string>& p, bool replace) {
     for (size_t i = 0; i < side.mons.size() && found < 0; i++)
         if (side.mons[i].revealed && side.mons[i].name == name && baseOf(side.mons[i]) == base) found = static_cast<int>(i);
     for (size_t i = 0; i < side.mons.size() && found < 0; i++)
-        if (!side.mons[i].revealed && baseOf(side.mons[i]) == base) found = static_cast<int>(i);
+        if ((!side.mons[i].revealed || side.mons[i].name.empty()) && baseOf(side.mons[i]) == base) found = static_cast<int>(i);
     if (found < 0) {   // no team preview entry
         side.mons.emplace_back();
         found = static_cast<int>(side.mons.size()) - 1;
+    }
+    if (!replace && s != me_ && me_ >= 0) {
+        SeenMon now;
+        readHp(now, arg(p, 4));
+        arrives(found, now.hp, now.status);
     }
     SeenMon& mon = side.mons[found];
     mon.name = name;
     mon.revealed = true;
     mon.rested = false;
     mon.seen.species = species;
+    mon.gender = 3;
+    for (const std::string& d : details) if (d == " M" || d == " F") mon.gender = d == " M" ? 1 : 2;
     side.active = found;
     if (did_[static_cast<size_t>(s)].empty() && p[1] == "switch") did_[static_cast<size_t>(s)] = "switch " + base;
     if (!replace) {
@@ -109,15 +127,34 @@ void BattleView::switchIn(const std::vector<std::string>& p, bool replace) {
         side.disabledMove.clear();
         sides_[1 - s].live.remove(Vol::PartialTrap);
         sides_[1 - s].live.remove(Vol::Trapped);
+        sides_[1 - s].live.remove(Vol::Attract);
+        side.copies = false;
         const SideView& across = sides_[1 - s];
         came_[static_cast<size_t>(s)] = {true, across.active >= 0 && !across.mons[across.active].fainted, weather_, terrain_};
     }
-    readHp(mon, arg(p, 4));
+    const double hpBefore = mon.hp;
+    const Status statusBefore = mon.status;
+    if (!arg(p, 4).empty()) readHp(mon, arg(p, 4));      // the message about a disguise that breaks says nothing about HP
+    if (!replace && mon.leftAsItself && hpBefore > 0 && mon.seen.ability.empty()) {
+        // Regenerator heals a third on the bench, and Natural Cure a condition. Rounding hides up to two percent.
+        const double due = std::min(1.0 / 3, 1 - hpBefore), healed = mon.hp - hpBefore;
+        if (due > 0.05 && std::abs(healed) < 0.02) mon.seen.notAbilities.insert("regenerator");
+        else if (due > 0.05 && std::abs(healed - due) < 0.02) learnAbility(mon, "regenerator");
+        if (statusBefore != Status::None && mon.status == statusBefore) mon.seen.notAbilities.insert("naturalcure");
+    }
+    mon.leftAsItself = false;
     side.acted = true;
     if (side.live.stealthRock && !replace) rockCheck_[s] = found;
 }
 
-// No Stealth Rock damage on entry means Heavy-Duty Boots (or Magic Guard).
+// Nothing replaces or switches off the ability that the active Pokemon brought.
+bool BattleView::ownAbilityWorks(int side) const {
+    if (sides_[side].active < 0) return false;
+    const SeenMon& mon = sides_[side].mons[sides_[side].active];
+    return mon.tempSpecies.empty() && mon.tempAbility.empty() && !sides_[side].live.has(Vol::GastroAcid) && knownAbility(1 - side) != "neutralizinggas";
+}
+
+// No Stealth Rock damage on entry means Heavy-Duty Boots or Magic Guard.
 void BattleView::checkBoots(int side) {
     for (int s = 0; s < 2; s++) {
         if ((side >= 0 && s != side) || rockCheck_[s] < 0) continue;
@@ -125,7 +162,13 @@ void BattleView::checkBoots(int side) {
         rockCheck_[s] = -1;
         const int index = dex_.speciesIndex(mon.seen.species);
         if (!dex_.item("heavydutyboots")) return;   // not in this ruleset
-        if (index < 0 || contains(dex_.species(index).abilities, "magicguard")) continue;
+        if (index < 0) continue;
+        if (contains(dex_.species(index).abilities, "magicguard") && mon.seen.ability.empty() && !mon.seen.notAbilities.count("magicguard")) {
+            // Either of the two, unless it can't be the boots.
+            if (mon.seen.itemGone || mon.seen.notBoots || (!mon.seen.item.empty() && mon.seen.item != "heavydutyboots")) learnAbility(mon, "magicguard");
+            continue;
+        }
+        if (mon.seen.ability == "magicguard") continue;
         if (mon.seen.item.empty() && !mon.seen.itemGone) learnItem(mon, "heavydutyboots");
     }
 }
@@ -147,8 +190,12 @@ void BattleView::whatStayedQuiet() {
         const int species = dex_.speciesIndex(mon.seen.species);
         if (species < 0 || !mon.tempSpecies.empty()) continue;
         if (!gravity_ && !magicRoom_ && !contains(dex_.species(species).abilities, "klutz")) mon.seen.notBalloon = true;
-        if (!mon.tempAbility.empty() || !mon.seen.ability.empty() || mon.fainted) continue;
-        auto isNot = [&](const char* ability) { mon.seen.notAbilities.insert(ability); };
+        if (!mon.tempAbility.empty() || mon.fainted) continue;
+        const bool unknown = mon.seen.ability.empty(), maybeMasked = s != me_ && mask_.possible;
+        auto isNot = [&](const char* ability) {
+            if (unknown) mon.seen.notAbilities.insert(ability);
+            if (maybeMasked) mask_.quiet.push_back(ability);
+        };
         isNot("neutralizinggas");
         if (knownAbility(1 - s) == "neutralizinggas") continue;     // that keeps the others quiet
         for (const char* loud : {"moldbreaker", "teravolt", "turboblaze", "pressure", "unnerve"}) isNot(loud);
@@ -182,7 +229,9 @@ std::vector<SeenMon> BattleView::broughtBy(int side) const {
 void BattleView::readSource(const std::vector<std::string>& p) {
     const std::string item = tagged(p, "[from] item: "), ability = tagged(p, "[from] ability: "), of = tagged(p, "[of] ");
     if (item.empty() && ability.empty()) return;
-    const bool subjectOwns = of.empty() || p[1] == "-heal";
+    if (p[1] != "-enditem" && p[1] != "-item") if (const ItemData* eaten = dex_.item(toId(item)); eaten && eaten->berry) return;   // a berry is gone before it works, or somebody threw it
+    if (p[1] == "-enditem" && !ability.empty()) return;      // Pickpocket: the next message says who took it
+    const bool subjectOwns = of.empty() || p[1] == "-heal" || (p[1] == "-item" && ability != "Frisk");
     SeenMon* mon = find(subjectOwns ? arg(p, 2) : of);
     if (!mon) return;
     if (!item.empty() && p[1] != "-enditem" && p[1] != "-item") {
@@ -277,7 +326,12 @@ void BattleView::onMove(const std::vector<std::string>& p) {
     // Moves called by another move or ability are not part of the set.
     const std::string source = effectId(from);
     if (source == "magicbounce") { learnAbility(*mon, source); strike_ = {}; return; }    // sending a move back is not its own move
-    const bool own = from.empty() || source == "lockedmove";
+    const bool copied = source == "dancer" || side.copies;
+    side.copies = false;
+    const bool own = !copied && (from.empty() || source == "lockedmove");
+    if (copied && side.live.actions < 200) side.live.actions++;
+    if (copied && index >= 0 && dex_.move(index).healingWish && !contains(p, "[still]")) side.live.healingWish = true;
+    mon->loafs = true;       // counts only with Truant
     if (own) inferSpeed(s, id);
     if (own && did_[static_cast<size_t>(s)].empty()) did_[static_cast<size_t>(s)] = id;
     if (own && index >= 0) openMove(s, index, p);
@@ -291,7 +345,7 @@ void BattleView::onMove(const std::vector<std::string>& p) {
     }
     if (index >= 0 && damageIsClear(dex_.move(index))) strike_ = {s, index, 0, dex_.move(index).willCrit};
     const bool counted = side.acted;      // Sleep Talk: "cant" already counted this turn
-    side.acted = true;
+    if (!copied) side.acted = true;
     lastMover_ = s;
     side.live.remove(Vol::Charging);
     side.live.remove(Vol::MustRecharge);
@@ -373,6 +427,7 @@ bool BattleView::takePhoto(ClueScene& scene, double ourHp, double theirHp) const
 
     scene.before = state;
     scene.species = their.seen.species;
+    scene.stay = stay_;
     if (their.seen.itemGone) scene.item = "";
     else if (!their.seen.item.empty()) scene.item = their.seen.item;
     scene.hp = theirHp;
@@ -485,6 +540,7 @@ void BattleView::onStart(const std::vector<std::string>& p) {
 void BattleView::onEnd(const std::vector<std::string>& p) {
     const int s = sideOf(arg(p, 2));
     const std::string id = effectId(arg(p, 3));
+    if (id == "typechange") { if (SeenMon* mon = find(arg(p, 2))) mon->tempTypes.clear(); return; }
     if (id == "futuresight" || id == "doomdesire") { sides_[s].live.futureTurns = 0; strike_ = {}; lastMover_ = 1 - s; return; }
     if (startsWith(id, "protosynthesis") || startsWith(id, "quarkdrive")) {
         sides_[s].live.remove(Vol::Paradox);
@@ -525,6 +581,8 @@ void BattleView::endOfTurn() {
                            &l.yawnTurns, &l.throatChopTurns, &l.healBlockTurns, &l.magnetRiseTurns, &l.syrupTurns, &l.trapTurns, &l.confusionTurns})
             if (*t > 1) --*t;
         if (l.wishTurns) l.wishTurns--;
+        if (l.cudTurns > 1) l.cudTurns--;
+        l.usedItem = false;
         if (l.futureTurns) l.futureTurns--;    // without a message when nobody is left to hit
         l.remove(Vol::Roost);
         if (side.active >= 0 && side.mons[side.active].status == Status::Toxic) side.mons[side.active].statusTurns = std::min(15, side.mons[side.active].statusTurns + 1);
@@ -536,6 +594,7 @@ void BattleView::handleLine(const std::string& line) {
     studied_ = false;
     const auto p = splitString(line, '|');
     followMove(p);
+    watchMask(p);
     for (PlayReader& reader : readers_) reader.read(p);
     const std::string& cmd = p[1];
     if (cmd == "poke") {
@@ -551,7 +610,7 @@ void BattleView::handleLine(const std::string& line) {
         turn_ = std::atoi(arg(p, 2).c_str());
         strike_ = {};
         for (SideView& s : sides_) {
-            s.acted = false;
+            s.acted = s.copies = false;
             if (s.live.turnsActive < 200) s.live.turnsActive++;
         }
         firstMove_ = {};
@@ -575,7 +634,7 @@ void BattleView::handleLine(const std::string& line) {
             const std::string owner = tagged(p, "[of] ");      // of an ability; a move doesn't say it, but it was the last one
             const int by = owner.empty() ? lastMover_ : sideOf(owner);
             static const std::map<Weather, std::string> rocks = {{Weather::Sun, "heatrock"}, {Weather::Rain, "damprock"}, {Weather::Sand, "smoothrock"}, {Weather::Snow, "icyrock"}};
-            weatherTurns_ = w == Weather::None ? 0 : rocks.count(w) && knownItem(by) == rocks.at(w) ? 8 : 5;
+            weatherTurns_ = w == Weather::None || w == Weather::HarshSun || w == Weather::HeavyRain || w == Weather::StrongWinds ? 0 : rocks.count(w) && knownItem(by) == rocks.at(w) ? 8 : 5;
         }
         return;
     }
@@ -631,9 +690,16 @@ void BattleView::handleLine(const std::string& line) {
         const std::string from = tagged(p, "[from] ");
         const double before = mon->hp;
         readHp(*mon, arg(p, 3));
+        if (residual_ && cmd == "-heal" && s != me_ && from == "item: Leftovers") restHealed_ = true;
         if (residual_ && cmd == "-heal" && mon->hp > kNearlyFull) healedFull_ |= s != me_;
-        if (mon->fainted && mon->hp > 0) { mon->fainted = false; mon->status = Status::None; }   // Revival Blessing
+        if (mon->fainted && mon->hp > 0) { mon->fainted = false; mon->status = Status::None; revived(s, *mon); }   // Revival Blessing
         if (cmd == "-damage" && from.empty()) { noteDamage(s, before); if (lastMover_ != s) mon->timesHit++; }   // not the price of its own Substitute
+        static const std::set<std::string> indirect = {"psn", "brn", "Stealth Rock", "Spikes", "Leech Seed", "Salt Cure", "Sandstorm", "item: Life Orb", "item: Rocky Helmet"};
+        if (cmd == "-damage" && indirect.count(from) && ownAbilityWorks(s)) {
+            mon->seen.notAbilities.insert("magicguard");
+            if (from == "psn") mon->seen.notAbilities.insert("poisonheal");
+        }
+        if (from == "psn" || from == "brn") statusHurt_ |= s != me_;
         if (from == "Stealth Rock" || from == "Spikes") { mon->seen.notBoots = true; rockCheck_[s] = -1; }
         if (from == "confusion") {        // it hit itself instead of moving
             sides_[s].acted = true;
@@ -645,6 +711,7 @@ void BattleView::handleLine(const std::string& line) {
         }
         if (from == "move: Lunar Dance") mon->ppUsed.clear();
         if (from == "move: Healing Wish" || from == "move: Lunar Dance") live.healingWish = false;
+        if (from == "confusion") { live.remove(Vol::LockedMove); sides_[s].copies = false; }
     } else if (cmd == "-crit") {
         strike_.crit = true;
     } else if (cmd == "faint") {
@@ -661,9 +728,16 @@ void BattleView::handleLine(const std::string& line) {
         mon->statusTurns = 0;
     } else if (cmd == "-cureteam") {
         for (SeenMon& m : sides_[s].mons) m.status = Status::None;
+        if (s != me_) for (Story& story : stories_) for (SeenMon& m : story.mons) m.status = Status::None;
+        if (s != me_) mask_.before.status = mask_.zoroarkBefore.status = Status::None;
     } else if (cmd == "cant") {
+        const std::string why = effectId(arg(p, 3));
+        const bool truant = why == "truant", counted = sides_[s].acted && !sides_[s].copies;
+        sides_[s].copies = false;
+        if (truant) learnAbility(*mon, why);
+        mon->loafs = !truant && why != "slp" && why != "frz" && why != "recharge";
         sides_[s].acted = true;
-        if (live.actions < 200) live.actions++;   // Fake Out needs the first try, whether it worked or not
+        if (!counted && live.actions < 200) live.actions++;   // Fake Out needs the first try, whether it worked or not
         live.protectStreak = 0;
         live.remove(Vol::DestinyBond);
         note_.valid = false;
@@ -671,7 +745,7 @@ void BattleView::handleLine(const std::string& line) {
         live.remove(Vol::MustRecharge);
         live.remove(Vol::Charging);
         live.remove(Vol::LockedMove);
-        if (arg(p, 3) == "slp" || arg(p, 3) == "frz") mon->statusTurns++;
+        if (why == "slp" || why == "frz") mon->statusTurns += why == "slp" && knownAbility(s) == "earlybird" ? 2 : 1;
     } else if (cmd == "-boost" || cmd == "-unboost") {
         const int d = std::atoi(arg(p, 4).c_str()) * (cmd == "-boost" ? 1 : -1);
         int8_t& b = live.boosts[statOf(arg(p, 3))];
@@ -707,7 +781,15 @@ void BattleView::handleLine(const std::string& line) {
             live.remove(Vol::ProteanUsed);
             if (SeenMon* other = find(tagged(p, "[of] "))) { newAbility(*other, toId(arg(p, 5)), toId(arg(p, 4))); sides_[1 - s].live.remove(Vol::ProteanUsed); }
         }
-        if (id == "quickclaw" || id == "custapberry") note_.valid = false;
+        if (id == "quickclaw" || id == "custapberry" || id == "quickdraw") note_.valid = false;
+        if (id == "dancer") sides_[s].copies = true;
+        if (id == "spite") mon->ppUsed[toId(arg(p, 4))] += std::atoi(arg(p, 5).c_str());
+        if (id == "cudchew") sides_[s].live.cudBerry = Item::Other;       // the next message is about a berry that it doesn't hold
+        if (id == "leppaberry") { int& used = mon->ppUsed[toId(arg(p, 4))]; used = std::max(0, used - (knownAbility(s) == "ripen" ? 20 : 10)); }
+        if (id == "mummy" || id == "lingeringaroma") {
+            const std::string victim = arg(p, 4).empty() || arg(p, 4)[0] == '[' ? tagged(p, "[of] ") : arg(p, 4);
+            if (SeenMon* touched = find(victim)) { newAbility(*touched, id, toId(tagged(p, "[ability] "))); sides_[sideOf(victim)].live.remove(Vol::ProteanUsed); }
+        }
     } else if (cmd == "-singleturn") {
         const std::string id = effectId(arg(p, 3));
         const int move = dex_.moveIndex(id);
@@ -737,6 +819,17 @@ void BattleView::handleLine(const std::string& line) {
             std::erase_if(mon->outcomes, [](const auto& c) { return !c->item; });
         }
         const bool swap = from == "move: Trick" || from == "move: Switcheroo";
+        if (from == "ability: Harvest" || from == "move: Recycle") mon->lastItem.clear();
+        if (sides_[1 - s].active >= 0) {
+            SeenMon& across = sides_[1 - s].mons[sides_[1 - s].active];
+            if (from == "ability: Pickup") across.lastItem.clear();
+            if (from == "ability: Magician" || from == "ability: Pickpocket" || from == "move: Thief" || from == "move: Covet") {     // taken from the other one
+                if (across.firstItem.empty() && !across.tradedOn) across.firstItem = toId(arg(p, 3));
+                across.seen.item.clear();
+                across.seen.itemGone = true;
+                sides_[1 - s].live.add(Vol::Unburden);
+            }
+        }
         if (from.empty() || from == "ability: Frisk") learnItem(*mon, toId(arg(p, 3)));
         else {
             // What one of them gets now, the other one had until now.
@@ -755,6 +848,22 @@ void BattleView::handleLine(const std::string& line) {
         mon->seen.notBalloon = false;
         mon->seen.notItems.clear();
     } else if (cmd == "-enditem") {
+        const std::string lost = toId(arg(p, 3)), how = tagged(p, "[from] ");
+        const bool eaten = contains(p, "[eat]");
+        if (live.cudBerry == Item::Other) {                              // Cud Chew: eaten again, whatever it holds now
+            live.cudBerry = Item::None;
+            live.cudTurns = 0;
+            if (lost == "micleberry") live.add(Vol::Micle);
+            return;
+        }
+        if (lost == "micleberry" && !eaten && how.empty()) { live.remove(Vol::Micle); return; }     // it did its work; eaten long ago
+        if (eaten && lost == "micleberry") live.add(Vol::Micle);
+        if (lost != "airballoon" && (how.empty() || how == "move: Fling" || how == "gem") && !contains(p, "[silent]")) {   // used up, not taken away
+            mon->lastItem = lost;
+            live.usedItem = true;
+            const ItemData* berry = dex_.item(lost);
+            if (berry && berry->berry && how.empty()) { live.cudBerry = berry->code; live.cudTurns = 2; }     // counts only with Cud Chew
+        }
         if (!strike_.hits) strike_ = {};      // a berry or Focus Sash changes the damage that comes next
         for (DamageClue& clue : mon->clues) if (!clue.item) clue.item = toId(arg(p, 3));
         for (const auto& clue : mon->outcomes) if (!clue->item) clue->item = toId(arg(p, 3));
@@ -772,6 +881,7 @@ void BattleView::handleLine(const std::string& line) {
         else if (tagged(p, "[from] ").empty() && id != "asone" && id != "unnerve" && dex_.speciesIndex(mon->seen.species) >= 0) mon->tempAbility = id;      // it can't have this by itself, but it does now
     } else if (cmd == "-endability") {
         live.add(Vol::GastroAcid);
+        mon->loafs = false;
     } else if (cmd == "-terastallize") {
         mon->terastallized = true;
         mon->seen.tera = typeFromName(arg(p, 3));
@@ -787,7 +897,13 @@ void BattleView::handleLine(const std::string& line) {
         mon->seen.maxSpeed = 100000;
     } else if (cmd == "detailschange" || cmd == "-formechange") {
         const std::string species = toId(splitString(arg(p, 3), ',')[0]);
-        if (dex_.speciesIndex(species) >= 0) mon->seen.species = species;
+        const std::string temper = species == "cramorant" || species == "morpeko" ? "0" : species == "cramorantgulping" || species == "morpekohangry" ? "1" : species == "cramorantgorging" ? "2" : "";
+        const int forme = dex_.speciesIndex(species);
+        mon->tempTypes.clear();
+        if (!temper.empty()) mon->stage = static_cast<uint8_t>(temper[0] - '0');
+        else if (baseOf(species) == "castform" || baseOf(species) == "cherrim") {      // still the same Pokemon, but Castform's type follows the weather
+            if (forme >= 0 && baseOf(species) == "castform") mon->tempTypes = {dex_.species(forme).types[0]};
+        } else if (forme >= 0) mon->seen.species = species;
     } else if (cmd == "-transform") {
         if (const SeenMon* into = find(arg(p, 3))) { mon->tempSpecies = into->seen.species; live.boosts = sides_[1 - s].live.boosts; }
     }
@@ -803,14 +919,14 @@ void BattleView::setRequest(Json request) {
 Mon BattleView::myMon(size_t index) const {
     const Json& j = request_["side"]["pokemon"][index];
     FullSet set;
-    const std::string species = toId(splitString(j["details"].asString(), ',')[0]);
+    std::string species = toId(splitString(j["details"].asString(), ',')[0]);
+    if (species == "morpekohangry") species = "morpeko";        // the same numbers; see Mon::stage
     auto baseOf = [&](const std::string& id) { const int i = dex_.speciesIndex(id); return i >= 0 ? dex_.species(i).base : id; };
     for (const FullSet& own : ownTeam_)
         if (baseOf(own.species) == baseOf(species)) set = own;   // natures and training for the other forme
     set.species = species;
     set.moves.clear();
     const SideView& mine = sides_[me_];
-    if (species == "aegislash" && j["active"].asBool() && mine.active >= 0 && mine.mons[mine.active].seen.species == "aegislashblade") set.species = "aegislashblade";
     for (const Json& m : j["moves"].items()) set.moves.push_back(m.asString());
     set.item = j["item"].asString();
     set.ability = j["ability"].isString() ? j["ability"].asString() : j["baseAbility"].asString();
@@ -823,6 +939,13 @@ Mon BattleView::myMon(size_t index) const {
     const size_t slash = condition[0].find('/');
     if (slash != std::string::npos) m.maxhp = static_cast<int16_t>(std::max(1, std::atoi(condition[0].c_str() + slash + 1)));
     m.hp = static_cast<int16_t>(std::atoi(condition[0].c_str()));
+    // The request speaks of the usual forme, also while it is in another one.
+    if (j["active"].asBool() && mine.active >= 0 && m.altSpecies >= 0 && dex_.species(m.altSpecies).id == mine.mons[mine.active].seen.species) {
+        const int16_t hp = m.hp, maxhp = m.maxhp;
+        changeForme(dex_, m);
+        m.hp = hp;
+        m.maxhp = maxhp;
+    }
     if (condition.size() > 1 && condition[1] != "fnt") m.status = statusFromId(condition[1]);
     m.terastallized = !j["terastallized"].asString().empty();
     if (j["active"].asBool() && j["baseAbility"].isString() && j["baseAbility"].asString() != j["ability"].asString()) m.ownAbility = abilityFromId(j["baseAbility"].asString());
@@ -835,7 +958,8 @@ Mon BattleView::myMon(size_t index) const {
         m.resting = seen.resting;
         m.timesHit = static_cast<uint8_t>(std::min(seen.timesHit, 6));
         m.stellarUsed = seen.stellarUsed;
-        m.abilityUsed = seen.abilityUsed || m.ability == Ability::dauntlessshield || m.ability == Ability::intrepidsword;
+        copyMemory(m, seen);
+        m.abilityUsed = m.abilityUsed || seen.abilityUsed || m.ability == Ability::dauntlessshield || m.ability == Ability::intrepidsword;
         for (MoveSlot& slot : m.moves) {
             if (slot.id < 0) continue;
             auto used = seen.ppUsed.find(dex_.move(slot.id).id);
@@ -920,6 +1044,11 @@ ChoiceList BattleView::expected(const State& world, const ChoiceList& legal, Rng
     const int ours = world.sides[0].active, theirs = world.sides[1].active;
     if (followHabits && ours >= 0 && theirs >= 0 && !world.sides[0].needSwitch && !world.sides[1].needSwitch)
         if (const Choice again = usualHere(world, legal, rng); !(again == Choice::pass())) { out.add(again); return out; }
+    // A disguised Zoroark counts on not being recognized, so it seldom leaves, even when we could knock it out.
+    if (mask_.possible && theirs >= 0 && theirs == zoroark_ && !world.sides[0].needSwitch && !world.sides[1].needSwitch && rng.unit() < kStaysDisguised) {
+        for (Choice c : legal) if (!c.isSwitch()) out.add(c);
+        return out;
+    }
     if (!oldHabits || !recall_.turns || ours < 0 || theirs < 0 || world.sides[0].needSwitch || world.sides[1].needSwitch) return out;
     auto wants = [&](Choice c, const std::string& action) {
         if (action == "switch") return c.isSwitch();
@@ -1049,7 +1178,8 @@ void BattleView::fillHidden(Side& side, const SideView& view, const SetPredictor
         m.terastallized = seen.terastallized;
         m.timesHit = static_cast<uint8_t>(std::min(seen.timesHit, 6));
         m.stellarUsed = seen.stellarUsed;
-        m.abilityUsed = seen.abilityUsed || (seen.revealed && (m.ability == Ability::dauntlessshield || m.ability == Ability::intrepidsword));
+        if (seen.revealed) copyMemory(m, seen);
+        m.abilityUsed = m.abilityUsed || seen.abilityUsed || (seen.revealed && (m.ability == Ability::dauntlessshield || m.ability == Ability::intrepidsword));
         for (MoveSlot& x : m.moves) {
             if (x.id < 0) continue;
             auto used = seen.ppUsed.find(dex_.move(x.id).id);
@@ -1066,10 +1196,19 @@ void BattleView::fillHidden(Side& side, const SideView& view, const SetPredictor
             m.ownAbility = m.ability;
             m.ability = abilityFromId(seen.tempAbility);
         }
+        if (m.ability == Ability::truant) m.stage = isActive && seen.loafs;
+        else if (m.ownAbility == Ability::truant) m.stage = 0;
         side.mons[slot] = m;
         if (isActive && !preview()) side.active = static_cast<int8_t>(slot);
         slot++;
     }
+}
+
+// What the log says about a Pokemon and its abilities that work in stages.
+void BattleView::copyMemory(Mon& mon, const SeenMon& seen) const {
+    mon.gender = seen.gender;
+    mon.stage = mon.ability == Ability::truant ? seen.loafs : seen.stage;
+    if (const ItemData* last = dex_.item(seen.lastItem)) { mon.lastItem = last->code; mon.lastBerry = last->berry; }
 }
 
 // Moves are remembered by name; translate them into this world's slots.
@@ -1085,8 +1224,9 @@ void BattleView::nameSlots(Side& side, const SideView& view) const {
         if (id == view.encoreMove) side.encoreMove = static_cast<int8_t>(i);
         if (id == view.disabledMove) side.disabledMove = static_cast<int8_t>(i);
     }
-    if (mon.item == Item::choiceband || mon.item == Item::choicescarf || mon.item == Item::choicespecs) side.choiceLock = side.lastMove;
+    if (mon.item == Item::choiceband || mon.item == Item::choicescarf || mon.item == Item::choicespecs || mon.ability == Ability::gorillatactics) side.choiceLock = side.lastMove;
     if (mon.ability != Ability::unburden) side.remove(Vol::Unburden);
+    if (mon.ability != Ability::cudchew || side.cudBerry == Item::Other) { side.cudBerry = Item::None; side.cudTurns = 0; }
     if (side.has(Vol::Encore) && side.encoreMove < 0) side.remove(Vol::Encore);
     if ((side.has(Vol::LockedMove) || side.has(Vol::Charging)) && side.lastMove < 0) { side.remove(Vol::LockedMove); side.remove(Vol::Charging); }
     if (side.has(Vol::Substitute)) side.subHp = std::max<int16_t>(1, mon.maxhp / 4);
@@ -1135,7 +1275,9 @@ void BattleView::setField(State& s) const {
 State BattleView::sampleWorld(const SetPredictor& sets, Rng& rng) const {
     State s;
     const SideView& mine = sides_[me_];
-    const SideView& theirs = sides_[1 - me_];
+    // It may be a disguised Zoroark, so in some of the worlds it is.
+    const bool masked = studied_ && mask_.possible && !mask_.other.mons.empty() && rng.unit() < mask_.chance;
+    const SideView& theirs = masked ? mask_.other : sides_[1 - me_];
     const auto& team = request_["side"]["pokemon"].items();
 
     // --- Our side: known exactly ---
@@ -1226,13 +1368,17 @@ State BattleView::disguise(const State& world, const SetPredictor& sets, Rng& rn
         mon.timesHit = real.timesHit;
         mon.stellarUsed = real.stellarUsed;
         mon.abilityUsed = real.abilityUsed;
+        mon.stage = real.stage;
+        mon.gender = real.gender;
+        mon.lastItem = real.lastItem;
+        mon.lastBerry = real.lastBerry;
         mon.types[0] = real.types[0];
         mon.types[1] = real.types[1];
     }
     Side& side = out.sides[0];
     if (side.active >= 0) {
         const Item item = side.mon().item;
-        side.choiceLock = item == Item::choiceband || item == Item::choicescarf || item == Item::choicespecs ? side.lastMove : int8_t{-1};
+        side.choiceLock = item == Item::choiceband || item == Item::choicescarf || item == Item::choicespecs || side.mon().ability == Ability::gorillatactics ? side.lastMove : int8_t{-1};
     }
     return out;
 }

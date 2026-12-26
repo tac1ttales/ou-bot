@@ -51,6 +51,9 @@ struct Node {
     Node() { for (auto& side : stats) side.fill(-1); }
 };
 
+// Whether judging with these weights needs a GamePlan.
+bool looksAhead(const Weights& w) { return w.usesPlan() || w.usesStyles(); }
+
 class Tree {
 public:
     // theirs: positions that only differ in the opponent's hidden sets.
@@ -71,8 +74,8 @@ public:
                 for (const ChoiceVector& x : describeChoices(sim_, world, 1, choices)) danger = std::max<double>(danger, x[CF_leavesDanger]);
                 bold_.back() = std::min(0.5, options.theirBold * (danger >= 1 ? 2.5 : 0.5));
             }
-            if (options.judgeFor) judges_.push_back(options.judgeFor(world));
-            else if (weights_.usesPlan() || (options.team && (options.team->ours.usesPlan() || options.team->theirs.usesPlan()))) plans_.emplace_back(sim.dex(), world, options.planPriority, weights_.usesSacrifices());
+            if (options.judgeFor) judges_.push_back(options.judgeFor(world, options.team));
+            else if (looksAhead(weights_) || (options.team && (looksAhead(options.team->ours) || looksAhead(options.team->theirs)))) plans_.emplace_back(sim.dex(), world, options.planPriority, weights_.usesSacrifices(), options.planFields);
         }
         // Mixed once here, so that judging a position takes no longer than before.
         if (options.lateWeights && !options.team)
@@ -80,6 +83,7 @@ public:
                 Weights& mixed = byAlive_.emplace_back(weights_);
                 for (size_t i = 0; i < kWeights; i++) mixed.points[i] += lateShare(alive) * (options.lateWeights->points[i] - weights_.points[i]);
                 if (!weights_.usesPlan()) mixed.dropPlan();
+                if (!weights_.usesStyles()) mixed.dropStyles();
             }
         if (options.disguise) for (int i = 0; i < std::min(options.disguises, kMaxVersions - 1); i++) disguises_.push_back(options.disguise(theirs[0], rng).sides[0]);
         // The real team is tried more often than the opponent would expect it, because only those

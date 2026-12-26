@@ -13,10 +13,10 @@ find_package(Threads REQUIRED)
 
 add_library(oubot_core STATIC
   src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp
-  src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/search.cpp src/mastery.cpp src/lessons.cpp src/pace.cpp src/settings.cpp
-  src/set_predictor.cpp src/damage_clues.cpp src/outcome_clues.cpp src/playstyle.cpp src/synergy.cpp src/frameworks.cpp src/human_model.cpp src/reply_model.cpp src/habit_model.cpp src/expectation.cpp src/replay_reader.cpp src/battle_view.cpp src/surprises.cpp src/bots.cpp src/teams.cpp
-  src/connection.cpp src/websocket.cpp src/login.cpp src/account.cpp src/battle_room.cpp src/click_delay.cpp
-  src/client.cpp src/game_data.cpp src/running_games.cpp src/opponent_memory.cpp
+  src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/style_facts.cpp src/search.cpp src/fog.cpp src/mastery.cpp src/lessons.cpp src/luck.cpp src/circles.cpp src/pace.cpp src/settings.cpp
+  src/set_predictor.cpp src/damage_clues.cpp src/outcome_clues.cpp src/playstyle.cpp src/synergy.cpp src/themes.cpp src/frameworks.cpp src/human_model.cpp src/reply_model.cpp src/habit_model.cpp src/expectation.cpp src/replay_reader.cpp src/battle_view.cpp src/surprises.cpp src/disguise.cpp src/bots.cpp src/teams.cpp src/legal.cpp
+  src/connection.cpp src/websocket.cpp src/login.cpp src/account.cpp src/battle_room.cpp src/click_delay.cpp src/live_settings.cpp
+  src/client.cpp src/watcher.cpp src/ladder_stats.cpp src/process.cpp src/versions.cpp src/exam.cpp src/manager.cpp src/game_data.cpp src/running_games.cpp src/opponent_memory.cpp
   src/play_reader.cpp src/skill.cpp
   src/log_reader.cpp src/advisor.cpp)
 target_include_directories(oubot_core PUBLIC include)
@@ -56,12 +56,18 @@ add_executable(nettool src/network_main.cpp)
 target_link_libraries(nettool PRIVATE meta_core)
 
 enable_testing()
-foreach(name damage damage_clues surprises simulator game_plan champions battle_room memory skill secrets advisor guesses frameworks running_games)
+foreach(name damage damage_clues surprises disguise simulator game_plan style_facts champions battle_room memory skill secrets advisor guesses frameworks running_games watcher)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE oubot_core)
   add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
 endforeach()
 add_test(NAME champions_damage COMMAND test_damage ${CMAKE_SOURCE_DIR} gen9championsou)
+add_executable(test_ladder_stats tests/test_ladder_stats.cpp)
+target_link_libraries(test_ladder_stats PRIVATE oubot_core)
+add_test(NAME ladder_stats COMMAND test_ladder_stats)
+add_executable(test_manager tests/test_manager.cpp)
+target_link_libraries(test_manager PRIVATE oubot_core)
+add_test(NAME manager COMMAND test_manager)
 add_executable(test_rules tests/test_rules.cpp)
 target_link_libraries(test_rules PRIVATE oubot_core)
 add_test(NAME rules COMMAND test_rules ${CMAKE_SOURCE_DIR}/tests/rules_fixture.txt)
@@ -74,6 +80,12 @@ add_test(NAME pool COMMAND test_pool ${CMAKE_SOURCE_DIR})
 add_executable(test_synergy tests/test_synergy.cpp)
 target_link_libraries(test_synergy PRIVATE meta_core)
 add_test(NAME synergy COMMAND test_synergy ${CMAKE_SOURCE_DIR})
+add_executable(test_legal tests/test_legal.cpp)
+target_link_libraries(test_legal PRIVATE meta_core)
+add_test(NAME legal COMMAND test_legal ${CMAKE_SOURCE_DIR})
+add_executable(test_themes tests/test_themes.cpp)
+target_link_libraries(test_themes PRIVATE meta_core)
+add_test(NAME themes COMMAND test_themes ${CMAKE_SOURCE_DIR})
 add_executable(test_replays tests/test_replays.cpp)
 target_link_libraries(test_replays PRIVATE meta_core)
 add_test(NAME replays COMMAND test_replays ${CMAKE_SOURCE_DIR})
@@ -83,9 +95,15 @@ add_test(NAME trainer COMMAND test_trainer ${CMAKE_SOURCE_DIR})
 add_executable(test_pace tests/test_pace.cpp)
 target_link_libraries(test_pace PRIVATE oubot_core)
 add_test(NAME pace COMMAND test_pace ${CMAKE_SOURCE_DIR})
+add_executable(test_live_settings tests/test_live_settings.cpp)
+target_link_libraries(test_live_settings PRIVATE oubot_core)
+add_test(NAME live_settings COMMAND test_live_settings)
 add_executable(test_click_delay tests/test_click_delay.cpp)
 target_link_libraries(test_click_delay PRIVATE oubot_core)
 add_test(NAME click_delay COMMAND test_click_delay ${CMAKE_SOURCE_DIR})
+add_executable(test_luck tests/test_luck.cpp)
+target_link_libraries(test_luck PRIVATE oubot_core)
+add_test(NAME luck COMMAND test_luck ${CMAKE_SOURCE_DIR})
 add_executable(test_mastery tests/test_mastery.cpp)
 target_link_libraries(test_mastery PRIVATE oubot_core)
 add_test(NAME mastery COMMAND test_mastery ${CMAKE_SOURCE_DIR})
@@ -96,14 +114,16 @@ add_executable(test_network tests/test_network.cpp)
 target_link_libraries(test_network PRIVATE meta_core)
 add_test(NAME network COMMAND test_network ${CMAKE_SOURCE_DIR})
 # The same turns as in the real Pokemon Showdown. It has loaded dice, so it compiles its own copy of the simulator.
-add_executable(test_turns tests/test_turns.cpp src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp src/set_predictor.cpp src/playstyle.cpp)
+add_executable(test_turns tests/test_turns.cpp src/json.cpp src/dex.cpp src/damage.cpp src/simulator.cpp src/legal.cpp src/set_predictor.cpp src/playstyle.cpp)
 target_include_directories(test_turns PRIVATE include)
 target_compile_definitions(test_turns PRIVATE OUBOT_FIXED_DICE)
 add_test(NAME turns COMMAND test_turns ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/turns.jsonl 100)
 # The same for everything about touching the ground: Roost, Levitate, Air Balloon, Gravity and so on (scripts/ground_cases.js).
 add_test(NAME ground_turns COMMAND test_turns ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/ground_turns.jsonl 100)
+add_test(NAME ability_turns COMMAND test_turns ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/ability_turns.jsonl 100)
 # The bot reads real battle messages, and must know the true position afterwards.
 add_executable(test_views tests/test_views.cpp)
 target_link_libraries(test_views PRIVATE oubot_core)
 add_test(NAME views COMMAND test_views ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/views.jsonl 99)
 add_test(NAME ground_views COMMAND test_views ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/ground_views.jsonl 100)
+add_test(NAME ability_views COMMAND test_views ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests/ability_views.jsonl 100)

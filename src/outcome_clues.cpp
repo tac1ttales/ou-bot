@@ -72,8 +72,9 @@ OutcomeClue::Expected OutcomeClue::expect(const Simulator& sim, const FullSet& g
         sim.performMove(s, user, move, movedLast, rng);
         if (s.sides[static_cast<size_t>(user)].active != us || s.sides[static_cast<size_t>(1 - user)].active != them) { plays++; continue; }
         const Outcome o = outcomeOf(start, s, user, data.drain > 0);
-        // It lived, or it didn't, and that is what the damage clues are about.
-        if (o.targetFainted != seen.targetFainted || o.userFainted != seen.userFainted) continue;
+        // It lived, or it didn't, and that is what the damage clues are about. But a knockout that did no damage at all is a surprise.
+        const bool noKnockout = o.targetFainted && !seen.targetFainted && !seen.damaged;
+        if ((o.targetFainted != seen.targetFainted && !noKnockout) || o.userFainted != seen.userFainted) continue;
         plays++;
         same += o == seen;
         affected += o.affectsTarget();

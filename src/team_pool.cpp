@@ -23,6 +23,7 @@ constexpr size_t kMostShared = 3;       // Pokemon that two teams of the pool ma
 constexpr size_t kMostWithOne = 4;      // teams of the pool that may have the same Pokemon
 constexpr double kProof = 2;            // how sure we must be that a change helps, in standard errors
 constexpr double kTooFarBehind = 0.08;  // a team this much weaker than the best one leaves
+constexpr double kHelperUsage = 0.003;  // for a theme, only take Pokemon that at least 0.3% of teams use
 constexpr size_t kFewestTeams = 6;      // but this many always stay, because fewer are easy to predict
 constexpr size_t kMostVariants = 3;     // per team
 constexpr double kRealDoubt = 100;      // real games before we believe half of what they say
@@ -32,6 +33,10 @@ constexpr double kNewSets = 0.3;        // share of changes that make up a set n
 constexpr int kVersionsEvery = 4;       // rounds: one in four looks for new versions of a team, starting with the second
 constexpr size_t kVersionsTried = 12;   // sets to try in such a round
 constexpr size_t kVersionsExamined = 3; // how many of them take the exam
+
+// For replacing one Pokemon of a team, or its set.
+constexpr size_t kFixesTried = 24;
+constexpr size_t kFixesKept = 3;
 
 // For inventing original teams.
 constexpr int kInventEvery = 4;         // rounds; the others improve the pool
@@ -199,11 +204,58 @@ public:
         if (!pool_.empty() && pool_.size() < kFewestTeams) start();
         for (int round = 1; !stopped() && (!o_.rounds || round <= o_.rounds); round++) {
             countRealGames(sim_.dex(), o_.games, pool_);
-            const bool versions = o_.onlyVersions || (!o_.onlyInvent && !o_.playstyle && round % kVersionsEvery == 2);
-            const bool done = versions ? addVersions(round) : o_.onlyInvent || o_.playstyle || round % kInventEvery == 0 ? invent(round) : tryChanges(round);
+            const bool versions = o_.onlyVersions || (!o_.onlyInvent && !hasAim() && round % kVersionsEvery == 2);
+            const bool done = versions ? addVersions(round) : o_.onlyInvent || hasAim() || round % kInventEvery == 0 ? invent(round) : tryChanges(round);
             if (done) cleanUp();
             if (!pool_.empty()) savePool(o_.folder, pool_, field_, sim_.dex(), meta_);
         }
+    }
+
+    // Tries other sets and other Pokemon in one place of a team. Half of the first ones keep the Pokemon.
+    std::vector<Fix> fix(const Team& team, int slot) {
+        const std::vector<int> members = membersOf(team, "our own team");
+        builder_->learnNewSets();
+        const size_t place = static_cast<size_t>(slot);
+        struct Try { Team sets; bool samePokemon; double wins = 0; };
+        std::vector<Try> tries;
+        std::set<std::string> known{packTeam(sim_.dex(), team)};
+        std::array<size_t, 2> found{};
+        for (int attempt = 0; attempt < 2000 && tries.size() < kFixesTried; attempt++) {
+            std::vector<int> other = members;
+            if (rng_.unit() < kNewSets) {
+                const FullSet before = team[place], after = newSet(before);
+                if (sim_.dex().rules().max_same_item && before.item != after.item) continue;     // could break the item clause
+                other[place] = meta_.candidateFor(sim_.dex(), after, "our own idea");
+                builder_->learnNewSets();
+            } else {
+                other = builder_->change(members, {}, rng_, slot);
+            }
+            const Team sets = setsOf(other);
+            const bool same = sets[place].species == team[place].species;
+            if (found[same] >= kFixesTried / 2 || !meshes(other) || !known.insert(packTeam(sim_.dex(), sets)).second) continue;
+            found[same]++;
+            tries.push_back({sets, same});
+        }
+        say("Trying " + std::to_string(found[1]) + " other sets and " + std::to_string(found[0]) + " other Pokemon...");
+        const auto battles = [&](int games, const std::vector<const SampleTeam*>& field) {
+            std::vector<Team> teams{team};
+            for (const Try& t : tries) teams.push_back(t.sets);
+            return play(teams, games, field);
+        };
+        for (int games = o_.practiceGames; tries.size() > kFixesKept; games *= 2) {
+            const std::vector<double> wins = battles(games, practiceField_);
+            if (stopped()) return {};
+            for (size_t i = 0; i < tries.size(); i++) tries[i].wins += wins[i + 1];
+            std::stable_sort(tries.begin(), tries.end(), [](const Try& a, const Try& b) { return a.wins > b.wins; });
+            tries.resize(std::max(kFixesKept, tries.size() / 2));
+        }
+        // New battles, because the best of many was also lucky.
+        const std::vector<double> wins = battles(o_.examGames, examField_);
+        if (stopped()) return {};
+        std::vector<Fix> out;
+        for (size_t i = 0; i < tries.size(); i++) out.push_back({tries[i].sets, tries[i].samePokemon, difference(team, tries[i].sets), o_.examGames, wins[i + 1], wins[0]});
+        std::stable_sort(out.begin(), out.end(), [](const Fix& a, const Fix& b) { return a.wins > b.wins; });
+        return out;
     }
 
 private:
@@ -427,33 +479,73 @@ private:
         return most;
     }
 
-    // With --playstyle: the pool's own team of that style, whose place a new one would take. -1 = none.
+    // With --playstyle or --theme, a round looks for teams of that kind only.
+    bool hasAim() const { return o_.playstyle || o_.theme; }
+    std::string aimName() const { return o_.playstyle ? playstyleName(*o_.playstyle) : themeName(*o_.theme); }
+    std::string aimId() const { return o_.playstyle ? playstyleId(*o_.playstyle) : themeId(*o_.theme); }
+    // How close a team is to the aim, from 0 to 1.
+    double towardsAim(const Team& team) const {
+        return o_.playstyle ? playstyleOf(sim_.dex(), team) == *o_.playstyle : themeProgress(sim_.dex(), *o_.theme, team);
+    }
+
+    // The pool's own team of that kind, whose place a new one would take. -1 = none.
     int sameStyle() const {
-        for (size_t i = 0; o_.playstyle && i < pool_.size(); i++) if (playstyleOf(sim_.dex(), pool_[i].sets) == *o_.playstyle) return static_cast<int>(i);
+        for (size_t i = 0; hasAim() && i < pool_.size(); i++) if (towardsAim(pool_[i].sets) >= 1) return static_cast<int>(i);
         return -1;
+    }
+
+    // Hardly any team has three Pokemon with Regenerator by chance. So swap in sets that bring the team
+    // closer to the theme, one at a time, until it is there. The caller checks whether it got there.
+    std::vector<int> steered(std::vector<int> members) {
+        double before = towardsAim(setsOf(members));
+        const std::vector<Candidate>& all = meta_.candidates();
+        if (helpers_.empty())
+            for (size_t c = 0; c < all.size(); c++) {
+                // Six copies of a helpful set are closer to the theme than nobody. The duplicate only exists for this question.
+                const PokemonStats* stats = meta_.find(all[c].usageId);
+                if (stats && stats->weight >= kHelperUsage && themeProgress(sim_.dex(), *o_.theme, Team(6, all[c].set)) > 0) helpers_.push_back(static_cast<int>(c));
+            }
+        for (int attempt = 0; !helpers_.empty() && before < 1 && attempt < 200; attempt++) {
+            const std::vector<int> next = builder_->change(members, helpers_, rng_);
+            const double now = towardsAim(setsOf(next));
+            if (now > before) { members = next; before = now; }
+        }
+        return members;
     }
 
     // Looks for a strong team that nobody has thought of. Changing a good team step by step rarely
     // gets there, because the first steps away from it lose. So original teams grow up among
     // themselves: many start around unusual Pokemon, the best ones have changed copies, and only
     // the best team after several generations is compared with the pool.
-    // With --playstyle it does the same for teams of one playstyle, original or not.
+    // With --playstyle or --theme it does the same for teams of one kind. Those need not be original, unless
+    // --invent yes asks for that too.
     bool invent(int round) {
         struct Idea { std::vector<int> members; double wins = 0; int games = 0; double rate() const { return games ? wins / games : 0; } };
         std::vector<Idea> ideas;
+        const bool original = !hasAim() || o_.onlyInvent;
         const auto wanted = [&](const std::vector<int>& members) {
             Entrant place;
             place.members = members;
             place.rival = sameStyle();
             if (!meshes(members) || !findPlace(place)) return false;
-            return o_.playstyle ? playstyleOf(sim_.dex(), setsOf(members)) == *o_.playstyle : mostKnown(setsOf(members)) <= kMostKnown;
+            const Team team = setsOf(members);
+            return (!hasAim() || towardsAim(team) >= 1) && (!original || mostKnown(team) <= kMostKnown);
         };
-        const Style style = o_.playstyle ? Style::Strong : Style::Wacky;
+        const Style style = original ? Style::Wacky : Style::Strong;
         for (const std::vector<int>& members : inventions_) if (wanted(members)) ideas.push_back({members});      // go on where we stopped
         const auto isNew = [&](const std::vector<int>& members) { return std::none_of(ideas.begin(), ideas.end(), [&](const Idea& i) { return i.members == members; }); };
+        // Good players have built teams around the same theme, so half of the first ideas are theirs.
+        if (o_.theme && !original) {
+            for (const SampleTeam* known : practiceField_)
+                if (ideas.size() < kIdeas / 2 && towardsAim(known->pokemon) >= 1)
+                    if (const std::vector<int> members = membersOf(known->pokemon, "a good player's team"); wanted(members) && isNew(members)) ideas.push_back({members});
+            builder_->learnNewSets();
+        }
         for (int attempt = 0; attempt < 16 && ideas.size() < kIdeas; attempt++)
-            for (const BuiltTeam& t : builder_->build(style, static_cast<int>(kIdeas), rng_.next()))
-                if (ideas.size() < kIdeas && wanted(t.members) && isNew(t.members)) ideas.push_back({t.members});
+            for (const BuiltTeam& t : builder_->build(style, static_cast<int>(kIdeas), rng_.next())) {
+                const std::vector<int> members = o_.theme ? steered(t.members) : t.members;
+                if (ideas.size() < kIdeas && wanted(members) && isNew(members)) ideas.push_back({members});
+            }
 
         for (int generation = 1; !ideas.empty(); generation++) {
             std::vector<Team> teams;
@@ -476,15 +568,21 @@ private:
         if (ideas.empty()) { say("Round " + std::to_string(round) + ": found no team."); return true; }
         inventions_.clear();
         for (const Idea& i : ideas) inventions_.push_back(i.members);
-        if (!o_.playstyle) saveInventions();
+        if (!hasAim()) saveInventions();
+        // The best team of its kind is worth a look even when it doesn't get into the pool.
+        else {
+            std::filesystem::create_directories(o_.folder + "/ideas");
+            for (size_t i = 0; i < std::min<size_t>(2, ideas.size()); i++)
+                std::ofstream(o_.folder + "/ideas/" + aimId() + (original ? "_original_" : "_") + std::to_string(i + 1) + ".txt") << exportTeam(sim_.dex(), meta_, setsOf(ideas[i].members));
+        }
 
         Entrant best;
         best.members = ideas[0].members;
-        best.origin = o_.playstyle ? "a " + std::string(playstyleName(*o_.playstyle)) + " team of our own" : "our own idea";
+        best.origin = hasAim() ? std::string(original ? "our own idea" : "our own team") + " for " + aimName() : "our own idea";
         const Team sets = setsOf(best.members);
         std::string names;
         for (const FullSet& set : sets) names += (names.empty() ? "" : ", ") + sim_.dex().species(sim_.dex().speciesIndex(set.species)).name;
-        say((o_.playstyle ? "Best " + std::string(playstyleName(*o_.playstyle)) + " team: " : std::string("Best original team: ")) + names + ". It shares at most " + std::to_string(mostKnown(sets)) + " Pokemon with any team we know.");
+        say((hasAim() ? std::string(original ? "Best original team" : "Best team") + " for " + aimName() + ": " : std::string("Best original team: ")) + names + ". It shares at most " + std::to_string(mostKnown(sets)) + " Pokemon with any team we know.");
         best.rival = sameStyle();
         best.mayJoin = findPlace(best);
         if (best.rival < 0) best.rival = weakest();
@@ -654,9 +752,11 @@ private:
     std::unique_ptr<TeamBuilder> builder_;
     std::vector<const SampleTeam*> practiceField_, examField_;
     std::vector<std::vector<int>> inventions_;      // original teams, best first
+    std::vector<int> helpers_;                      // sets that bring a team closer to --theme
     std::string field_;
 };
 
 }  // namespace
 
 void growPool(const Simulator& sim, const GrowOptions& options) { Grower(sim, options).run(); }
+std::vector<Fix> findFixes(const Simulator& sim, const GrowOptions& options, const Team& team, int slot) { return Grower(sim, options).fix(team, slot); }

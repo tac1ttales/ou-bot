@@ -42,3 +42,11 @@ teams/advisor/
 # Test program built in the root folder
 /test_rules
 build*/
+
+# What "oubot run" keeps
+/run/
+/report.txt
+
+# Learned from battles whose collection states no license. docs/predicting-opponents.md says how to make your own
+/data/human/*/reply_model.txt
+/data/human/*/habit_model.txt

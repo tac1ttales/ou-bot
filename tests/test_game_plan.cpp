@@ -215,6 +215,21 @@ int main(int argc, char** argv) {
         CHECK(only == Weights());
     }
 
+    // Weather and terrain that somebody can bring: the same as a new plan made afterwards.
+    State dry = open;
+    dry.sides[0].mons[1] = buildMon(dex, makeSet("pelipper", "drizzle", "damprock", "modest", {0, 0, 4, 252, 0, 252}, {"hurricane", "surf", "uturn", "roost"}));
+    dry.sides[0].mons[0] = buildMon(dex, makeSet("barraskewda", "swiftswim", "choiceband", "adamant", {0, 252, 0, 0, 4, 252}, {"liquidation", "flipturn", "closecombat", "aquajet"}));
+    dry.sides[1].mons[1] = buildMon(dex, makeSet("rillaboom", "grassysurge", "choiceband", "adamant", {0, 252, 0, 0, 4, 252}, {"grassyglide", "woodhammer", "uturn", "knockoff"}));
+    const GamePlan dryPlan(dex, dry), onlyNow(dex, dry, true, true, false);
+    State wet = dry, grass = dry;
+    wet.weather = Weather::Rain;
+    grass.terrain = Terrain::Grassy;
+    for (const State* x : {&wet, &grass}) {
+        CHECK(std::abs(dryPlan.look(*x)[0].duels - GamePlan(dex, *x).look(*x)[0].duels) < 1e-6);
+        const auto ready = dryPlan.look(*x), late = onlyNow.look(*x);
+        CHECK(std::abs(ready[0].duels - late[0].duels) + std::abs(ready[1].duels - late[1].duels) > 1e-4);
+    }
+
     // Weights without a plan judge exactly as before.
     Weights weights;
     CHECK(!weights.usesPlan());

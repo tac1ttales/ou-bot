@@ -46,7 +46,7 @@ inline State readState(const Dex& dex, const Json& j, const Json& sets, std::set
             full.ability = m["ability"].asString();
             full.nature = set["nature"].asString();
             full.tera = typeFromName(m["tera"].asString());
-            for (size_t k = 0; k < 6; k++) full.evs[k] = set["evs"][k].asInt();
+            for (size_t k = 0; k < 6; k++) { full.evs[k] = set["evs"][k].asInt(); full.ivs[k] = set["ivs"][k].asInt(31); }
             for (const Json& move : set["moves"].items()) full.moves.push_back(move.asString());
             Mon& mon = out.mons[i];
             mon = buildMon(dex, full);
@@ -62,6 +62,10 @@ inline State readState(const Dex& dex, const Json& j, const Json& sets, std::set
             mon.timesHit = static_cast<uint8_t>(m["timesHit"].asInt());
             if (m["ownAbility"].asString() != m["ability"].asString()) mon.ownAbility = abilityFromId(m["ownAbility"].asString());
             mon.abilityUsed = m["abilityUsed"].asBool();
+            mon.stage = static_cast<uint8_t>(m["stage"].asInt());
+            const std::string& gender = m["gender"].asString();
+            mon.gender = gender == "M" ? 1 : gender == "F" ? 2 : 3;
+            if (const ItemData* last = dex.item(m["lastItem"].asString())) { mon.lastItem = last->code; mon.lastBerry = last->berry; }
             for (size_t k = 0; k < 4; k++) mon.moves[k].pp = static_cast<int8_t>(m["pp"][k].asInt());
         }
         for (size_t k = 0; k < kBoosts; k++) out.boosts[k] = static_cast<int8_t>(in["boosts"][k].asInt());
@@ -79,6 +83,8 @@ inline State readState(const Dex& dex, const Json& j, const Json& sets, std::set
         READ(paradoxStat); READ(protectStreak); READ(turnsActive); READ(actions); READ(fallen); READ(sameMoves); READ(stealthRock); READ(spikes); READ(toxicSpikes); READ(stickyWeb);
         READ(reflect); READ(lightScreen); READ(auroraVeil); READ(tailwind); READ(safeguard); READ(mist); READ(futureTurns); READ(futureSource); READ(wishTurns); READ(wishHp);
 #undef READ
+        out.usedItem = in["usedItem"].asBool();
+        if (const ItemData* cud = dex.item(in["cudBerry"].asString())) { out.cudBerry = cud->code; out.cudTurns = static_cast<uint8_t>(num("cudTurns")); }
         out.lastMoveFailed = in["lastMoveFailed"].asBool();
         out.healingWish = in["healingWish"].asBool();
         out.gimmickUsed = in["teraUsed"].asBool();

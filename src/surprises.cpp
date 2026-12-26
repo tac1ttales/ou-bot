@@ -91,19 +91,21 @@ void BattleView::followMove(const std::vector<std::string>& p) {
 void BattleView::startResidual() {
     if (residual_ || me_ < 0) return;
     residual_ = true;
-    healedFull_ = false;
+    healedFull_ = statusHurt_ = restHealed_ = false;
     const SideView& theirs = sides_[1 - me_];
     healBlocked_ = theirs.live.has(Vol::HealBlock);        // it may end before the turn does
     restMon_ = theirs.active;
-    if (restMon_ >= 0) restHp_ = theirs.mons[restMon_].hp;
+    if (restMon_ >= 0) { restHp_ = theirs.mons[restMon_].hp; restStatus_ = theirs.mons[restMon_].status; }
 }
 
 void BattleView::quietItems() {
     if (!residual_) return;
     residual_ = false;
+    quietAbilities();
     SideView& theirs = sides_[1 - me_];
     if (restMon_ < 0 || restMon_ != theirs.active || !theirs.mons[restMon_].tempSpecies.empty()) return;
     SeenMon& mon = theirs.mons[restMon_];
+    if (mask_.possible && mask_.before.seen.item == "leftovers" && mon.seen.item == "leftovers" && !mon.fainted && !restHealed_ && restHp_ > 0 && restHp_ < 1 && !healedFull_ && !healBlocked_) mask_.quietItem = true;
     const int species = dex_.speciesIndex(mon.seen.species);
     if (mon.fainted || restHp_ <= 0 || !mon.seen.item.empty() || mon.seen.itemGone || species < 0 || contains(dex_.species(species).abilities, "klutz")) return;
     auto isNot = [&](std::initializer_list<const char*> items) { for (const char* item : items) mon.seen.notItems.insert(item); };
@@ -118,6 +120,20 @@ void BattleView::quietItems() {
     if (mon.hp < 0.24) isNot({"figyberry", "aguavberry", "iapapaberry", "magoberry", "wikiberry", "liechiberry", "salacberry", "petayaberry", "ganlonberry", "apicotberry", "lansatberry", "starfberry"});
 }
 
+// Poison and burns hurt at the end of every turn. When nothing happens, the ability is the reason.
+void BattleView::quietAbilities() {
+    SideView& theirs = sides_[1 - me_];
+    if (restMon_ < 0 || restMon_ != theirs.active || statusHurt_ || !ownAbilityWorks(1 - me_)) return;
+    SeenMon& mon = theirs.mons[restMon_];
+    if (mon.fainted || restHp_ <= 0 || mon.status != restStatus_ || !mon.seen.ability.empty()) return;
+    const bool poisoned = mon.status == Status::Poison || mon.status == Status::Toxic;
+    const int species = dex_.speciesIndex(mon.seen.species);
+    if (species < 0 || (!poisoned && mon.status != Status::Burn)) return;
+    const auto& can = dex_.species(species).abilities;
+    if (contains(can, "magicguard")) mon.seen.ability = "magicguard";
+    else if (poisoned && contains(can, "poisonheal") && mon.hp >= 1) mon.seen.ability = "poisonheal";     // at full HP it heals without a message
+}
+
 // --- Looking for reasons ---
 
 void BattleView::studyClues(const SetPredictor& sets, Rng& rng, Study what) {
@@ -127,13 +143,13 @@ void BattleView::studyClues(const SetPredictor& sets, Rng& rng, Study what) {
         mon.likelySets.clear();
         mon.likelyOdd.clear();
         if (!what.surprises) mon.seen.notItems.clear();
-        const bool clues = (what.damage && !mon.clues.empty()) || (what.surprises && !mon.outcomes.empty());
-        if (clues && !mon.fainted) study(mon, sets, rng, what);
+        if (hasClues(mon, what)) study(mon, sets, rng, what);
     }
+    studyMask(sets, rng, what);
     studied_ = true;
 }
 
-void BattleView::study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study what) {
+double BattleView::study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study what) {
     Simulator sim(dex_);
     sim.neverMisses = true;             // the messages say when a move misses, and then there is no clue
     struct Guess { FullSet set; double fit, damageFit; };
@@ -178,7 +194,7 @@ void BattleView::study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study w
             return ideas.emplace_back(guesses[base].set);
         };
         if (mon.seen.item.empty() && !mon.seen.itemGone) {
-            for (const ItemData& item : dex_.items()) if (mon.seen.mayHold(item)) idea().item = item.id;
+            for (const ItemData& item : dex_.items()) if (!item.absent && mon.seen.mayHold(item)) idea().item = item.id;
             idea().item.clear();
         }
         const int species = dex_.speciesIndex(mon.seen.species);
@@ -195,7 +211,8 @@ void BattleView::study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study w
         mon.likelySets.push_back(guesses[at].set);
         mon.likelyOdd.push_back(what.surprises ? oddMoves(mon, guesses[at].set, sim, what) : OddMoves{});
     }
-    if (!what.surprises) return;
+    const double explains = total / static_cast<double>(usual);
+    if (!what.surprises) return explains;
 
     // Tell a person about the last turn.
     for (size_t i = outcomes; i-- > 0;) {
@@ -217,6 +234,7 @@ void BattleView::study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study w
         else continue;
         break;          // one is enough
     }
+    return explains;
 }
 
 // If their set really is this one, then something that we don't know about keeps our moves from working,

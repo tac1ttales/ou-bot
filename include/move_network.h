@@ -16,8 +16,8 @@
 #include "search.h"
 #include "settings.h"
 
-constexpr int kPositionFacts = 5;
-constexpr int kMoveInputs = 2 * kChoiceFeatures + kPositionFacts, kMoveHidden = 32;
+constexpr int kPositionFacts = 11, kChoiceExtras = 3;
+constexpr int kMoveInputs = 2 * kChoiceFeatures + kPositionFacts + kChoiceExtras, kMoveHidden = 32;
 
 // One position, seen from the side that has to choose.
 struct MoveQuestion {

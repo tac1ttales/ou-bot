@@ -7,7 +7,7 @@ each one belongs to, who decides when two disagree, and how a new one is allowed
 
 | Step | Question | Decided by | Features that take part |
 | --- | --- | --- | --- |
-| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, frameworks, damage clues, surprises |
+| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, frameworks, damage clues, surprises, disguises |
 | 2. Their play | What will they choose? | `Expectation`, `SearchOptions::expected`, `guide` | prediction of this player, human move model, opponent profile |
 | 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
 | 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |
@@ -28,8 +28,8 @@ Information only flows down this table. A later step never changes an earlier on
    the weights. A plan or anything else that changes what a position is worth has two options:
    become a weight in `evaluation.h`, so that training finds its size next to all the others, or an
    input of the network. A fixed bonus on top would count the same thing twice.
-5. **Mastered teams** add points on top of the general weights, only with a practiced team, and are off
-   while the network judges. Lessons from losses correct those points and nothing else.
+5. **Mastered teams** add points on top of the general weights, only with a practiced team. While the
+   network judges, it corrects them like it corrects the weights. Lessons from losses correct those points and nothing else.
 6. **The search beats the wishes.** Varied play and other wishes can only choose between
    moves whose win chance is within 2 points of the best. All wishes together are limited to 2
    points (`kMostNudge`), so they can cancel out but never pile up.
@@ -48,7 +48,10 @@ Information only flows down this table. A later step never changes an earlier on
 | Predicting what this opponent does now | `--reply` | 0 (off) | better choices against what people really did, but no gain against bots. A ladder trial has to decide ([how](predicting-opponents.md)) |
 | Set guesses that explain the damage | `--damage` | on | 766 to 672 and 2 ties on the server (53%) |
 | Looking for reasons when a move does something unexpected, and not repeating what doesn't work | `--surprises` | on | even in matches, 153 to 146 and 1 tie, but much better guesses at items in 1,600 battles between people ([how](surprises.md), [experiment](experiments/2026-12-25-surprises.md)) |
+| Seeing through Zoroark's disguise | `--surprises` | on | 170 to 128 and 2 ties when both teams have a Zoroark (57%) ([how](disguise.md), [experiment](experiments/2026-12-26-disguise.md)) |
 | Set guesses that fit the framework of their whole team | `--frameworks` | on | much better guesses at what people carry, but even in matches: 993 to 1,005 and 3 ties. On because the project owner asked for it and it costs nothing ([experiment](experiments/2026-12-24-frameworks.md)) |
+| Points for strong team styles: weather, terrain, Regenerator, healing, lasting hazards, screens | `--styles` | on | predicts winners better, but no gain proven in matches: 303 to 295 alone, 1,007 to 959 on the server together with the next row. On because the project owner asked for it and it costs almost nothing ([experiment](experiments/2026-12-25-team-styles.md)) |
+| Plan ready for each weather and terrain that somebody can bring | `--plan-fields` | on | 613 to 585 and 2 ties with weather and terrain teams (51%). On because the old way calculated with the wrong weather |
 | Expecting their Terastallization, learned from replays | part of `--guide` and the set guesses | on | much better guesses at when and into what, but even in matches: 603 to 596 and 1 tie. On because it costs nothing ([how](tera.md), [experiment](experiments/2026-12-25-tera.md)) |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
 | Expecting their old choices again | `--habits` | off | 144 of 300 with it, 186 of 300 without ([experiment](experiments/2026-12-25-old-choices.md)) |
@@ -57,6 +60,8 @@ Information only flows down this table. A later step never changes an earlier on
 | Hiding our surprises | `--hide` | off | no gain: 253 to 257 with sample teams, 250 to 282 with wacky teams |
 | Extra time on close turns, deeper endgames | `--pace`, `--endgame` | off | 84 to 89 |
 | Sacrifices and setting up in the plan | `--sacrifices` | off | 407 to 389 and 4 ties: no gain shown ([experiment](experiments/2026-12-25-sacrifices.md)) |
+| Safer moves between equally good ones | `--safe` | off | 479 to 521: no gain shown ([experiment](experiments/2026-12-25-luck.md)) |
+| [Leaving circles](luck.md#going-in-circles) when ahead | `--circles no` | on | ties while ahead: none in 60 stall battles with it, 10 in 120 without; no effect on ordinary battles ([experiment](experiments/2026-12-25-luck.md)) |
 | Playing endgames out quickly | `--playout` | off | 199 to 198 and 3 ties |
 | [Master teams](masters.md), with what the bot learned by practicing them | `--team masters`, `--mastery` | on | 338 of 600 against the bot's own pool. With the same four teams on both sides, practice won 339 of 600 |
 | Knowledge about [playing stall](stall.md), for every stall team without practice of its own | `--style-practice` | on | 69.2% instead of 63.6% in about 500 simulator battles ([experiment](experiments/2026-12-25-stall.md)) |

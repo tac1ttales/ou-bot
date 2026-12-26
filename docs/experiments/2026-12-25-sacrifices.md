@@ -22,6 +22,10 @@ So the bot does know setup moves and mostly times them well. Its mistakes lean t
 boosted in 7 positions where it didn't, and boosted wrongly in 3. Sacrifices are its weaker point.
 With a badly hurt Pokémon, it more often stayed in when leaving was better (7) than the other way round (2).
 
+**Correction, later that day:** 9 mistakes were too few to say that. In 930 positions, played out 80 times each, staying in was
+worth 4.3 points more than leaving on average, and the bot expected 5.0. No simple rule about
+HP beat its own judgement, so it doesn't stay in too often. See [the page about bad luck](2026-12-25-luck.md).
+
 ## Part 2: a calculation for it
 
 Nine new numbers in the long-term plan, explained in [game-plan.md](../game-plan.md#is-it-worth-keeping-sacrifices).

@@ -20,11 +20,11 @@
 #include "game_plan.h"
 #include "search.h"
 
-constexpr int kPairInputs = 13, kPairOutputs = 8;
-constexpr int kMonFacts = 26, kMonInputs = 2 * kPairOutputs + kMonFacts, kMonOutputs = 16;
-// The formula's facts about a whole side. Weights added at the end of its list later don't change the network.
-constexpr int kFirstFact = static_cast<int>(Weight::AttackBoost), kFormulaFacts = static_cast<int>(Weight::PlanActiveDuel) + 1 - kFirstFact;
-constexpr int kSideInputs = 2 * kMonOutputs + kFormulaFacts, kHidden = 16;
+constexpr int kPairInputs = 13, kPairOutputs = 16;
+constexpr int kMonFacts = 31, kMonInputs = 2 * kPairOutputs + kMonFacts, kMonOutputs = 32;
+// The formula's facts about a whole side.
+constexpr int kFirstFact = static_cast<int>(Weight::AttackBoost), kFormulaFacts = static_cast<int>(Weight::Count) - kFirstFact;
+constexpr int kSideInputs = 2 * kMonOutputs + kFormulaFacts, kHidden = 32;
 
 // What stays the same during one search: damage between all Pokemon, and what each one can do.
 class Matchups {
@@ -86,24 +86,32 @@ public:
     static constexpr size_t kNumbers = sizeof(Table) / sizeof(float);
 
     Table table{};                         // all zeros: exactly the formula
-    Weights formula;                       // the weights it was trained on top of
+    // The weights it was trained on top of, for every number of living Pokemon: endgames have other
+    // ones (SearchOptions::lateWeights).
+    void setFormula(const Weights& weights, const Weights* late);
+    const Weights& formula(int alive) const { return mixed_[static_cast<size_t>(alive)]; }
     double scale = 90;                     // see evaluate()
     bool knowsLocks = false;               // whether it learned with Form::lock. The first networks did not
 
     static Network load(const std::string& path);
     void save(const std::string& path, const std::string& comment) const;
 
-    // With a memory, pairs that are the same as there are skipped.
-    void look(const Dex& dex, const State& s, const Matchups& matchups, NetworkInputs& in, const NetworkMemory* memory = nullptr) const;
+    // With a memory, pairs that are the same as there are skipped. With a team judge (mastery.h), the
+    // network corrects that judge's opinion instead of the general formula's.
+    void look(const Dex& dex, const State& s, const Matchups& matchups, NetworkInputs& in, const NetworkMemory* memory = nullptr, const TeamJudge* team = nullptr) const;
     // How far side 0 is ahead; 0 = even.
     float lead(const NetworkInputs& in, const NetworkMemory* memory = nullptr) const;
     // Estimated chance that side 0 wins, like evaluate() in evaluation.h.
-    double evaluate(const Dex& dex, const State& s, const Matchups& matchups, const NetworkMemory* memory = nullptr) const;
+    double evaluate(const Dex& dex, const State& s, const Matchups& matchups, const NetworkMemory* memory = nullptr, const TeamJudge* team = nullptr) const;
     std::shared_ptr<const NetworkMemory> remember(const Dex& dex, const State& s, const Matchups& matchups) const;
+
+private:
+    Weights weights_, late_;
+    std::array<Weights, 13> mixed_;
 };
 
 // For SearchOptions::judgeFor. Null, which means the formula, when there is no network.
-std::function<std::function<double(const State&)>(const State&)> judgeWith(const Dex& dex, std::shared_ptr<const Network> network);
+JudgeMaker judgeWith(const Dex& dex, std::shared_ptr<const Network> network);
 
 // "off", a file name, or "on": the network that came with the code. Null when off.
 std::shared_ptr<const Network> chooseNetwork(const std::string& spec, const std::string& format);

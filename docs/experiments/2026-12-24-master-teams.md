@@ -187,3 +187,22 @@ may have been misjudged too, slow ones most of all.
 
 **The stall team on our server:** alone against the pool of 5ff71f2 (0.2 s per choice, both seats), it won **111 and lost 37** (75%, likely range
 67 to 81%). The three other masters together won 126 of 200 against the same pool. Its games lasted 78 turns on average, and 161 at most.
+
+## A sixth master: Regenerator
+
+The team builder found two Regenerator teams (Slowking-Galar and Alomomola heal when they switch out) that won 177 of 275
+and 173 of 300 on the server against four masters and four pool teams, without practice. They share five
+Pokémon, so only one can be a master. After 6,000 practice games each, they played all five masters on our server, 0.1
+seconds per choice, 200 games from each seat:
+
+| Team | Against the three normal masters | Against the two stall masters | Together |
+| --- | --- | --- | --- |
+| regenerator_1 | 74 of 102, 73% (63 to 80%) | 14 of 89, 16% | 88 of 191, 46% |
+| regenerator_2 | 79 of 127, 62% (54 to 70%) | 9 of 82, 11% | 88 of 209, 42% |
+
+regenerator_1 took the last free place. It clearly beats the normal masters, but it is helpless against stall, so it is a
+gamble that few opponents bring stall. Its score in `masters.txt` is the one without practice, from the first
+match. We didn't test whether practice helped it.
+
+The table also shows how strong the stall teams are here: they won 148 of 171. That is against our own bot.
+Part of it may be that the bot plays badly *against* stall, so people may do better.

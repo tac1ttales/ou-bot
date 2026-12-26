@@ -6,12 +6,18 @@ static bool stallVol(const Side& s) {
     return s.has(Vol::Protect) || s.has(Vol::SpikyShield) || s.has(Vol::BanefulBunker) || s.has(Vol::BurningBulwark) || s.has(Vol::SilkTrap) || s.has(Vol::KingsShield);
 }
 
+bool Simulator::isMeteor(const Mon& mon) const { return dex_.species(mon.species).id == "miniormeteor"; }
+
 bool canMegaEvolve(const Dex& dex, const Mon& mon) { return mon.altSpecies >= 0 && dex.species(mon.altSpecies).isMega; }
 
 void changeForme(const Dex& dex, Mon& mon) {
     if (mon.altSpecies < 0) return;
     std::swap(mon.species, mon.altSpecies);
     std::swap(mon.stats, mon.altStats);
+    if (mon.altMaxhp) {
+        std::swap(mon.maxhp, mon.altMaxhp);
+        if (mon.alive()) mon.hp = static_cast<int16_t>(std::max(1, mon.hp + mon.maxhp - mon.altMaxhp));
+    }
     const SpeciesData& now = dex.species(mon.species);
     for (int i = 0; i < 2; i++) mon.types[i] = mon.baseTypes[i] = now.types[i];
     mon.weight = static_cast<uint16_t>(now.weight * 10 + 0.5);
@@ -50,7 +56,7 @@ ChoiceList Simulator::legalChoices(const State& s, int side) const {
     const bool canGimmick = !me.gimmickUsed && (dex_.rules().gimmick == rules::Gimmick::Terastallize
                                                     ? mon.teraType != Type::None
                                                     : canMegaEvolve(dex_, mon));
-    const bool choiceItem = mon.item == Item::choiceband || mon.item == Item::choicescarf || mon.item == Item::choicespecs;
+    const bool choiceItem = isMoveLocked(s, side);
     for (int i = 0; i < 4; i++) {
         const MoveSlot& slot = mon.moves[i];
         if (slot.id < 0 || slot.pp <= 0 || slot.disabled) continue;
@@ -133,12 +139,33 @@ void Simulator::heal(State& s, int side, int amount) const {
     me.mon().hp = static_cast<int16_t>(std::min<int>(me.mon().maxhp, me.mon().hp + std::max(amount, 1)));
 }
 
-void Simulator::loseItem(State& s, int side) const {
+void Simulator::loseItem(State& s, int side, Gone how) const {
     Side& me = s.sides[side];
-    if (me.mon().heldItem() == Item::None) return;
-    me.mon().item = me.mon().sleepingItem = Item::None;
-    me.choiceLock = -1;
-    if (me.mon().ability == Ability::unburden) me.add(Vol::Unburden);
+    Mon& mon = me.mon();
+    const Item item = mon.heldItem();
+    if (item == Item::None) return;
+    mon.item = mon.sleepingItem = Item::None;
+    const Ability ab = abilityOf(s, side);
+    if (ab != Ability::gorillatactics) me.choiceLock = -1;
+    if (mon.ability == Ability::unburden) me.add(Vol::Unburden);
+    if (how == Gone::Taken) return;
+    mon.lastItem = item;
+    mon.lastBerry = mon.berry;
+    me.usedItem = true;
+    if (how == Gone::Used && mon.berry) {
+        if (ab == Ability::cheekpouch) heal(s, side, mon.maxhp / 3);
+        if (ab == Ability::cudchew) { me.cudBerry = item; me.cudTurns = s.turnEnding ? 1 : 2; }
+    }
+}
+
+// Brings back an item with Harvest or Pickup, or puts one in an empty hand.
+void Simulator::pickUp(State& s, int side, Item item, bool berry) const {
+    Mon& mon = s.sides[side].mon();
+    mon.item = item;
+    mon.berry = berry;
+    settleItems(s);
+    useSeed(s, side);
+    settleBerries(s, side);
 }
 
 static bool cures(Item berry, Status st) {
@@ -155,30 +182,75 @@ static bool cures(Item berry, Status st) {
 
 // Uses up an item that raises stats.
 void Simulator::useAndBoost(State& s, int side, Boosts by) const {
+    const Mon& mon = s.sides[side].mon();
+    if (mon.berry && abilityOf(s, side) == Ability::ripen) for (int8_t& b : by) b = static_cast<int8_t>(b * 2);
     loseItem(s, side);
     boost(s, side, by, false);
+}
+
+// What a berry does once it is eaten. Berries that only answer to an attack do nothing by themselves.
+void Simulator::berryWorks(State& s, int side, Item berry) const {
+    Side& me = s.sides[side];
+    Mon& mon = me.mon();
+    const int ripe = abilityOf(s, side) == Ability::ripen ? 2 : 1;
+    auto raise = [&](Stat stat, int by) { Boosts up{}; up[stat] = static_cast<int8_t>(by * ripe); boost(s, side, up, false); };
+    switch (berry) {
+        case Item::sitrusberry: heal(s, side, mon.maxhp / 4 * ripe); break;
+        case Item::oranberry: heal(s, side, 10 * ripe); break;
+        case Item::figyberry: heal(s, side, mon.maxhp / 3 * ripe); break;
+        case Item::liechiberry: raise(ATK, 1); break;
+        case Item::ganlonberry: case Item::keeberry: raise(DEF, 1); break;
+        case Item::petayaberry: raise(SPA, 1); break;
+        case Item::apicotberry: case Item::marangaberry: raise(SPD, 1); break;
+        case Item::salacberry: raise(SPE, 1); break;
+        case Item::starfberry: raise(SPE, 2); break;   // really a random stat
+        case Item::lansatberry: me.add(Vol::FocusEnergy); break;
+        case Item::micleberry: me.add(Vol::Micle); break;
+        case Item::persimberry: me.remove(Vol::Confusion); break;
+        case Item::leppaberry: {
+            MoveSlot* tired = nullptr;
+            for (MoveSlot& m : mon.moves) if (m.id >= 0 && !m.pp && !tired) tired = &m;
+            for (MoveSlot& m : mon.moves) if (m.id >= 0 && m.pp < dex_.move(m.id).pp && !tired) tired = &m;
+            if (tired) tired->pp = static_cast<int8_t>(std::min(tired->pp + 10 * ripe, dex_.move(tired->id).pp));
+            break;
+        }
+        default:
+            if (cures(berry, mon.status)) { mon.status = Status::None; mon.statusTurns = 0; mon.resting = false; }
+            if (berry == Item::lumberry) me.remove(Vol::Confusion);
+    }
 }
 
 // Berries that are eaten when HP runs low.
 void Simulator::checkBerries(State& s, int side) const {
     Side& me = s.sides[side];
     Mon& mon = me.mon();
-    if (!mon.berry || mon.item == Item::None || !mon.alive() || mon.hp * 2 > mon.maxhp) return;
-    const bool quarter = mon.hp * 4 <= mon.maxhp;
-    auto eatAndHeal = [&](int amount) { if (!me.has(Vol::HealBlock)) { loseItem(s, side); heal(s, side, amount); } };
-    switch (mon.item) {
-        case Item::sitrusberry: eatAndHeal(mon.maxhp / 4); break;
-        case Item::oranberry: eatAndHeal(10); break;
-        case Item::figyberry: if (quarter) eatAndHeal(mon.maxhp / 3); break;
-        case Item::liechiberry: if (quarter) useAndBoost(s, side, {1}); break;
-        case Item::ganlonberry: if (quarter) useAndBoost(s, side, {0, 1}); break;
-        case Item::petayaberry: if (quarter) useAndBoost(s, side, {0, 0, 1}); break;
-        case Item::apicotberry: if (quarter) useAndBoost(s, side, {0, 0, 0, 1}); break;
-        case Item::salacberry: if (quarter) useAndBoost(s, side, {0, 0, 0, 0, 1}); break;
-        case Item::starfberry: if (quarter) useAndBoost(s, side, {0, 0, 0, 0, 2}); break;   // really a random stat
-        case Item::lansatberry: if (quarter) { loseItem(s, side); me.add(Vol::FocusEnergy); } break;
-        default: break;
+    if (!mon.berry || mon.item == Item::None || !mon.alive() || s.turnEnding || mon.hp * 2 > mon.maxhp || !mayEat(s, side)) return;
+    const bool quarter = mon.hp * 4 <= mon.maxhp || abilityOf(s, side) == Ability::gluttony;
+    const Item berry = mon.item;
+    switch (berry) {
+        case Item::figyberry: if (!quarter) return; [[fallthrough]];
+        case Item::sitrusberry: case Item::oranberry: if (me.has(Vol::HealBlock)) return; break;
+        case Item::liechiberry: case Item::ganlonberry: case Item::petayaberry: case Item::apicotberry: case Item::salacberry: case Item::starfberry: case Item::lansatberry:
+            if (!quarter) return;
+            break;
+        default: return;
     }
+    mon.item = Item::None;      // while it works, it is gone already
+    berryWorks(s, side, berry);
+    mon.item = berry;
+    loseItem(s, side);
+}
+
+// Eats whatever berry has a reason to be eaten: it just got one, or Unnerve stopped it until now.
+void Simulator::settleBerries(State& s, int side) const {
+    Side& me = s.sides[side];
+    if (me.active < 0) return;
+    Mon& mon = me.mon();
+    if (!mon.berry || mon.item == Item::None || !mon.alive() || !mayEat(s, side)) return;
+    bool now = cures(mon.item, mon.status) || (me.has(Vol::Confusion) && (mon.item == Item::lumberry || mon.item == Item::persimberry));
+    if (mon.item == Item::leppaberry) for (const MoveSlot& m : mon.moves) now |= m.id >= 0 && !m.pp;
+    if (now) { const Item berry = mon.item; loseItem(s, side); berryWorks(s, side, berry); }
+    else checkBerries(s, side);
 }
 
 void Simulator::boost(State& s, int side, const Boosts& by, bool fromFoe) const {
@@ -196,7 +268,8 @@ void Simulator::boost(State& s, int side, const Boosts& by, bool fromFoe) const 
         if (ab == Ability::simple) d *= 2;
         if (d < 0 && fromFoe) {
             if (me.mist || mon.item == Item::clearamulet || ab == Ability::clearbody || ab == Ability::whitesmoke || ab == Ability::fullmetalbody) continue;
-            if ((ab == Ability::hypercutter && i == ATK) || ((ab == Ability::keeneye || ab == Ability::mindseye) && i == ACC) || (ab == Ability::bigpecks && i == DEF)) continue;
+            if ((ab == Ability::hypercutter && i == ATK) || ((ab == Ability::keeneye || ab == Ability::mindseye || ab == Ability::illuminate) && i == ACC) || (ab == Ability::bigpecks && i == DEF)) continue;
+            if (ab == Ability::flowerveil && hasType(mon, me, Type::Grass)) continue;
             if (ab == Ability::mirrorarmor) { reflected[i] = static_cast<int8_t>(d); reflects = true; continue; }
         }
         const int before = me.boosts[i];
@@ -220,7 +293,13 @@ void Simulator::boost(State& s, int side, const Boosts& by, bool fromFoe) const 
     // Mirror Herb copies what the other side gained, once.
     Side& foe = s.sides[1 - side];
     if (raised && foe.active >= 0 && foe.mon().alive()) {
-        if (foe.mon().item == Item::mirrorherb) { loseItem(s, 1 - side); boost(s, 1 - side, gained, false); }
+        if (foe.mon().item == Item::mirrorherb) {
+            loseItem(s, 1 - side);
+            const Item own = mon.item;       // a second Mirror Herb doesn't copy the copy
+            if (own == Item::mirrorherb) mon.item = Item::None;
+            boost(s, 1 - side, gained, false);
+            if (own == Item::mirrorherb) mon.item = own;
+        }
         else if (!fromFoe && abilityOf(s, 1 - side) == Ability::opportunist && ab != Ability::opportunist) boost(s, 1 - side, gained, false);
     }
 }
@@ -244,7 +323,7 @@ bool Simulator::setStatus(State& s, int side, Status st, int source, Rng& rng) c
     const Ability ab = abilityOf(s, side);
     const bool fromFoe = source != side;
     if (ab == Ability::purifyingsalt || ab == Ability::comatose || (fromFoe && me.safeguard)) return false;
-    if (ab == Ability::leafguard && isSunny(activeWeather(s))) return false;
+    if ((ab == Ability::leafguard && isSunny(activeWeather(s))) || (ab == Ability::shieldsdown && isMeteor(mon)) || (ab == Ability::flowerveil && fromFoe && hasType(mon, me, Type::Grass))) return false;
     const bool grounded = isGrounded(s, side) && !outOfReach(me);   // terrain does nothing to a Pokemon that is digging
     if (s.terrain == Terrain::Misty && grounded) return false;
     switch (st) {
@@ -262,7 +341,7 @@ bool Simulator::setStatus(State& s, int side, Status st, int source, Rng& rng) c
             if (ab == Ability::insomnia || ab == Ability::vitalspirit || ab == Ability::sweetveil || (s.terrain == Terrain::Electric && grounded)) return false;
             break;
         case Status::Freeze:
-            if (hasType(mon, me, Type::Ice) || isSunny(activeWeather(s))) return false;
+            if (hasType(mon, me, Type::Ice) || ab == Ability::magmaarmor || isSunny(activeWeather(s))) return false;
             break;
         default: break;
     }
@@ -270,13 +349,10 @@ bool Simulator::setStatus(State& s, int side, Status st, int source, Rng& rng) c
     mon.statusTurns = 0;
     mon.resting = false;
     if (fromFoe) {
-        if ((st == Status::Poison || st == Status::Toxic) && abilityOf(s, source) == Ability::poisonpuppeteer) addVol(s, side, Vol::Confusion, source, rng);
+        if ((st == Status::Poison || st == Status::Toxic) && abilityOf(s, source) == Ability::poisonpuppeteer && dex_.species(s.sides[source].mon().species).base == "pecharunt") addVol(s, side, Vol::Confusion, source, rng);
         if (ab == Ability::synchronize && st != Status::Sleep && st != Status::Freeze) setStatus(s, source, st, side, rng);
     }
-    if (cures(mon.item, st)) {
-        mon.status = Status::None;
-        loseItem(s, side);
-    }
+    settleBerries(s, side);
     return true;
 }
 
@@ -289,7 +365,7 @@ void Simulator::addVol(State& s, int side, Vol v, int source, Rng& rng) const {
     switch (v) {
         case Vol::Confusion:
             if (ab == Ability::owntempo || (s.terrain == Terrain::Misty && isGrounded(s, side) && !outOfReach(me)) || (source != side && me.safeguard)) return;
-            if (mon.item == Item::lumberry || mon.item == Item::persimberry) { loseItem(s, side); return; }
+            if ((mon.item == Item::lumberry || mon.item == Item::persimberry) && mayEat(s, side)) { loseItem(s, side); return; }
             me.confusionTurns = static_cast<uint8_t>(2 + rng.below(4));
             break;
         case Vol::Taunt:
@@ -312,9 +388,16 @@ void Simulator::addVol(State& s, int side, Vol v, int source, Rng& rng) const {
             break;
         case Vol::LeechSeed: if (hasType(mon, me, Type::Grass)) return; break;
         case Vol::Yawn:
-            if (mon.status != Status::None || (s.terrain == Terrain::Electric && isGrounded(s, side) && !outOfReach(me)) || ab == Ability::insomnia || ab == Ability::vitalspirit || ab == Ability::sweetveil || ab == Ability::purifyingsalt || ab == Ability::comatose) return;
+            if (mon.status != Status::None || (s.terrain == Terrain::Electric && isGrounded(s, side) && !outOfReach(me)) || ab == Ability::insomnia || ab == Ability::vitalspirit || ab == Ability::sweetveil || ab == Ability::purifyingsalt || (ab == Ability::leafguard && isSunny(activeWeather(s))) ||
+                (ab == Ability::shieldsdown && isMeteor(mon)) || (ab == Ability::flowerveil && hasType(mon, me, Type::Grass))) return;
             me.yawnTurns = 2;
             break;
+        case Vol::Attract: {      // only between a male and a female
+            const uint8_t mine = mon.gender, theirs = s.sides[source].mon().gender;
+            if (!((mine == 1 && theirs == 2) || (mine == 2 && theirs == 1)) || ab == Ability::oblivious || ab == Ability::aromaveil) return;
+            if (mon.item == Item::mentalherb) { loseItem(s, side); return; }
+            break;
+        }
         case Vol::Trapped: if (hasType(mon, me, Type::Ghost)) return; break;
         case Vol::Flinch: if (me.movedThisTurn || ab == Ability::innerfocus) return; break;
         case Vol::PartialTrap: me.trapTurns = static_cast<uint8_t>(s.sides[source].mon().item == Item::gripclaw ? 8 : 5 + rng.below(2)); break;
@@ -333,21 +416,73 @@ void Simulator::addVol(State& s, int side, Vol v, int source, Rng& rng) const {
     me.add(v);
 }
 
+// The weather of Desolate Land, Primordial Sea and Delta Stream lasts for as long as its Pokemon stays.
+static bool isStrong(Weather w) { return w == Weather::HarshSun || w == Weather::HeavyRain || w == Weather::StrongWinds; }
+
+static void becomeType(Side& side, Type t) {
+    side.mon().types[0] = t;
+    side.mon().types[1] = Type::None;
+}
+
+// Abilities that answer to other weather: Protosynthesis, Forecast, Ice Face.
+void Simulator::weatherChanged(State& s) const {
+    for (int i = 0; i < 2; i++) {
+        refreshParadox(s, i);
+        Side& me = s.sides[i];
+        if (me.active < 0 || !me.mon().alive()) continue;
+        Mon& mon = me.mon();
+        const Ability ab = mon.ability;
+        if (ab == Ability::forecast && abilityOf(s, i) == ab && dex_.species(mon.species).base == "castform") {
+            const Weather w = activeWeather(s);
+            becomeType(me, isSunny(w) ? Type::Fire : isRainy(w) ? Type::Water : w == Weather::Snow ? Type::Ice : Type::Normal);
+        }
+        if (ab == Ability::iceface && mon.abilityUsed && activeWeather(s) == Weather::Snow) { mon.abilityUsed = false; changeForme(dex_, mon); }
+    }
+}
+
+// Abilities that answer to other terrain: Quark Drive, the seeds and Mimicry.
+void Simulator::terrainChanged(State& s) const {
+    for (int i = 0; i < 2; i++) {
+        refreshParadox(s, i);
+        useSeed(s, i);
+        Side& me = s.sides[i];
+        if (me.active < 0 || !me.mon().alive() || abilityOf(s, i) != Ability::mimicry) continue;
+        if (s.terrain == Terrain::None) { me.mon().types[0] = me.mon().baseTypes[0]; me.mon().types[1] = me.mon().baseTypes[1]; }
+        else becomeType(me, s.terrain == Terrain::Electric ? Type::Electric : s.terrain == Terrain::Grassy ? Type::Grass : s.terrain == Terrain::Misty ? Type::Fairy : Type::Psychic);
+    }
+}
+
+void Simulator::clearTerrain(State& s) const {
+    if (s.terrain == Terrain::None) return;
+    s.terrain = Terrain::None;
+    s.terrainTurns = 0;
+    terrainChanged(s);
+}
+
+void Simulator::endStrongWeather(State& s) const {
+    if (!isStrong(s.weather)) return;
+    const Ability keeper = s.weather == Weather::HarshSun ? Ability::desolateland : s.weather == Weather::HeavyRain ? Ability::primordialsea : Ability::deltastream;
+    for (int i = 0; i < 2; i++) if (s.sides[i].active >= 0 && s.sides[i].mon().alive() && abilityOf(s, i) == keeper) return;
+    s.weather = Weather::None;
+    s.weatherTurns = 0;
+    weatherChanged(s);
+}
+
 void Simulator::setWeather(State& s, int side, Weather w) const {
-    if (w == Weather::None || s.weather == w) return;
+    if (w == Weather::None || s.weather == w || (isStrong(s.weather) && !isStrong(w))) return;
     const Item item = s.sides[side].mon().item;
     const bool rock = (w == Weather::Sun && item == Item::heatrock) || (w == Weather::Rain && item == Item::damprock) ||
                       (w == Weather::Sand && item == Item::smoothrock) || (w == Weather::Snow && item == Item::icyrock);
     s.weather = w;
-    s.weatherTurns = rock ? 8 : 5;
-    for (int i = 0; i < 2; i++) refreshParadox(s, i);
+    s.weatherTurns = isStrong(w) ? 0 : rock ? 8 : 5;
+    weatherChanged(s);
 }
 
 void Simulator::setTerrain(State& s, int side, Terrain t) const {
     if (t == Terrain::None || s.terrain == t) return;
     s.terrain = t;
     s.terrainTurns = s.sides[side].mon().item == Item::terrainextender ? 8 : 5;
-    for (int i = 0; i < 2; i++) { refreshParadox(s, i); useSeed(s, i); }
+    terrainChanged(s);
 }
 
 // Electric Seed and the other seeds are eaten as soon as their terrain is up.
@@ -371,7 +506,7 @@ void Simulator::refreshParadox(State& s, int side) const {
     Mon& mon = me.mon();
     const Ability ab = abilityOf(s, side);
     if (ab != Ability::protosynthesis && ab != Ability::quarkdrive) return;
-    const bool field = ab == Ability::protosynthesis ? isSunny(activeWeather(s)) : s.terrain == Terrain::Electric;
+    const bool field = ab == Ability::protosynthesis ? activeWeather(s) == Weather::Sun : s.terrain == Terrain::Electric;
     if (me.has(Vol::Paradox)) {
         // A boost from sun or terrain ends with it, unless Booster Energy was eaten.
         if (!field && !mon.abilityUsed) { me.remove(Vol::Paradox); me.paradoxStat = -1; }
@@ -406,7 +541,12 @@ void Simulator::leave(State& s, int side, bool keepBoosts) const {
     if (mon.ability == Ability::protosynthesis || mon.ability == Ability::quarkdrive) mon.abilityUsed = false;
     for (MoveSlot& m : mon.moves) m.disabled = false;
     if (dex_.rules().rage_fist_resets) mon.timesHit = 0;
-    if (mon.ability == Ability::stancechange && inBladeForme(mon)) changeForme(dex_, mon);
+    if (mon.altSpecies >= 0) {
+        const std::string& id = dex_.species(mon.species).id;
+        if ((mon.ability == Ability::stancechange && inBladeForme(mon)) || id == "miniormeteor" || id == "wishiwashischool" || id == "darmanitanzen" || id == "darmanitangalarzen") changeForme(dex_, mon);
+        else if (mon.ability == Ability::zerotohero && id == "palafin" && mon.alive()) changeForme(dex_, mon);
+    }
+    if (mon.stage && !(mon.terastallized && dex_.species(mon.species).base == "morpeko")) mon.stage = 0;   // Terastallizing while Hangry is for good
     mon.types[0] = mon.baseTypes[0];
     mon.types[1] = mon.baseTypes[1];
     if (!keepBoosts) {
@@ -422,9 +562,12 @@ void Simulator::leave(State& s, int side, bool keepBoosts) const {
     me.perishTurns = me.healBlockTurns = me.throatChopTurns = me.magnetRiseTurns = me.syrupTurns = 0;
     me.encoreMove = me.disabledMove = me.lastMove = me.choiceLock = me.paradoxStat = -1;
     me.protectStreak = me.turnsActive = me.actions = me.sameMoves = 0;
-    me.lastMoveFailed = me.statDropped = me.statRaised = false;
+    me.lastMoveFailed = me.statDropped = me.statRaised = me.usedItem = false;
+    me.cudBerry = Item::None;
+    me.cudTurns = 0;
     s.sides[1 - side].remove(Vol::PartialTrap);
     s.sides[1 - side].remove(Vol::Trapped);
+    s.sides[1 - side].remove(Vol::Attract);
 }
 
 // Neutralizing Gas is over: the ability on the other side starts now.
@@ -440,6 +583,7 @@ void Simulator::placeOn(State& s, int side, int slot) const {
     Side& me = s.sides[side];
     leave(s, side, false);
     me.active = static_cast<int8_t>(slot);
+    endStrongWeather(s);
     settleItems(s);
     me.needSwitch = false;
     if (!s.turnOpen) me.turnsActive = 1;   // replaced between turns, so it gets a full next turn
@@ -451,10 +595,23 @@ void Simulator::sendOut(State& s, int side, int slot, Rng& rng, bool broken) con
     Side& me = s.sides[side];
     if (me.active >= 0 && me.mon().alive()) gasGone(s, side, rng);
     placeOn(s, side, slot);
+    primalForme(s, side);
+    const int hpBefore = me.mon().hp;
     { const Broken off(s, side, broken); enterHazards(s, side, rng); }
+    exitBelowHalf(s, side, hpBefore);
     if (me.mon().alive()) onEntry(s, side, rng);
     if (s.sides[1 - side].active >= 0 && s.sides[1 - side].mon().alive() && abilityOf(s, 1 - side) == Ability::trace) onEntry(s, 1 - side, rng);   // it found nothing to copy before
+    endStrongWeather(s);
+    if (s.sides[1 - side].active >= 0) settleBerries(s, 1 - side);   // Unnerve may have left
     ejectAfterDrop(s);
+}
+
+// Emergency Exit and Wimp Out: it leaves when its HP falls to half or below.
+void Simulator::exitBelowHalf(State& s, int side, int before) const {
+    Side& me = s.sides[side];
+    if (!me.mon().alive() || before * 2 <= me.mon().maxhp || me.mon().hp * 2 > me.mon().maxhp) return;
+    const Ability ab = abilityOf(s, side);
+    if ((ab == Ability::emergencyexit || ab == Ability::wimpout) && me.canSwitchSomewhere() && !switchDuringTurn(s)) me.needSwitch = true;
 }
 
 void Simulator::enterHazards(State& s, int side, Rng& rng) const {
@@ -489,41 +646,48 @@ void Simulator::enterHazards(State& s, int side, Rng& rng) const {
     }
 }
 
-// Abilities that no move can take away.
-static bool cannotBeSuppressed(Ability a) {
-    return a == Ability::disguise || a == Ability::iceface || a == Ability::battlebond || a == Ability::comatose || a == Ability::stancechange;
-}
-
-// Abilities that cannot be traded away or copied.
-static bool fixedAbility(Ability a, bool forTrace) {
+// Abilities that cannot be traded away, or that cannot be copied.
+static bool fixedAbility(Ability a, bool copying) {
     switch (a) {
-        case Ability::None: case Ability::disguise: case Ability::iceface: case Ability::battlebond: case Ability::comatose: case Ability::stancechange:
+        case Ability::None: case Ability::asoneglastrier: case Ability::asonespectrier: case Ability::battlebond: case Ability::comatose: case Ability::commander: case Ability::disguise:
         case Ability::embodyaspectteal: case Ability::embodyaspectwellspring: case Ability::embodyaspecthearthflame: case Ability::embodyaspectcornerstone:
-        case Ability::hadronengine: case Ability::orichalcumpulse: case Ability::protosynthesis: case Ability::quarkdrive:
-        case Ability::neutralizinggas: case Ability::poisonpuppeteer: return true;
-        case Ability::wonderguard: return !forTrace;
-        case Ability::hospitality: case Ability::trace: return forTrace;
+        case Ability::hungerswitch: case Ability::iceface: case Ability::illusion: case Ability::multitype: case Ability::neutralizinggas: case Ability::poisonpuppeteer:
+        case Ability::powerconstruct: case Ability::protosynthesis: case Ability::quarkdrive: case Ability::rkssystem: case Ability::schooling: case Ability::shieldsdown:
+        case Ability::stancechange: case Ability::teraformzero: case Ability::terashell: case Ability::terashift: case Ability::zenmode: case Ability::zerotohero: return true;
+        case Ability::wonderguard: return !copying;
+        case Ability::flowergift: case Ability::forecast: case Ability::imposter: case Ability::powerofalchemy: case Ability::receiver: case Ability::trace: return copying;
         default: return false;
     }
 }
 
 // What the old ability had started is over.
 static void forgetAbility(Side& side) {
+    const Item item = side.mon().sleepingItem != Item::None ? side.mon().sleepingItem : side.mon().item;
+    if (item != Item::choiceband && item != Item::choicescarf && item != Item::choicespecs) side.choiceLock = -1;   // Gorilla Tactics
     side.remove(Vol::ProteanUsed);
     side.remove(Vol::Paradox);
     side.paradoxStat = -1;
 }
 
+// Whoever gets Truant after acting loafs around next turn.
+static void startTruant(State& s, int side) {
+    Side& me = s.sides[side];
+    if (me.mon().ability == Ability::truant) me.mon().stage = me.turnsActive > 0 && s.pendingSide != side;
+}
+
 // Worry Seed and similar moves: a new ability until it leaves.
 void Simulator::giveAbility(State& s, int side, Ability to, Rng& rng) const {
     Mon& mon = s.sides[side].mon();
-    if (cannotBeSuppressed(mon.ability) || mon.item == Item::abilityshield) return;
+    if (cannotBeSuppressed(mon.ability) || cannotBeSuppressed(to) || mon.item == Item::abilityshield) return;
     if (mon.ownAbility == Ability::None) mon.ownAbility = mon.ability;
     mon.ability = to;
     forgetAbility(s.sides[side]);
     if (to == Ability::insomnia && mon.status == Status::Sleep) { mon.status = Status::None; mon.statusTurns = 0; }
     settleItems(s);
     onEntry(s, side, rng);
+    startTruant(s, side);
+    endStrongWeather(s);
+    settleBerries(s, 1 - side);
 }
 
 void Simulator::swapAbilities(State& s, int side, Rng& rng) const {
@@ -535,6 +699,9 @@ void Simulator::swapAbilities(State& s, int side, Rng& rng) const {
     settleItems(s);
     onEntry(s, side, rng);        // Intimidate and similar start again for the new owner
     onEntry(s, 1 - side, rng);
+    for (int i : {0, 1}) startTruant(s, i);
+    endStrongWeather(s);
+    for (int i : {0, 1}) settleBerries(s, i);
 }
 
 void Simulator::onEntry(State& s, int side, Rng& rng) const {
@@ -569,6 +736,20 @@ void Simulator::onEntry(State& s, int side, Rng& rng) const {
                 return;
             }
             break;
+        case Ability::deltastream: setWeather(s, side, Weather::StrongWinds); break;
+        case Ability::desolateland: setWeather(s, side, Weather::HarshSun); break;
+        case Ability::primordialsea: setWeather(s, side, Weather::HeavyRain); break;
+        case Ability::forecast: case Ability::iceface: case Ability::cloudnine: case Ability::airlock: weatherChanged(s); break;
+        case Ability::mimicry: if (s.terrain != Terrain::None) terrainChanged(s); break;
+        case Ability::screencleaner: for (Side& x : s.sides) x.reflect = x.lightScreen = x.auroraVeil = 0; break;
+        case Ability::shieldsdown: case Ability::schooling: formeByHp(s, side); break;
+        case Ability::supersweetsyrup:
+            if (mon.abilityUsed) break;
+            mon.abilityUsed = true;
+            up[EVA] = -1;
+            if (foeThere && !foe.has(Vol::Substitute)) boost(s, 1 - side, up, true);
+            break;
+        case Ability::truant: mon.stage = 0; break;
         case Ability::specialorder: up[SPA] = 1; boost(s, side, up, false); break;
         case Ability::embodyaspectteal: up[SPE] = 1; boost(s, side, up, false); break;
         case Ability::embodyaspecthearthflame: up[ATK] = 1; boost(s, side, up, false); break;
@@ -580,7 +761,11 @@ void Simulator::onEntry(State& s, int side, Rng& rng) const {
                 Boosts down{};
                 down[ATK] = -1;
                 if (theirs == Ability::guarddog) { down[ATK] = 1; boost(s, 1 - side, down, false); }
-                else if (theirs != Ability::innerfocus && theirs != Ability::oblivious && theirs != Ability::owntempo && theirs != Ability::scrappy) boost(s, 1 - side, down, true);
+                else if (theirs != Ability::innerfocus && theirs != Ability::oblivious && theirs != Ability::owntempo && theirs != Ability::scrappy) {
+                    const int8_t before = foe.boosts[ATK];
+                    boost(s, 1 - side, down, true);
+                    if (theirs == Ability::rattled && foe.boosts[ATK] != before) boost(s, 1 - side, {0, 0, 0, 0, 1}, false);
+                }
                 if (foe.mon().item == Item::adrenalineorb && foe.boosts[SPE] < 6 && !(foe.mist && theirs != Ability::guarddog)) useAndBoost(s, 1 - side, {0, 0, 0, 0, 1});
             }
             break;
@@ -591,6 +776,44 @@ void Simulator::onEntry(State& s, int side, Rng& rng) const {
     if (s.trickRoom && mon.item == Item::roomservice) useAndBoost(s, side, {0, 0, 0, 0, -1});
 }
 
+// Minior, Wishiwashi, Darmanitan and Zygarde look at their HP to choose a forme.
+void Simulator::formeByHp(State& s, int side) const {
+    Mon& mon = s.sides[side].mon();
+    if (mon.altSpecies < 0 || !mon.alive()) return;
+    const std::string& id = dex_.species(mon.species).id;
+    bool now, wanted;
+    switch (mon.ability) {
+        case Ability::shieldsdown: if (dex_.species(mon.species).base != "minior") return; now = id == "miniormeteor"; wanted = mon.hp * 2 > mon.maxhp; break;
+        case Ability::schooling: if (dex_.species(mon.species).base != "wishiwashi") return; now = id == "wishiwashischool"; wanted = mon.hp * 4 > mon.maxhp; break;
+        case Ability::zenmode: now = id == "darmanitanzen" || id == "darmanitangalarzen"; wanted = mon.hp * 2 <= mon.maxhp; break;
+        case Ability::powerconstruct: now = id == "zygardecomplete"; wanted = now || mon.hp * 2 <= mon.maxhp; break;
+        default: return;
+    }
+    if (now != wanted) changeForme(dex_, mon);
+}
+
+// Groudon and Kyogre with their orbs, and Terapagos, change as soon as they are on the field.
+void Simulator::primalForme(State& s, int side) const {
+    Mon& mon = s.sides[side].mon();
+    if (mon.altSpecies < 0 || !mon.alive()) return;
+    const std::string& id = dex_.species(mon.species).id;
+    if (id == "terapagos" && mon.ability == Ability::terashift) {
+        changeForme(dex_, mon);
+        mon.ability = Ability::terashell;
+        // Next comes its Stellar forme. The training isn't known here any more, so add what the difference is worth without a nature.
+        const int next = dex_.speciesIndex("terapagosstellar");
+        mon.altSpecies = static_cast<int16_t>(next);
+        if (next < 0) return;
+        const SpeciesData &now = dex_.species(mon.species), &then = dex_.species(next);
+        for (size_t i = 0; i < 5; i++) mon.altStats[i] = static_cast<int16_t>(mon.stats[i] + 2 * (then.stats[i + 1] - now.stats[i + 1]));
+        mon.altMaxhp = static_cast<int16_t>(mon.maxhp + 2 * (then.stats[0] - now.stats[0]));
+    } else if ((id == "groudon" && mon.item == Item::redorb) || (id == "kyogre" && mon.item == Item::blueorb)) {
+        changeForme(dex_, mon);
+        mon.ability = id == "groudon" ? Ability::desolateland : Ability::primordialsea;   // `id` still names the forme from before
+        mon.altSpecies = -1;
+    }
+}
+
 // Terastallize or Mega Evolve, just before the move that was chosen with it.
 void Simulator::useGimmick(State& s, int side, Rng& rng) const {
     Side& me = s.sides[side];
@@ -599,6 +822,15 @@ void Simulator::useGimmick(State& s, int side, Rng& rng) const {
     if (dex_.rules().gimmick == rules::Gimmick::Terastallize) {
         Mon& mon = me.mon();
         mon.terastallized = true;
+        if (dex_.species(mon.species).id == "terapagosterastal") {
+            changeForme(dex_, mon);
+            mon.altSpecies = -1;
+            mon.ability = Ability::teraformzero;
+            s.weather = Weather::None;
+            s.weatherTurns = 0;
+            weatherChanged(s);
+            clearTerrain(s);
+        }
         // Ogerpon's mask starts to work: a new ability, which raises one stat at once.
         if (dex_.species(mon.species).base == "ogerpon") {
             mon.ability = mon.item == Item::wellspringmask ? Ability::embodyaspectwellspring : mon.item == Item::hearthflamemask ? Ability::embodyaspecthearthflame :
@@ -630,16 +862,25 @@ bool Simulator::canAct(State& s, int side, int slot, const MoveData& move, Rng& 
     Side& me = s.sides[side];
     Mon& mon = me.mon();
     if (mon.status == Status::Sleep) {
-        const int attempt = mon.statusTurns + 1;
-        const bool wakes = mon.resting ? attempt >= 3 : rng.unit() < dex_.rules().wake_chance_on(attempt);
+        const int before = mon.statusTurns, attempt = before + (abilityOf(s, side) == Ability::earlybird ? 2 : 1);
+        double sleepsOn = 1;      // Early Bird goes through two of its turns at once
+        for (int i = before + 1; i <= attempt; i++) sleepsOn *= 1 - dex_.rules().wake_chance_on(i);
+        const bool wakes = mon.resting ? attempt >= 3 : rng.unit() < 1 - sleepsOn;
         if (wakes) { mon.status = Status::None; mon.statusTurns = 0; }
-        else { mon.statusTurns++; if (!move.sleepUsable) return false; }
+        else { mon.statusTurns = static_cast<uint8_t>(attempt); if (!move.sleepUsable) return false; }
     }
     if (mon.status == Status::Freeze) {
         if (move.has(F_DEFROST) || rng.unit() < dex_.rules().thaw_chance_on(mon.statusTurns + 1)) { mon.status = Status::None; mon.statusTurns = 0; }
         else { mon.statusTurns++; return false; }
     }
-    if (me.has(Vol::Flinch)) return false;
+    if (abilityOf(s, side) == Ability::truant) {
+        mon.stage = !mon.stage;
+        if (!mon.stage) return false;
+    }
+    if (me.has(Vol::Flinch)) {
+        if (abilityOf(s, side) == Ability::steadfast) boost(s, side, {0, 0, 0, 0, 1}, false);
+        return false;
+    }
     // The other side may have blocked the move after it was chosen.
     if ((me.has(Vol::Disable) && me.disabledMove == slot) || (me.has(Vol::HealBlock) && move.has(F_HEAL)) || (me.has(Vol::ThroatChop) && move.has(F_SOUND)) ||
         (s.gravity && move.has(F_GRAVITY)) || (me.has(Vol::Taunt) && move.category == Category::Status))
@@ -647,11 +888,13 @@ bool Simulator::canAct(State& s, int side, int slot, const MoveData& move, Rng& 
     if (me.has(Vol::Confusion)) {
         if (--me.confusionTurns == 0) me.remove(Vol::Confusion);
         else if (rng.below(3) == 0) {
+            if (abilityOf(s, side) == Ability::disguise && !mon.abilityUsed) { mon.abilityUsed = true; hurt(s, side, mon.maxhp / 8, false); return false; }
             const int a = boostedStat(mon.stats[ATK], me.boosts[ATK]), d = boostedStat(mon.stats[DEF], me.boosts[DEF]);
             hurt(s, side, (dex_.rules().level_factor() * 40 * a / std::max(d, 1) / 50 + 2) * (85 + rng.below(16)) / 100, false);
             return false;
         }
     }
+    if (me.has(Vol::Attract) && rng.chance(50)) return false;
     if (mon.status == Status::Paralysis && rng.unit() < dex_.rules().full_paralysis_chance) return false;
     return true;
 }
@@ -669,14 +912,49 @@ int Simulator::priorityOf(const State& s, int side, Choice c) const {
     return p;
 }
 
-// Quick Claw and Custap Berry: first among moves of the same priority.
-bool Simulator::actsEarly(State& s, int side, Choice c, Rng& rng) const {
-    const Mon& mon = s.sides[side].mon();
-    if (!c.isMove() || (mon.item != Item::custapberry && mon.item != Item::quickclaw) || priorityOf(s, side, c) > 0) return false;
-    if (mon.item == Item::quickclaw) return rng.chance(20);
-    if (mon.hp * 4 > mon.maxhp) return false;
-    loseItem(s, side);
-    return true;
+// Among moves of the same priority, some go first (1) and some go last (-1).
+int Simulator::fractionalPriority(State& s, int side, Choice c, Rng& rng) const {
+    Mon& mon = s.sides[side].mon();
+    if (!c.isMove() || !mon.alive()) return 0;
+    const Ability ab = abilityOf(s, side);
+    const bool attacks = c.code == Choice::kStruggle || dex_.move(mon.moves[c.slot()].id).damaging();
+    if (ab == Ability::quickdraw && attacks && rng.chance(30)) return 1;
+    const bool slow = ab == Ability::myceliummight && !attacks;
+    if (mon.item == Item::quickclaw && !slow && rng.chance(20)) return 1;
+    if (mon.item == Item::custapberry && !slow && mayEat(s, side) && (mon.hp * 4 <= mon.maxhp || (ab == Ability::gluttony && mon.hp * 2 <= mon.maxhp))) {
+        loseItem(s, side);
+        s.sides[side].cudTurns = std::min<uint8_t>(s.sides[side].cudTurns, 1);
+        return 1;
+    }
+    return slow || ab == Ability::stall || mon.item == Item::laggingtail ? -1 : 0;
+}
+
+// Mold Breaker gets a status past an ability that forbids it, and Skill Swap can bring such an ability too late. It is cured at once.
+void Simulator::shakeOff(State& s, int side) const {
+    Side& me = s.sides[side];
+    if (me.active < 0 || !me.mon().alive()) return;
+    Mon& mon = me.mon();
+    if (mon.status == Status::None && !me.has(Vol::Confusion) && !me.has(Vol::Attract) && !me.has(Vol::Taunt)) return;
+    bool cured = false;
+    switch (abilityOf(s, side)) {
+        case Ability::immunity: case Ability::pastelveil: cured = mon.status == Status::Poison || mon.status == Status::Toxic; break;
+        case Ability::insomnia: case Ability::vitalspirit: cured = mon.status == Status::Sleep; break;
+        case Ability::limber: cured = mon.status == Status::Paralysis; break;
+        case Ability::magmaarmor: cured = mon.status == Status::Freeze; break;
+        case Ability::thermalexchange: case Ability::waterbubble: case Ability::waterveil: cured = mon.status == Status::Burn; break;
+        case Ability::owntempo: me.remove(Vol::Confusion); break;
+        case Ability::oblivious: me.remove(Vol::Attract); me.remove(Vol::Taunt); break;
+        default: break;
+    }
+    if (cured) { mon.status = Status::None; mon.statusTurns = 0; mon.resting = false; }
+}
+
+// Soul-Heart grows whenever somebody faints. `standing` says who was alive before.
+void Simulator::soulHeart(State& s, const std::array<bool, 2>& standing) const {
+    for (int fallen : {0, 1}) {
+        const Side &gone = s.sides[fallen], &other = s.sides[1 - fallen];
+        if (standing[static_cast<size_t>(fallen)] && !gone.mon().alive() && other.mon().alive() && abilityOf(s, 1 - fallen) == Ability::soulheart) boost(s, 1 - fallen, {0, 0, 1}, false);
+    }
 }
 
 void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) const {
@@ -686,6 +964,7 @@ void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) cons
     if (me.actions < 200) me.actions++;
     if (!c.isMove()) {
         me.remove(Vol::MustRecharge);
+        if (abilityOf(s, side) == Ability::truant) me.mon().stage = 0;
         me.movedThisTurn = true;
         return;
     }
@@ -709,6 +988,8 @@ void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) cons
     me.remove(Vol::DestinyBond);
     if (!canAct(s, side, chosen, move, rng)) {
         me.remove(Vol::Charging);
+        if (moveType(dex_, s, side, move) == Type::Electric) me.remove(Vol::Charge);
+        me.lastMoveFailed = true;
         endLock(s, side, rng);
         me.protectStreak = 0;
         me.movedThisTurn = true;
@@ -716,12 +997,12 @@ void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) cons
     }
     // Aegislash attacks in Blade Forme and returns to Shield Forme for King's Shield.
     if (mon.ability == Ability::stancechange && (move.damaging() || move.vol == Vol::KingsShield) && inBladeForme(mon) != move.damaging()) changeForme(dex_, mon);
-    const bool choiceItem = mon.item == Item::choiceband || mon.item == Item::choicescarf || mon.item == Item::choicespecs;
+    const bool choiceItem = isMoveLocked(s, side);
     const bool pressure = abilityOf(s, 1 - side) == Ability::pressure && !move.targetsSelf &&
                           (!move.targetsFoeSide || move.sideCond != SideCond::StickyWeb) && !(move.special == Special::curse && !hasType(mon, me, Type::Ghost));
     auto payPp = [&] {
         slot.pp = static_cast<int8_t>(std::max(0, slot.pp - (pressure ? 2 : 1)));
-        if (!slot.pp && mon.item == Item::leppaberry) { loseItem(s, side); slot.pp = static_cast<int8_t>(std::min(10, move.pp)); }
+        if (!slot.pp) settleBerries(s, side);
     };
     // Two-turn moves: charge now, unless something lets them fire at once.
     bool secondHalf = false;
@@ -732,6 +1013,7 @@ void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) cons
         } else {
             const Weather w = weatherForMoves(s, side);
             Boosts up{};
+            if (move.special == Special::dive) catchFish(s, side);
             if (move.special == Special::meteorbeam || move.special == Special::electroshot) { up[SPA] = 1; boost(s, side, up, false); }
             const bool instant = ((move.special == Special::solarbeam || move.special == Special::solarblade) && isSunny(w)) || (move.special == Special::electroshot && isRainy(w));
             if (!instant) {
@@ -755,9 +1037,45 @@ void Simulator::act(State& s, int side, Choice c, bool movesLast, Rng& rng) cons
     if (choiceItem) me.choiceLock = me.lastMove;
     if (bonded && move.vol == Vol::DestinyBond) { me.movedThisTurn = true; return; }   // never twice in a row
     const int activeBefore = me.active;
-    useMove(s, side, slot.id, movesLast, rng);
-    if (me.active == activeBefore) me.movedThisTurn = true;
+    if (move.has(F_DANCE) && s.sides[1 - side].mon().alive() && abilityOf(s, 1 - side) == Ability::dancer) danceAlong(s, side, slot.id, movesLast, rng);
+    else useMove(s, side, slot.id, movesLast, rng);
+    if (me.active == activeBefore) {
+        me.movedThisTurn = true;
+        if (me.has(Vol::Charge) && move.id != "charge" && moveType(dex_, s, side, move) == Type::Electric) me.remove(Vol::Charge);
+    }
     ejectAfterDrop(s);
+}
+
+// Dancer: the other side uses the same dance at once, if it worked. That doesn't cost its turn.
+void Simulator::danceAlong(State& s, int side, int moveId, bool movesLast, Rng& rng) const {
+    const Side before[2] = {s.sides[0], s.sides[1]};
+    const int hpBefore = s.sides[side].mon().hp, slotBefore = s.sides[side].active;
+    useMove(s, side, moveId, movesLast, rng);
+    if (s.sides[side].active == slotBefore && dex_.move(moveId).damaging()) exitBelowHalf(s, side, hpBefore);   // after recoil or a Rocky Helmet
+    const MoveData& move = dex_.move(moveId);
+    Side& foe = s.sides[1 - side];
+    bool worked = false;
+    if (move.damaging()) worked = foe.mon().hp != before[1 - side].mon().hp || foe.subHp != before[1 - side].subHp || foe.mon().timesHit != before[1 - side].mon().timesHit;
+    else for (int i : {0, 1}) worked |= s.sides[i].boosts != before[i].boosts || s.sides[i].vols != before[i].vols || s.sides[i].mon().hp != before[i].mon().hp;
+    if (!worked || !foe.mon().alive() || abilityOf(s, 1 - side) != Ability::dancer || outOfReach(foe) || switchDuringTurn(s)) return;
+    const int8_t last = foe.lastMove;
+    const uint8_t same = foe.sameMoves, streak = foe.protectStreak;
+    const bool locked = foe.has(Vol::LockedMove);
+    if (foe.actions < 200) foe.actions++;
+    const bool held = isMoveLocked(s, 1 - side) && foe.choiceLock >= 0 && foe.mon().moves[foe.choiceLock].id != moveId;   // to another move
+    if (canAct(s, 1 - side, -2, move, rng) && !held) useMove(s, 1 - side, moveId, false, rng);
+    foe.lastMove = last;
+    foe.sameMoves = same;
+    foe.protectStreak = streak;
+    if (!locked) foe.remove(Vol::LockedMove);
+}
+
+// Cramorant comes up with a fish from Surf and Dive. When it is hit, it spits that at the attacker.
+void Simulator::catchFish(State& s, int side) const {
+    Mon& mon = s.sides[side].mon();
+    if (mon.ability != Ability::gulpmissile || mon.stage || dex_.species(mon.species).base != "cramorant") return;
+    mon.stage = mon.hp * 2 <= mon.maxhp ? 2 : 1;
+    std::copy(mon.baseTypes, mon.baseTypes + 2, mon.types);   // another forme, so Soak is over
 }
 
 // Outrage and similar are over: the user is confused if this was the last turn anyway.
@@ -771,7 +1089,7 @@ void Simulator::endLock(State& s, int side, Rng& rng) const {
 // The move did not reach its target. Some moves hurt the user all the same.
 void Simulator::missed(State& s, int side, const MoveData& move, Rng& rng) const {
     Mon& mon = s.sides[side].mon();
-    if (move.special == Special::fling) loseItem(s, side);
+    if (move.special == Special::fling) loseItem(s, side, Gone::Thrown);
     if (move.crash) hurt(s, side, mon.maxhp / 2, true);
     if (move.mindBlown) hurt(s, side, (mon.maxhp + 1) / 2, true);
     if (move.selfdestruct && move.damaging() && move.special != Special::finalgambit) mon.hp = 0;
@@ -794,7 +1112,12 @@ void Simulator::changeTypeToMove(State& s, int side, const MoveData& move) const
 // Moves with a condition, such as Sucker Punch, fail before anything else happens.
 bool Simulator::cannotWork(const State& s, int side, const MoveData& move) const {
     const Side &me = s.sides[side], &foe = s.sides[1 - side];
+    if (move.selfdestruct || move.mindBlown) {
+        const bool damps = move.damaging() && move.special != Special::finalgambit && (abilityOf(s, side) == Ability::damp || targetAbility(s, side, move) == Ability::damp);
+        if (damps && move.id != "steelbeam" && move.id != "chloroblast") return true;
+    }
     switch (move.special) {
+        case Special::aurawheel: return dex_.species(me.mon().species).base != "morpeko";
         case Special::suckerpunch: case Special::thunderclap: case Special::upperhand: {
             // These only work on a target that is about to attack; step() leaves its choice in s.pending.
             if (foe.movedThisTurn) return true;
@@ -821,7 +1144,9 @@ void Simulator::performMove(State& s, int side, int moveId, bool movesLast, Rng&
     for (int i = 0; i < 4; i++) if (me.mon().moves[i].id == moveId) me.lastMove = static_cast<int8_t>(i);
     if (me.lastMove < 0) { me.lastMove = 0; me.mon().moves[0].id = static_cast<int16_t>(moveId); }
     s.pendingSide = -1;
+    const int hpBefore = s.sides[side].mon().hp, slotBefore = s.sides[side].active;
     useMove(s, side, moveId, movesLast, rng);
+    if (s.sides[side].active == slotBefore && dex_.move(moveId).damaging()) exitBelowHalf(s, side, hpBefore);   // after recoil or a Rocky Helmet
     ejectAfterDrop(s);
 }
 
@@ -888,6 +1213,7 @@ void Simulator::useMove(State& s, int side, int moveId, bool movesLast, Rng& rng
 
         // Accuracy
         int acc = move.accuracy;
+        if (def == Ability::wonderskin && acc && move.category == Category::Status) acc = 50;
         const Weather w = weatherForMoves(s, side);
         if (move.sureInRain) {
             if (isRainy(w)) acc = 0;
@@ -896,12 +1222,20 @@ void Simulator::useMove(State& s, int side, int moveId, bool movesLast, Rng& rng
         if (move.special == Special::blizzard && w == Weather::Snow) acc = 0;
         if (move.id == "toxic" && hasType(me.mon(), me, Type::Poison)) acc = 0;
         if (mine == Ability::noguard || def == Ability::noguard || foe.has(Vol::GlaiveRush)) acc = 0;
-        if (acc && !neverMisses) {
-            int stage = std::clamp((def == Ability::unaware ? 0 : me.boosts[ACC]) - (move.ignoreDefBoosts || mine == Ability::unaware || mine == Ability::mindseye || mine == Ability::keeneye ? 0 : foe.boosts[EVA]), -6, 6);
+        const bool knockout = move.special == Special::sheercold || move.special == Special::fissure || move.special == Special::guillotine || move.special == Special::horndrill;
+        if (knockout && acc && !neverMisses) {      // nothing changes the chance of these moves
+            if (move.special == Special::sheercold && !hasType(me.mon(), me, Type::Ice)) acc = 20;
+            if (rng.unit() * 100 >= acc) { me.lastMoveFailed = true; missed(s, side, move, rng); return; }
+        } else if (acc && !neverMisses) {
+            int stage = std::clamp((def == Ability::unaware ? 0 : me.boosts[ACC]) - (move.ignoreDefBoosts || mine == Ability::unaware || mine == Ability::mindseye || mine == Ability::keeneye || mine == Ability::illuminate ? 0 : foe.boosts[EVA]), -6, 6);
             double p = acc * (stage >= 0 ? (3.0 + stage) / 3 : 3.0 / (3 - stage));
             if (s.gravity) p *= 6840.0 / 4096;
             if (me.mon().item == Item::widelens) p *= 1.1;
             if (mine == Ability::hustle && move.category == Category::Physical) p *= 0.8;
+            if (mine == Ability::compoundeyes) p *= 5325.0 / 4096;
+            if (mine == Ability::victorystar) p *= 4506.0 / 4096;
+            if ((def == Ability::sandveil && activeWeather(s) == Weather::Sand) || (def == Ability::snowcloak && activeWeather(s) == Weather::Snow)) p *= 3277.0 / 4096;
+            if (def == Ability::tangledfeet && foe.has(Vol::Confusion)) p *= 0.5;
             if (me.mon().item == Item::zoomlens && movesLast) p *= 1.2;
             if (me.has(Vol::Micle)) { me.remove(Vol::Micle); p *= 1.2; }
             if (foe.mon().item == Item::brightpowder) p *= 0.9;
@@ -968,6 +1302,8 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
     }
     if (move.special == Special::ragingbull || move.id == "brickbreak" || move.id == "psychicfangs") foe.reflect = foe.lightScreen = foe.auroraVeil = 0;
 
+    if (move.special == Special::surf) catchFish(s, side);
+
     // How many hits?
     int hits = move.minHits;
     if (move.maxHits > move.minHits) {
@@ -982,10 +1318,11 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
     }
 
     int critOneIn = 24;
-    int stage = move.critStage + (me.has(Vol::FocusEnergy) ? 2 : 0) + (mon.item == Item::scopelens || mon.item == Item::razorclaw ? 1 : 0);
+    int stage = move.critStage + (me.has(Vol::FocusEnergy) ? 2 : 0) + (mon.item == Item::scopelens || mon.item == Item::razorclaw ? 1 : 0) + (mine == Ability::superluck ? 1 : 0);
     if (stage == 2) critOneIn = 8;
     else if (stage == 3) critOneIn = 2;
     else if (stage >= 4) critOneIn = 1;
+    if (mine == Ability::merciless && (target.status == Status::Poison || target.status == Status::Toxic)) critOneIn = 1;
     const bool noCrit = def == Ability::shellarmor || def == Ability::battlearmor;
 
     int total = 0, landedHits = 0, lowHp = target.hp;   // lowHp: before a berry heals it
@@ -1013,28 +1350,33 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
             total += dealt;
             foe.subHp = static_cast<int16_t>(foe.subHp - damage);
             if (foe.subHp <= 0) { foe.subHp = 0; foe.remove(Vol::Substitute); }
-            if (target.item == Item::airballoon) loseItem(s, 1 - side);
+            if (target.item == Item::airballoon) loseItem(s, 1 - side, Gone::Taken);
             drain(dealt, true);
             continue;
         }
         hitSub = false;
         if ((def == Ability::disguise && !target.abilityUsed) || (def == Ability::iceface && !target.abilityUsed && r.category == Category::Physical)) {
             target.abilityUsed = true;
-            if (target.item == Item::airballoon) loseItem(s, 1 - side);
+            if (def == Ability::iceface) changeForme(dex_, target);
+            else std::copy(target.baseTypes, target.baseTypes + 2, target.types);
+            if (target.item == Item::airballoon) loseItem(s, 1 - side, Gone::Taken);
             if (def == Ability::disguise) hurt(s, 1 - side, target.maxhp / 8, false);
             if (target.timesHit < 6) target.timesHit++;
             contactEffects(s, side, move, rng);
             continue;
         }
+        // A berry that softens the hit is eaten before the hit.
+        const Item before = target.item;
+        if (before >= Item::chilanberry && before <= Item::roseliberry && r.finalMod < 4096 && resistBerryType(before) == type && (r.effectiveness > 1 || type == Type::Normal) && mayEat(s, 1 - side)) loseItem(s, 1 - side);
         if (damage >= target.hp) {
             const bool full = target.hp == target.maxhp;
             if (foe.has(Vol::Endure) || (full && def == Ability::sturdy)) damage = target.hp - 1;
             else if (full && target.item == Item::focussash) { damage = target.hp - 1; loseItem(s, 1 - side); }
             else if (target.item == Item::focusband && rng.chance(10)) damage = target.hp - 1;
+            else if (move.id == "falseswipe" || move.id == "holdback") damage = target.hp - 1;
         }
         damage = std::min<int>(damage, target.hp);
         total += damage;
-        const Item before = target.item;
         target.hp = static_cast<int16_t>(target.hp - damage);
         lowHp = target.hp;
         landedHits++;
@@ -1043,15 +1385,16 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
         foe.damageTaken = static_cast<int16_t>(damage);
         foe.damageTakenKind = r.category;
         if (target.timesHit < 6) target.timesHit++;
-        if (before == Item::airballoon) loseItem(s, 1 - side);
-        if (before >= Item::chilanberry && before <= Item::roseliberry && r.finalMod < 4096 && resistBerryType(before) == type && (r.effectiveness > 1 || type == Type::Normal)) loseItem(s, 1 - side);
-        if (target.alive() && !knocks) checkBerries(s, 1 - side);
+        if (before == Item::airballoon) loseItem(s, 1 - side, Gone::Taken);
+        if (target.alive() && !knocks && move.special != Special::psychicnoise) checkBerries(s, 1 - side);
         if (target.status == Status::Freeze && (type == Type::Fire || move.thaws)) { target.status = Status::None; target.statusTurns = 0; }
         contactEffects(s, side, move, rng);
-        if (target.item == (r.category == Category::Physical ? Item::jabocaberry : Item::rowapberry) && abilityOf(s, side) != Ability::magicguard && mon.alive()) {
+        if (target.item == (r.category == Category::Physical ? Item::jabocaberry : Item::rowapberry) && abilityOf(s, side) != Ability::magicguard && mon.alive() && mayEat(s, 1 - side)) {
+            const bool ripe = abilityOf(s, 1 - side) == Ability::ripen;
             loseItem(s, 1 - side);
-            hurt(s, side, mon.maxhp / 8, true);
+            hurt(s, side, mon.maxhp / (ripe ? 4 : 8), true);
         }
+        whenHit(s, side, move, type, total, ctx.crit, rng);
         if (def == Ability::cursedbody && !me.has(Vol::Disable) && me.lastMove >= 0 && rng.chance(30)) addVol(s, side, Vol::Disable, side, rng);
         if (target.alive()) {
             Boosts up{};
@@ -1063,7 +1406,7 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
             if ((target.item == Item::absorbbulb && type == Type::Water)) useAndBoost(s, 1 - side, {0, 0, 1});
             else if (target.item == Item::luminousmoss && type == Type::Water) useAndBoost(s, 1 - side, {0, 0, 0, 1});
             else if ((target.item == Item::cellbattery && type == Type::Electric) || (target.item == Item::snowball && type == Type::Ice)) useAndBoost(s, 1 - side, {1});
-            else if (target.item == Item::enigmaberry && r.effectiveness > 1 && !foe.has(Vol::HealBlock)) { loseItem(s, 1 - side); heal(s, 1 - side, target.maxhp / 4); }
+            else if (target.item == Item::enigmaberry && r.effectiveness > 1 && !foe.has(Vol::HealBlock) && mayEat(s, 1 - side)) { loseItem(s, 1 - side); heal(s, 1 - side, target.maxhp / (abilityOf(s, 1 - side) == Ability::ripen ? 2 : 4)); }
             if (def == Ability::watercompaction && type == Type::Water) { up = {}; up[DEF] = 2; boost(s, 1 - side, up, false); }
         }
         if (def == Ability::spicyspray) setStatus(s, side, Status::Burn, 1 - side, rng);
@@ -1074,17 +1417,17 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
     if (total == 0 && !hitSub) { if (!foe.wasHitThisTurn) me.lastMoveFailed = true; }
 
     if (move.recoil > 0 && total > 0 && mine != Ability::rockhead) hurt(s, side, std::max(1, static_cast<int>(total * move.recoil + 0.5)), true);
-    if (move.mindBlown) hurt(s, side, (mon.maxhp + 1) / 2, true);
+    if (move.mindBlown && (total > 0 || hitSub)) hurt(s, side, (mon.maxhp + 1) / 2, true);
     if (move.special == Special::struggle) hurt(s, side, (mon.maxhp + 2) / 4, false);
     if (move.selfdestruct) mon.hp = 0;
     const bool sheer = mine == Ability::sheerforce && (!move.secondaries.empty() || move.sheerForce);
-    if (move.special == Special::fling) loseItem(s, side);
+    if (move.special == Special::fling) loseItem(s, side, Gone::Thrown);
     if (mon.alive() && move.hasSelfBoosts && landed && (move.special != Special::diamondstorm || rng.chance(50))) boost(s, side, move.selfBoosts, false);
 
     const bool breaks = breaksAbilities(s, side, move);
     const bool safe = blocksExtras(s, side, move);
     if (!sheer) { const Broken off(s, 1 - side, breaks); secondaryEffects(s, side, move, hitSub, rng); }
-    if (mon.item == Item::kingsrock && !sheer && !hitSub && target.alive() && !safe) {
+    if ((mon.item == Item::kingsrock || mine == Ability::stench) && !sheer && !hitSub && target.alive() && !safe) {
         bool flinches = false;
         for (const SecondaryEffect& e : move.secondaries) flinches |= e.vol == Vol::Flinch;
         for (int h = 0; h < landedHits && !flinches; h++) if (rng.chance(mine == Ability::serenegrace ? 20 : 10)) addVol(s, 1 - side, Vol::Flinch, side, rng);
@@ -1092,12 +1435,14 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
     if (mine == Ability::toxicchain && !hitSub && !safe)
         for (int h = 0; h < landedHits; h++) if (rng.chance(30)) setStatus(s, 1 - side, Status::Toxic, side, rng);
 
+    if (move.special == Special::psychicnoise && target.alive()) checkBerries(s, 1 - side);      // too late for a healing berry
+
     // Effects written into specific moves
     if (landed && !hitSub && target.alive()) {
         addVol(s, 1 - side, move.vol, side, rng);   // Magma Storm and other trapping moves
         switch (move.special) {
             case Special::knockoff:
-                if (knocks && mon.alive()) loseItem(s, 1 - side);
+                if (knocks && mon.alive()) loseItem(s, 1 - side, Gone::Taken);
                 else if (knocks) checkBerries(s, 1 - side);
                 break;
             case Special::clearsmog: foe.boosts = {}; break;
@@ -1106,8 +1451,26 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
             case Special::triattack: if (!safe && !sheer && rng.chance(20)) setStatus(s, 1 - side, std::array{Status::Burn, Status::Paralysis, Status::Freeze}[rng.below(3)], side, rng); break;
             case Special::alluringvoice: if (!safe && !sheer && foe.statRaised) addVol(s, 1 - side, Vol::Confusion, side, rng); break;
             case Special::burningjealousy: if (!safe && !sheer && foe.statRaised) setStatus(s, 1 - side, Status::Burn, side, rng); break;
+            case Special::sparklingaria: if (!safe && !sheer && target.status == Status::Burn) target.status = Status::None; break;
+            case Special::wakeupslap: if (target.status == Status::Sleep) { target.status = Status::None; target.statusTurns = 0; target.resting = false; } break;
+            case Special::smellingsalts: if (target.status == Status::Paralysis) target.status = Status::None; break;
             case Special::throatchop: if (!safe && !sheer) addVol(s, 1 - side, Vol::ThroatChop, side, rng); break;
             default: break;
+        }
+        // What Fling throws does the rest.
+        if (move.special == Special::fling && !safe) {
+            const Item thrown = mon.lastItem;
+            if (mon.lastBerry) {
+                berryWorks(s, 1 - side, thrown);
+                if (abilityOf(s, 1 - side) == Ability::cheekpouch) heal(s, 1 - side, target.maxhp / 3);
+                if (abilityOf(s, 1 - side) == Ability::cudchew) { foe.cudBerry = thrown; foe.cudTurns = 2; }
+            } else if (thrown == Item::whiteherb) {
+                for (int8_t& b : foe.boosts) b = std::max<int8_t>(b, 0);
+            } else if (thrown == Item::flameorb) setStatus(s, 1 - side, Status::Burn, side, rng);
+            else if (thrown == Item::toxicorb) setStatus(s, 1 - side, Status::Toxic, side, rng);
+            else if (thrown == Item::poisonbarb) setStatus(s, 1 - side, Status::Poison, side, rng);
+            else if (thrown == Item::lightball) setStatus(s, 1 - side, Status::Paralysis, side, rng);
+            else if (thrown == Item::kingsrock) addVol(s, 1 - side, Vol::Flinch, side, rng);
         }
     }
     if (landed && mon.alive()) {
@@ -1120,7 +1483,7 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
                 break;
             case Special::stoneaxe: foe.stealthRock = 1; break;
             case Special::ceaselessedge: if (foe.spikes < 3) foe.spikes++; break;
-            case Special::icespinner: case Special::steelroller: s.terrain = Terrain::None; s.terrainTurns = 0; refreshParadox(s, 0); refreshParadox(s, 1); break;
+            case Special::icespinner: case Special::steelroller: clearTerrain(s); break;
             case Special::doubleshock: for (Type& t : mon.types) if (t == Type::Electric) t = Type::None; break;
             default: break;
         }
@@ -1130,15 +1493,14 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
         } else if (move.selfVol != Vol::None && move.selfVol != Vol::Roost) {
             me.add(move.selfVol);
         }
-        if (type == Type::Electric) me.remove(Vol::Charge);
         if (move.has(F_SOUND) && mon.item == Item::throatspray) { loseItem(s, side); Boosts up{}; up[SPA] = 1; boost(s, side, up, false); }
     }
     if (!target.alive()) {
         if (foe.has(Vol::DestinyBond)) mon.hp = 0;
         Boosts up{};
         if (mon.alive()) {
-            if (mine == Ability::moxie || mine == Ability::chillingneigh) { up[ATK] = 1; boost(s, side, up, false); }
-            else if (mine == Ability::grimneigh) { up[SPA] = 1; boost(s, side, up, false); }
+            if (mine == Ability::moxie || mine == Ability::chillingneigh || mine == Ability::asoneglastrier) { up[ATK] = 1; boost(s, side, up, false); }
+            else if (mine == Ability::grimneigh || mine == Ability::asonespectrier) { up[SPA] = 1; boost(s, side, up, false); }
             else if (mine == Ability::battlebond && !mon.abilityUsed && dex_.species(mon.species).id == "greninjabond" && foe.aliveCount() > 0) { mon.abilityUsed = true; boost(s, side, Boosts{1, 0, 1, 0, 1, 0, 0}, false); }
             else if (mine == Ability::beastboost || mine == Ability::eelevate) {
                 int best = 0;
@@ -1154,8 +1516,10 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
     if (move.forceSwitch && reached) forceOut(s, 1 - side, rng, breaks);
     const bool stillThere = foe.active >= 0 && &foe.mon() == &target;
     if (reached && stillThere && !sheer) {
-        if (target.item == Item::keeberry && r.category == Category::Physical) useAndBoost(s, 1 - side, {0, 1});
-        else if (target.item == Item::marangaberry && r.category == Category::Special) useAndBoost(s, 1 - side, {0, 0, 0, 1});
+        if (def == Ability::colorchange && type != Type::None && !hasType(target, foe, type) && !target.terastallized) becomeType(foe, type);
+        const bool eats = mayEat(s, 1 - side);
+        if (eats && target.item == Item::keeberry && r.category == Category::Physical) useAndBoost(s, 1 - side, {0, 1});
+        else if (eats && target.item == Item::marangaberry && r.category == Category::Special) useAndBoost(s, 1 - side, {0, 0, 0, 1});
         if (target.item == Item::ejectbutton && foe.canSwitchSomewhere()) {
             loseItem(s, 1 - side);
             foe.needSwitch = true;   // it leaves at once, and a U-turn user stays
@@ -1164,6 +1528,7 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
             forceOut(s, side, rng);
             if (&me.mon() != &mon) return;   // a U-turn user that was dragged out does not choose a replacement
         }
+        if ((def == Ability::emergencyexit || def == Ability::wimpout) && lowHp * 2 <= target.maxhp && (lowHp + total) * 2 > target.maxhp && target.hp * 2 <= target.maxhp && foe.canSwitchSomewhere() && !switchDuringTurn(s)) foe.needSwitch = true;
         if (makesContact(s, side, move) && mon.alive()) {
             const bool takes = target.heldItem() == Item::None && mon.sleepingItem == Item::None && def == Ability::pickpocket && canLoseItem(mon) && !foe.needSwitch;
             if (takes) { std::swap(mon.item, target.item); std::swap(mon.berry, target.berry); me.choiceLock = foe.choiceLock = -1; }
@@ -1176,6 +1541,36 @@ void Simulator::damagingMove(State& s, int side, const MoveData& move, bool move
         std::swap(mon.item, target.item);
         std::swap(mon.berry, target.berry);
         foe.choiceLock = -1;
+    }
+}
+
+// Abilities of the target that answer to every hit, whether it survived or not.
+void Simulator::whenHit(State& s, int side, const MoveData& move, Type type, int damage, bool crit, Rng& rng) const {
+    Side &me = s.sides[side], &foe = s.sides[1 - side];
+    Mon &mon = me.mon(), &target = foe.mon();
+    const Ability def = abilityOf(s, 1 - side);
+    auto raise = [&](Stat stat, int by) { Boosts up{}; up[stat] = static_cast<int8_t>(by); boost(s, 1 - side, up, false); };
+    switch (def) {
+        case Ability::gulpmissile: {
+            if (!target.stage || !mon.alive() || outOfReach(foe)) break;
+            const int fish = target.stage;
+            hurt(s, side, mon.maxhp / 4, true);
+            if (fish == 1) boost(s, side, {0, -1}, true);
+            else setStatus(s, side, Status::Paralysis, 1 - side, rng);
+            target.stage = 0;
+            std::copy(target.baseTypes, target.baseTypes + 2, target.types);
+            break;
+        }
+        case Ability::electromorphosis: if (target.alive()) foe.add(Vol::Charge); break;
+        case Ability::windpower: if (target.alive() && move.has(F_WIND)) foe.add(Vol::Charge); break;
+        case Ability::steamengine: if (type == Type::Fire || type == Type::Water) raise(SPE, 6); break;
+        case Ability::rattled: if (type == Type::Dark || type == Type::Bug || type == Type::Ghost) raise(SPE, 1); break;
+        case Ability::angerpoint: if (crit) raise(ATK, 12); break;
+        case Ability::sandspit: setWeather(s, 1 - side, Weather::Sand); break;
+        case Ability::seedsower: setTerrain(s, 1 - side, Terrain::Grassy); break;
+        case Ability::cottondown: boost(s, side, {0, 0, 0, 0, -1}, true); break;
+        case Ability::innardsout: if (!target.alive()) hurt(s, side, damage, true); break;
+        default: break;
     }
 }
 
@@ -1192,6 +1587,16 @@ void Simulator::contactEffects(State& s, int side, const MoveData& move, Rng& rn
     if (def == Ability::static_ && rng.chance(30)) setStatus(s, side, Status::Paralysis, 1 - side, rng);
     if (def == Ability::poisonpoint && rng.chance(30)) setStatus(s, side, Status::Poison, 1 - side, rng);
     if (def == Ability::gooey || def == Ability::tanglinghair) { Boosts slow{}; slow[SPE] = -1; boost(s, side, slow, true); }
+    if (def == Ability::effectspore && !hasType(mon, s.sides[side], Type::Grass) && mine != Ability::overcoat && mon.item != Item::safetygoggles) {
+        const int r = rng.below(100);
+        if (r < 30) setStatus(s, side, r < 11 ? Status::Sleep : r < 21 ? Status::Paralysis : Status::Poison, 1 - side, rng);
+    }
+    if (def == Ability::cutecharm && rng.chance(30)) addVol(s, side, Vol::Attract, 1 - side, rng);
+    if (def == Ability::aftermath && !target.alive() && mine != Ability::damp) hurt(s, side, mon.maxhp / 4, true);
+    if (def == Ability::perishbody && !s.sides[side].has(Vol::Perish))
+        for (Side& x : s.sides) if (!x.has(Vol::Perish)) { x.add(Vol::Perish); x.perishTurns = 4; }
+    if ((def == Ability::mummy || def == Ability::lingeringaroma) && mon.alive() && mon.ability != def) giveAbility(s, side, def, rng);
+    if (def == Ability::wanderingspirit && mon.alive()) swapAbilities(s, side, rng);
     if (target.item == Item::stickybarb && mon.item == Item::None && mon.alive()) { mon.item = Item::stickybarb; target.item = Item::None; }
 }
 
@@ -1238,33 +1643,34 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
         return;
     }
 
+    const bool breaks = breaksAbilities(s, side, move);
     switch (move.special) {
         case Special::rest:
-            if (mon.hp == mon.maxhp || mon.status == Status::Sleep || mine == Ability::insomnia || mine == Ability::purifyingsalt || ((s.terrain == Terrain::Electric || s.terrain == Terrain::Misty) && isGrounded(s, side))) return;
+            if (mon.hp == mon.maxhp || mon.status == Status::Sleep || mine == Ability::insomnia || mine == Ability::vitalspirit || mine == Ability::purifyingsalt || mine == Ability::comatose || (mine == Ability::shieldsdown && isMeteor(mon)) || ((s.terrain == Terrain::Electric || s.terrain == Terrain::Misty) && isGrounded(s, side))) return;
             mon.status = Status::Sleep;
             mon.statusTurns = 0;
             mon.resting = true;
             mon.hp = mon.maxhp;
-            if (mon.item == Item::chestoberry || mon.item == Item::lumberry) { mon.status = Status::None; mon.resting = false; loseItem(s, side); }
+            settleBerries(s, side);
             return;
         case Special::moonlight: case Special::morningsun: case Special::synthesis: {
             const Weather w = weatherForMoves(s, side);
-            heal(s, side, shareOf(mon.maxhp, isSunny(w) ? 2732 : w == Weather::None ? 2048 : 1024));
+            heal(s, side, shareOf(mon.maxhp, isSunny(w) ? 2732 : w == Weather::None || w == Weather::StrongWinds ? 2048 : 1024));
             return;
         }
         case Special::shoreup: heal(s, side, shareOf(mon.maxhp, activeWeather(s) == Weather::Sand ? 2732 : 2048)); return;
         case Special::junglehealing: case Special::lunarblessing: heal(s, side, shareOf(mon.maxhp, 1024)); mon.status = Status::None; return;
         case Special::skillswap: swapAbilities(s, side, rng); return;
-        case Special::worryseed: if (target.ability != Ability::insomnia) giveAbility(s, 1 - side, Ability::insomnia, rng); return;
-        case Special::simplebeam: if (target.ability != Ability::simple) giveAbility(s, 1 - side, Ability::simple, rng); return;
-        case Special::entrainment: if (target.ability != mon.ability && !fixedAbility(mon.ability, true)) giveAbility(s, 1 - side, mon.ability, rng); return;
+        case Special::worryseed: if (target.ability != Ability::insomnia && target.ability != Ability::truant) giveAbility(s, 1 - side, Ability::insomnia, rng); return;
+        case Special::simplebeam: if (target.ability != Ability::simple && target.ability != Ability::truant) giveAbility(s, 1 - side, Ability::simple, rng); return;
+        case Special::entrainment: if (target.ability != mon.ability && target.ability != Ability::truant && !fixedAbility(mon.ability, true) && mon.ability != Ability::wonderguard) giveAbility(s, 1 - side, mon.ability, rng); return;
         case Special::doodle: case Special::roleplay: if (target.ability != mon.ability && !fixedAbility(target.ability, true)) giveAbility(s, side, target.ability, rng); return;
         case Special::soak: case Special::magicpowder:
             if (target.terastallized) return;
             target.types[0] = move.type;
             target.types[1] = Type::None;
             return;
-        case Special::corrosivegas: if (canLoseItem(target) && def != Ability::stickyhold) loseItem(s, 1 - side); return;
+        case Special::corrosivegas: if (canLoseItem(target) && def != Ability::stickyhold) loseItem(s, 1 - side, Gone::Taken); return;
         case Special::stockpile: if (me.boosts[DEF] < 3 || me.boosts[SPD] < 3) boost(s, side, Boosts{0, 1, 0, 1, 0, 0, 0}, false); return;   // at most three times
         case Special::roost: if (mon.hp == mon.maxhp) return; heal(s, side, (mon.maxhp + 1) / 2); if (!mon.terastallized) me.add(Vol::Roost); return;
         case Special::wish: if (!me.wishTurns) { me.wishTurns = 2; me.wishHp = mon.maxhp / 2; } return;
@@ -1273,7 +1679,7 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
             if (foe.boosts[ATK] == -6) return;
             Boosts down{};
             down[ATK] = -1;
-            boost(s, 1 - side, down, true);
+            { const Broken off(s, 1 - side, breaks); boost(s, 1 - side, down, true); }
             heal(s, side, mon.item == Item::bigroot ? shareOf(gain, kBigRoot) : gain);
             return;
         }
@@ -1310,9 +1716,8 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
             me.stealthRock = me.spikes = me.toxicSpikes = me.stickyWeb = 0;
             foe.stealthRock = foe.spikes = foe.toxicSpikes = foe.stickyWeb = 0;
             foe.reflect = foe.lightScreen = foe.auroraVeil = foe.safeguard = foe.mist = 0;
-            s.terrain = Terrain::None;
-            s.terrainTurns = 0;
-            if (!foe.has(Vol::Substitute)) boost(s, 1 - side, Boosts{0, 0, 0, 0, 0, 0, -1}, true);
+            clearTerrain(s);
+            if (!foe.has(Vol::Substitute)) { const Broken off(s, 1 - side, breaks); boost(s, 1 - side, Boosts{0, 0, 0, 0, 0, 0, -1}, true); }
             return;
         case Special::tidyup:
             for (Side* x : {&me, &foe}) { x->stealthRock = x->spikes = x->toxicSpikes = x->stickyWeb = 0; x->remove(Vol::Substitute); x->subHp = 0; }
@@ -1323,6 +1728,14 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
             std::swap(me.reflect, foe.reflect); std::swap(me.lightScreen, foe.lightScreen); std::swap(me.auroraVeil, foe.auroraVeil); std::swap(me.tailwind, foe.tailwind);
             return;
         case Special::haze: me.boosts = {}; foe.boosts = {}; return;
+        case Special::purify:
+            if (foe.mon().status == Status::None) return;
+            foe.mon().status = Status::None;
+            foe.mon().statusTurns = 0;
+            foe.mon().resting = false;
+            heal(s, side, (mon.maxhp + 1) / 2);
+            return;
+        case Special::spite: if (foe.lastMove >= 0 && foe.lastMove < 4) { MoveSlot& last = foe.mon().moves[foe.lastMove]; last.pp = static_cast<int8_t>(std::max(0, last.pp - 4)); } return;
         case Special::psychup: me.boosts = foe.boosts; return;
         case Special::healbell: case Special::aromatherapy: for (Mon& m : me.mons) m.status = Status::None; return;
         case Special::takeheart: mon.status = Status::None; boost(s, side, Boosts{0, 0, 1, 1, 0, 0, 0}, false); return;
@@ -1334,11 +1747,9 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
             std::swap(mon.sleepingItem, target.sleepingItem);
             std::swap(mon.berry, target.berry);
             settleItems(s);
-            me.choiceLock = foe.choiceLock = -1;
+            for (int i : {0, 1}) if (abilityOf(s, i) != Ability::gorillatactics) s.sides[i].choiceLock = -1;
             for (int i : {side, 1 - side}) {      // a new berry may be eaten at once
-                Mon& owner = s.sides[i].mon();
-                if (cures(owner.item, owner.status)) { owner.status = Status::None; loseItem(s, i); }
-                checkBerries(s, i);
+                settleBerries(s, i);
             }
             return;
         }
@@ -1347,10 +1758,10 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
             return;
         case Special::partingshot:
         {
-            const Boosts before = foe.boosts;
-            boost(s, 1 - side, Boosts{-1, 0, -1, 0, 0, 0, 0}, true);
+            { const Broken off(s, 1 - side, breaks); boost(s, 1 - side, Boosts{-1, 0, -1, 0, 0, 0, 0}, true); }
+            const bool worked = foe.statDropped;
             foe.statDropped = false;   // Eject Pack does not react to this move
-            if (foe.boosts == before && def != Ability::mirrorarmor) return;   // it failed, so the user stays
+            if (!worked && def != Ability::mirrorarmor) return;   // it failed, so the user stays
             if (me.canSwitchSomewhere()) me.needSwitch = true;
             return;
         }
@@ -1387,7 +1798,10 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
         if (cannotBeSuppressed(target.ability) || target.item == Item::abilityshield) return;
         gasGone(s, 1 - side, rng);
         foe.add(Vol::GastroAcid);
+        forgetAbility(foe);
         settleItems(s);
+        endStrongWeather(s);
+        settleBerries(s, side);
     }
     setWeather(s, side, move.weather);
     setTerrain(s, side, move.terrain);
@@ -1395,7 +1809,7 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
         s.gravity = 5;
         for (int i : {0, 1}) knockDown(s, i);
     }
-    if (move.magicRoom) { s.magicRoom = s.magicRoom ? 0 : 5; settleItems(s); for (int i : {0, 1}) checkBerries(s, i); }
+    if (move.magicRoom) { s.magicRoom = s.magicRoom ? 0 : 5; settleItems(s); for (int i : {0, 1}) settleBerries(s, i); }
     if (move.trickRoom) {
         s.trickRoom = s.trickRoom ? 0 : 5;
         for (int i : {0, 1}) if (s.trickRoom && s.sides[i].mon().alive() && s.sides[i].mon().item == Item::roomservice) useAndBoost(s, i, {0, 0, 0, 0, -1});
@@ -1409,7 +1823,7 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
         case SideCond::Reflect: if (!me.reflect) me.reflect = screenTurns; break;
         case SideCond::LightScreen: if (!me.lightScreen) me.lightScreen = screenTurns; break;
         case SideCond::AuroraVeil: if (!me.auroraVeil && activeWeather(s) == Weather::Snow) me.auroraVeil = screenTurns; break;
-        case SideCond::Tailwind: if (!me.tailwind) me.tailwind = 4; break;
+        case SideCond::Tailwind: if (!me.tailwind) { me.tailwind = 4; if (mine == Ability::windpower) me.add(Vol::Charge); } break;
         case SideCond::Safeguard: if (!me.safeguard) me.safeguard = 5; break;
         case SideCond::Mist: if (!me.mist) me.mist = 5; break;
         case SideCond::None: break;
@@ -1422,9 +1836,15 @@ void Simulator::statusMove(State& s, int side, const MoveData& move, Rng& rng, b
 // ---------------------------------------------------------------- turn flow
 
 void Simulator::endOfTurn(State& s, Rng& rng) const {
+    endStrongWeather(s);
+    for (int side : {0, 1}) settleBerries(s, side);   // Unnerve may have fainted
+    s.turnEnding = true;
+    const int hpBefore[2] = {s.sides[0].mon().hp, s.sides[1].mon().hp};
+    const std::array<bool, 2> standing = {s.sides[0].mon().alive(), s.sides[1].mon().alive()};
+    for (Side& x : s.sides) x.remove(Vol::Micle);
     const int fast = (effectiveSpeed(s, 0) >= effectiveSpeed(s, 1)) != (s.trickRoom > 0) ? 0 : 1;
     for (int side : {0, 1}) if (!s.sides[side].mon().alive()) gasGone(s, side, rng);
-    if (s.weatherTurns && --s.weatherTurns == 0) { s.weather = Weather::None; refreshParadox(s, 0); refreshParadox(s, 1); }
+    if (s.weatherTurns && --s.weatherTurns == 0) { s.weather = Weather::None; weatherChanged(s); }
     const Weather w = activeWeather(s);
 
     // These come for the place on the field, whoever stands there.
@@ -1472,8 +1892,8 @@ void Simulator::endOfTurn(State& s, Rng& rng) const {
         ctx.crit = rng.below(24) == 0;
         const DamageResult hit = calcDamage(dex_, view, 1 - side, dex_.move(dex_.moveIndex("futuresight")), ctx);
         const int damage = hit.at(85 + rng.below(16));
-        if (hit.effectiveness == 0) return;
-        if (mon.item == Item::airballoon) loseItem(s, side);
+        if (hit.effectiveness == 0 || outOfReach(me)) return;
+        if (mon.item == Item::airballoon) loseItem(s, side, Gone::Taken);
         if (me.has(Vol::Substitute)) {
             me.subHp = static_cast<int16_t>(me.subHp - damage);
             if (me.subHp <= 0) { me.subHp = 0; me.remove(Vol::Substitute); }
@@ -1482,6 +1902,7 @@ void Simulator::endOfTurn(State& s, Rng& rng) const {
         if (abilityOf(s, side) == Ability::disguise && !mon.abilityUsed) { mon.abilityUsed = true; hurt(s, side, mon.maxhp / 8, false); }
         else hurt(s, side, damage, false);
         if (hit.effectiveness > 0 && mon.timesHit < 6) mon.timesHit++;
+        if (me.futureSource == foe.active) whenHit(s, 1 - side, dex_.move(dex_.moveIndex("futuresight")), Type::Psychic, damage, ctx.crit, rng);
     });
     each([&](int side, Side& me, Side&, Mon&, Ability) { if (wishLands[side]) heal(s, side, me.wishHp); });
     each([&](int side, Side& me, Side&, Mon& mon, Ability ab) {
@@ -1531,24 +1952,72 @@ void Simulator::endOfTurn(State& s, Rng& rng) const {
             if (me.has(Vol::Perish) && --me.perishTurns == 0) mon.hp = 0;
         });
     }
-    if (s.terrainTurns && --s.terrainTurns == 0) { s.terrain = Terrain::None; refreshParadox(s, 0); refreshParadox(s, 1); }
+    if (s.terrainTurns && --s.terrainTurns == 0) clearTerrain(s);
     if (s.trickRoom) s.trickRoom--;
     if (s.gravity) s.gravity--;
-    if (s.magicRoom && --s.magicRoom == 0) { settleItems(s); for (int i : {0, 1}) checkBerries(s, i); }
+    if (s.magicRoom && --s.magicRoom == 0) { settleItems(s); for (int i : {0, 1}) settleBerries(s, i); }
     each([&](int side, Side& me, Side& foe, Mon& mon, Ability ab) {
         if (ab == Ability::speedboost && me.turnsActive > 0) boost(s, side, Boosts{0, 0, 0, 0, 1, 0, 0}, false);
         if (abilityOf(s, 1 - side) == Ability::baddreams && foe.mon().alive() && (mon.status == Status::Sleep || ab == Ability::comatose)) hurt(s, side, mon.maxhp / 8, true);
         if (mon.item == Item::stickybarb) hurt(s, side, mon.maxhp / 8, true);
         if (mon.item == Item::toxicorb) setStatus(s, side, Status::Toxic, side, rng);
         if (mon.item == Item::flameorb) setStatus(s, side, Status::Burn, side, rng);
-        if (mon.item == Item::micleberry && mon.hp * 4 <= mon.maxhp) { loseItem(s, side); me.add(Vol::Micle); }
+        if (ab == Ability::moody) {
+            int stats[5], n = 0;
+            Boosts by{};
+            for (int i = 0; i < 5; i++) if (me.boosts[i] < 6) stats[n++] = i;
+            const int up = n ? stats[rng.below(n)] : -1;
+            if (up >= 0) by[up] = 2;
+            n = 0;
+            for (int i = 0; i < 5; i++) if (me.boosts[i] > -6 && i != up) stats[n++] = i;
+            if (n) by[stats[rng.below(n)]] = -1;
+            boost(s, side, by, false);
+        }
+        if (ab == Ability::harvest && mon.lastBerry && mon.heldItem() == Item::None && (isSunny(activeWeather(s)) || rng.chance(50))) {
+            const Item berry = mon.lastItem;
+            mon.lastItem = Item::None;
+            mon.lastBerry = false;
+            pickUp(s, side, berry, true);
+        }
+        if (ab == Ability::pickup && foe.usedItem && foe.mon().alive() && foe.mon().lastItem != Item::None && mon.heldItem() == Item::None) {
+            const Item found = foe.mon().lastItem;
+            const bool berry = foe.mon().lastBerry;
+            foe.mon().lastItem = Item::None;
+            foe.mon().lastBerry = false;
+            pickUp(s, side, found, berry);
+        }
+        if (ab == Ability::cudchew && me.cudTurns && --me.cudTurns == 0) {
+            const Item berry = me.cudBerry;
+            me.cudBerry = Item::None;
+            berryWorks(s, side, berry);
+        }
     });
+    each([&](int side, Side&, Side&, Mon& mon, Ability ab) {
+        if (ab == Ability::hungerswitch && !mon.terastallized && dex_.species(mon.species).base == "morpeko") {
+            mon.stage = !mon.stage;
+            std::copy(mon.baseTypes, mon.baseTypes + 2, mon.types);
+        }
+        formeByHp(s, side);
+    });
+    each([&](int side, Side& me, Side&, Mon& mon, Ability ab) {
+        if (mon.item == Item::micleberry && (mon.hp * 4 <= mon.maxhp || (ab == Ability::gluttony && mon.hp * 2 <= mon.maxhp)) && mayEat(s, side)) { loseItem(s, side); me.add(Vol::Micle); }
+    });
+    // Other berries wait until all of this is over.
+    s.turnEnding = false;
+    for (int side : {fast, 1 - fast}) {
+        const uint8_t before = s.sides[side].cudTurns;
+        settleBerries(s, side);
+        if (!before && s.sides[side].cudTurns) s.sides[side].cudTurns = 1;
+    }
+    for (int side : {fast, 1 - fast}) exitBelowHalf(s, side, hpBefore[side]);
+    ejectAfterDrop(s);
+    soulHeart(s, standing);
     for (Side& x : s.sides) {
         for (uint8_t* t : {&x.reflect, &x.lightScreen, &x.auroraVeil, &x.tailwind, &x.safeguard, &x.mist})
             if (*t) --*t;
         for (Vol v : {Vol::Protect, Vol::SpikyShield, Vol::BanefulBunker, Vol::BurningBulwark, Vol::SilkTrap, Vol::KingsShield, Vol::Endure, Vol::Flinch, Vol::Roost}) x.remove(v);
         if (x.turnsActive < 200) x.turnsActive++;
-        x.wasHitThisTurn = x.statRaised = false;
+        x.wasHitThisTurn = x.statRaised = x.usedItem = false;
         x.damageTaken = 0;
         x.damageTakenKind = Category::Status;
     }
@@ -1599,7 +2068,10 @@ void Simulator::step(State& s, Choice first, Choice second, Rng& rng) const {
             const int side = s.pendingSide;
             const Choice c = s.pending;
             s.pendingSide = -1;
+            const std::array<bool, 2> standing = {s.sides[0].mon().alive(), s.sides[1].mon().alive()};
             act(s, side, c, true, rng);
+            for (int i : {0, 1}) shakeOff(s, i);
+            soulHeart(s, standing);
             if (switchDuringTurn(s)) return;   // it pivoted too
         }
         if (s.turnOpen && !s.over()) endOfTurn(s, rng);
@@ -1614,7 +2086,7 @@ void Simulator::step(State& s, Choice first, Choice second, Rng& rng) const {
     for (Side& x : s.sides) x.movedThisTurn = x.wasHitThisTurn = false;
     auto speed = [&](int i) { const int v = effectiveSpeed(s, i); return s.trickRoom ? -v : v; };
     auto firstOf = [&](int a, int b) { return a != b ? (a > b ? 0 : 1) : rng.below(2); };
-    const bool early[2] = {actsEarly(s, 0, choices[0], rng), actsEarly(s, 1, choices[1], rng)};
+    const int shift[2] = {fractionalPriority(s, 0, choices[0], rng), fractionalPriority(s, 1, choices[1], rng)};
     int lead;
     if (choices[0].isSwitch() != choices[1].isSwitch()) {
         lead = choices[0].isSwitch() ? 0 : 1;
@@ -1623,8 +2095,7 @@ void Simulator::step(State& s, Choice first, Choice second, Rng& rng) const {
         const int fast = firstOf(speed(0), speed(1));
         for (int i : {fast, 1 - fast})
             if (choices[i].gimmick()) useGimmick(s, i, rng);
-        const bool late[2] = {s.sides[0].mon().item == Item::laggingtail, s.sides[1].mon().item == Item::laggingtail};
-        const int p0 = priorityOf(s, 0, choices[0]) * 3 + early[0] - late[0], p1 = priorityOf(s, 1, choices[1]) * 3 + early[1] - late[1];
+        const int p0 = priorityOf(s, 0, choices[0]) * 3 + shift[0], p1 = priorityOf(s, 1, choices[1]) * 3 + shift[1];
         lead = p0 != p1 ? (p0 > p1 ? 0 : 1) : firstOf(speed(0), speed(1));
     }
     for (int k = 0; k < 2; k++) {
@@ -1635,7 +2106,10 @@ void Simulator::step(State& s, Choice first, Choice second, Rng& rng) const {
         // was forced out after choosing loses its action (movedThisTurn is set).
         if (k == 1 && s.sides[side].movedThisTurn) break;
         if (choices[side].gimmick()) useGimmick(s, side, rng);   // still to do when the other side switched first
+        const std::array<bool, 2> standing = {s.sides[0].mon().alive(), s.sides[1].mon().alive()};
         act(s, side, choices[side], k == 1, rng);
+        for (int i : {0, 1}) shakeOff(s, i);
+        soulHeart(s, standing);
         if (switchDuringTurn(s)) return;   // U-turn or Eject Button: ask for the replacement now
     }
     s.pendingSide = -1;

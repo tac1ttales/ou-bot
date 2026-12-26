@@ -7,7 +7,7 @@ static int applyMod(int value, int mod) { return static_cast<int>((static_cast<i
 static int chain(int a, int b) { return static_cast<int>((static_cast<int64_t>(a) * b + 2048) >> 12); }
 constexpr int kX1_5 = 6144, kX1_3 = 5325, kX1_2 = 4915, kX0_5 = 2048, kX0_75 = 3072, kX1_33 = 5461, kX2 = 8192;
 
-Ability abilityOf(const State& s, int side) {
+Ability silencedAbilityOf(const State& s, int side) {
     const Side& me = s.sides[side];
     if (me.active < 0) return Ability::None;
     const Side& foe = s.sides[1 - side];
@@ -15,7 +15,28 @@ Ability abilityOf(const State& s, int side) {
                (foe.active >= 0 && foe.mon().alive() && foe.mon().ability == Ability::neutralizinggas && !foe.has(Vol::GastroAcid));
     const Ability own = me.mon().ability;
     if (me.has(Vol::GastroAcid)) return Ability::None;
-    return !gas || me.mon().item == Item::abilityshield || own == Ability::disguise || own == Ability::iceface || own == Ability::comatose ? own : Ability::None;
+    return !gas || me.mon().item == Item::abilityshield || cannotBeSuppressed(own) ? own : Ability::None;
+}
+
+bool cannotBeSuppressed(Ability a) {
+    switch (a) {
+        case Ability::asoneglastrier: case Ability::asonespectrier: case Ability::battlebond: case Ability::comatose: case Ability::disguise: case Ability::gulpmissile:
+        case Ability::iceface: case Ability::multitype: case Ability::powerconstruct: case Ability::rkssystem: case Ability::schooling: case Ability::shieldsdown:
+        case Ability::stancechange: case Ability::terashift: case Ability::zenmode: case Ability::zerotohero: return true;
+        default: return false;
+    }
+}
+
+bool mayEat(const State& s, int side) {
+    const Side& foe = s.sides[1 - side];
+    if (foe.active < 0 || !foe.mon().alive()) return true;
+    const Ability theirs = abilityOf(s, 1 - side);
+    return theirs != Ability::unnerve && theirs != Ability::asoneglastrier && theirs != Ability::asonespectrier;
+}
+
+bool isMoveLocked(const State& s, int side) {
+    const Item item = s.sides[side].mon().item;
+    return item == Item::choiceband || item == Item::choicescarf || item == Item::choicespecs || abilityOf(s, side) == Ability::gorillatactics;
 }
 
 bool breakable(Ability a) {
@@ -30,10 +51,12 @@ bool breakable(Ability a) {
         case Ability::owntempo: case Ability::pastelveil: case Ability::punkrock: case Ability::purifyingsalt: case Ability::queenlymajesty:
         case Ability::sapsipper: case Ability::shellarmor: case Ability::shielddust: case Ability::simple: case Ability::solidrock:
         case Ability::soundproof: case Ability::stickyhold: case Ability::stormdrain: case Ability::sturdy: case Ability::suctioncups:
-        case Ability::sweetveil: case Ability::tabletsofruin: case Ability::terashell: case Ability::thermalexchange: case Ability::thickfat:
-        case Ability::unaware: case Ability::vesselofruin: case Ability::vitalspirit: case Ability::voltabsorb: case Ability::waterabsorb:
+        case Ability::sweetveil: case Ability::terashell: case Ability::thermalexchange: case Ability::thickfat:
+        case Ability::unaware: case Ability::vitalspirit: case Ability::voltabsorb: case Ability::waterabsorb:
         case Ability::waterbubble: case Ability::waterveil: case Ability::wellbakedbody: case Ability::whitesmoke: case Ability::windrider:
-        case Ability::wonderguard:
+        case Ability::wonderguard: case Ability::aurabreak: case Ability::damp: case Ability::flowergift: case Ability::flowerveil: case Ability::grasspelt:
+        case Ability::heavymetal: case Ability::illuminate: case Ability::leafguard: case Ability::lightmetal: case Ability::magmaarmor: case Ability::sandveil:
+        case Ability::snowcloak: case Ability::tangledfeet: case Ability::telepathy: case Ability::wonderskin: case Ability::auraguard:
             return true;
         default: return false;
     }
@@ -140,12 +163,19 @@ bool makesContact(const State& s, int attacker, const MoveData& move) {
 
 bool canLoseItem(const Mon& mon) { return mon.heldItem() != Item::None && !mon.itemLocked; }
 
+// A few moves choose their type themselves, whatever Normalize says.
+static bool normalizes(const MoveData& move) {
+    return move.special != Special::revelationdance && move.special != Special::terrainpulse && move.special != Special::weatherball && move.id != "judgment" && move.id != "multiattack" &&
+           move.id != "technoblast" && !move.id.starts_with("hiddenpower");
+}
+
 Type moveType(const Dex&, const State& s, int attacker, const MoveData& move) {
     const Mon& mon = s.sides[attacker].mon();
     Ability ab = abilityOf(s, attacker);
     switch (move.special) {
         case Special::terablast: if (mon.terastallized) return mon.teraType; break;
         case Special::struggle: return Type::None;
+        case Special::aurawheel: if (mon.stage) return Type::Dark; break;
         case Special::terrainpulse:
             if (!isGrounded(s, attacker)) break;
             if (s.terrain == Terrain::Electric) return Type::Electric;
@@ -153,7 +183,7 @@ Type moveType(const Dex&, const State& s, int attacker, const MoveData& move) {
             if (s.terrain == Terrain::Misty) return Type::Fairy;
             if (s.terrain == Terrain::Psychic) return Type::Psychic;
             break;
-        case Special::revelationdance: return mon.terastallized ? mon.teraType : mon.types[0];
+        case Special::revelationdance: return mon.terastallized && mon.teraType != Type::Stellar ? mon.teraType : mon.types[0];
         case Special::ivycudgel:
             if (mon.item == Item::wellspringmask) return Type::Water;
             if (mon.item == Item::hearthflamemask) return Type::Fire;
@@ -170,6 +200,7 @@ Type moveType(const Dex&, const State& s, int attacker, const MoveData& move) {
         }
         default: break;
     }
+    if (ab == Ability::normalize && normalizes(move)) return Type::Normal;
     if (ab == Ability::liquidvoice && move.has(F_SOUND)) return Type::Water;
     if (move.type == Type::Normal && move.damaging()) {
         if (ab == Ability::pixilate) return Type::Fairy;
@@ -228,7 +259,10 @@ Type resistBerryType(Item item) {
     }
 }
 
-static int weightOf(const Mon& m) { return m.item == Item::floatstone ? m.weight / 2 : m.weight; }   // hectograms
+int weightOf(const Mon& m, Ability ability) {
+    const int own = ability == Ability::heavymetal ? m.weight * 2 : ability == Ability::lightmetal ? m.weight / 2 : m.weight;
+    return m.item == Item::floatstone ? own / 2 : own;
+}
 static bool lowHp(const Mon& m) { return m.hp * 3 <= m.maxhp; }
 
 static int basePower(const Dex& dex, const State& s, int attacker, const MoveData& move, const HitContext& ctx) {
@@ -255,14 +289,16 @@ static int basePower(const Dex& dex, const State& s, int attacker, const MoveDat
         case Special::hardpress: return std::max(1, 100 * target.hp / target.maxhp);
         case Special::crushgrip: return std::max(1, 120 * target.hp / target.maxhp);
         case Special::grassknot: case Special::lowkick: {
-            int w = weightOf(target);
+            int w = weightOf(target, targetAbility(s, attacker, move));
             return w >= 2000 ? 120 : w >= 1000 ? 100 : w >= 500 ? 80 : w >= 250 ? 60 : w >= 100 ? 40 : 20;
         }
         case Special::heavyslam: case Special::heatcrash: {
-            int ratio = weightOf(mon) * (abilityOf(s, attacker) == Ability::heavymetal ? 2 : 1) / std::max(1, weightOf(target));
+            int ratio = weightOf(mon, abilityOf(s, attacker)) / std::max(1, weightOf(target, targetAbility(s, attacker, move)));
             return ratio >= 5 ? 120 : ratio == 4 ? 100 : ratio == 3 ? 80 : ratio == 2 ? 60 : 40;
         }
-        case Special::hex: case Special::infernalparade: return target.status != Status::None ? move.bp * 2 : move.bp;
+        case Special::hex: case Special::infernalparade: return target.status != Status::None || target.ability == Ability::comatose ? move.bp * 2 : move.bp;
+        case Special::wakeupslap: return target.status == Status::Sleep || target.ability == Ability::comatose ? move.bp * 2 : move.bp;
+        case Special::smellingsalts: return target.status == Status::Paralysis ? move.bp * 2 : move.bp;
         case Special::lastrespects: return std::min(5050, 50 + 50 * me.faintedCount());
         case Special::ragefist: return std::min(350, 50 + 50 * mon.timesHit);
         case Special::storedpower: case Special::powertrip: {
@@ -283,7 +319,7 @@ static int basePower(const Dex& dex, const State& s, int attacker, const MoveDat
         }
         case Special::fling: { const ItemData* item = dex.item(itemId(mon.item)); return item ? item->fling : 30; }
         case Special::ficklebeam: return ctx.allOut ? move.bp * 2 : move.bp;
-        case Special::weatherball: return weatherForMoves(s, attacker) == Weather::None ? 50 : 100;
+        case Special::weatherball: return weatherForMoves(s, attacker) == Weather::None || weatherForMoves(s, attacker) == Weather::StrongWinds ? 50 : 100;
         case Special::terrainpulse: return s.terrain != Terrain::None && isGrounded(s, attacker) ? 100 : 50;
         case Special::risingvoltage: return s.terrain == Terrain::Electric && isGrounded(s, 1 - attacker) ? 140 : 70;
         case Special::terablast: return mon.terastallized && mon.teraType == Type::Stellar ? 100 : 80;
@@ -347,6 +383,8 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
             if (e == 0 && t == Type::Flying && type == Type::Ground && targetGrounded) e = 1;
             if (e == 0 && target.item == Item::ringtarget) e = 1;
             if (move.special == Special::freezedry && t == Type::Water) e = 2;
+            if (move.special == Special::flyingpress) e *= dex.effectiveness(Type::Flying, t);      // Fighting and Flying at once
+            if (weather == Weather::StrongWinds && t == Type::Flying && e > 1) e = 1;
             eff *= e;
         }
         // Iron Ball alone makes a Flying type take normal damage from the ground, whatever its other type is.
@@ -371,6 +409,9 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
     // --- Fixed damage ---
     switch (move.special) {
         case Special::superfang: case Special::naturesmadness: case Special::ruination: r.fixed = std::max(1, target.hp / 2); return r;
+        case Special::fissure: case Special::guillotine: case Special::horndrill: case Special::sheercold:   // one hit, one knockout
+            r.fixed = def == Ability::sturdy || (move.type == Type::Ice && hasType(target, foe, Type::Ice)) ? 0 : target.maxhp;
+            return r;
         case Special::endeavor: r.fixed = std::max(0, target.hp - mon.hp); return r;
         case Special::finalgambit: r.fixed = mon.hp; return r;
         case Special::counter: r.fixed = me.damageTakenKind == Category::Physical ? me.damageTaken * 2 : 0; return r;
@@ -386,7 +427,7 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
     int bpMod = 4096;
     const bool ate = move.type == Type::Normal && type != Type::Normal && move.special != Special::weatherball && move.special != Special::terrainpulse && !(move.special == Special::terablast && mon.terastallized) &&
                      (ab == Ability::pixilate || ab == Ability::aerilate || ab == Ability::refrigerate || ab == Ability::galvanize || ab == Ability::dragonize);
-    if (ate) bpMod = chain(bpMod, kX1_2);
+    if (ate || (ab == Ability::normalize && type == Type::Normal && normalizes(move))) bpMod = chain(bpMod, kX1_2);
     const bool sheer = ab == Ability::sheerforce && (!move.secondaries.empty() || move.sheerForce);
     if ((move.special == Special::facade && (mon.status == Status::Burn || mon.status == Status::Paralysis || mon.status == Status::Poison || mon.status == Status::Toxic)) ||
         (move.special == Special::brine && target.hp * 2 <= target.maxhp) ||
@@ -408,7 +449,12 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
         (ab == Ability::steelyspirit && type == Type::Steel))
         bpMod = chain(bpMod, kX1_5);
     if (ab == Ability::toxicboost && physical && (mon.status == Status::Poison || mon.status == Status::Toxic)) bpMod = chain(bpMod, dex.rules().toxic_boost);
-    if ((ab == Ability::fairyaura || abilityOf(s, 1 - attacker) == Ability::fairyaura) && type == Type::Fairy) bpMod = chain(bpMod, 5448);
+    if (ab == Ability::flareboost && !physical && mon.status == Status::Burn) bpMod = chain(bpMod, kX1_5);
+    if (ab == Ability::rivalry && (mon.gender == 1 || mon.gender == 2) && (target.gender == 1 || target.gender == 2)) bpMod = chain(bpMod, mon.gender == target.gender ? 5120 : kX0_75);
+    if (type == Type::Fairy || type == Type::Dark) {
+        const Ability aura = type == Type::Fairy ? Ability::fairyaura : Ability::darkaura, foes = abilityOf(s, 1 - attacker);
+        if (ab == aura || foes == aura) bpMod = chain(bpMod, ab == Ability::aurabreak || def == Ability::aurabreak ? kX0_75 : 5448);
+    }
     if (ab == Ability::supremeoverlord && me.fallen) {
         static constexpr int kOverlord[6] = {4096, 4506, 4915, 5325, 5734, 6144};
         bpMod = chain(bpMod, kOverlord[std::min<int>(me.fallen, 5)]);
@@ -431,8 +477,7 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
     // With Tera Stellar that goes for every type, once.
     const bool stellarBoost = mon.terastallized && mon.teraType == Type::Stellar && !(mon.stellarUsed >> static_cast<int>(type) & 1);
     if ((stellarBoost || (mon.terastallized && type == mon.teraType && type != Type::Stellar)) && bp < 60 && move.priority <= 0 && move.bp > 0 && move.maxHits == 1 &&
-        move.special != Special::storedpower && move.special != Special::powertrip && move.special != Special::electroball && move.special != Special::gyroball &&
-        move.special != Special::grassknot && move.special != Special::lowkick && move.special != Special::heavyslam && move.special != Special::heatcrash)
+        move.special != Special::eruption && move.special != Special::waterspout && move.special != Special::dragonenergy)
         bp = 60;
 
     // --- Attack ---
@@ -448,8 +493,10 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
     if ((ab == Ability::guts && mon.status != Status::None && physical) || (ab == Ability::solarpower && sunny(weather) && !physical) ||
         (lowHp(mon) && ((ab == Ability::overgrow && type == Type::Grass) || (ab == Ability::blaze && type == Type::Fire) || (ab == Ability::torrent && type == Type::Water) || (ab == Ability::swarm && type == Type::Bug))) ||
         (me.has(Vol::FlashFire) && ab == Ability::flashfire && type == Type::Fire) || (ab == Ability::steelworker && type == Type::Steel) || (ab == Ability::firemane && type == Type::Fire) ||
-        (ab == Ability::dragonsmaw && type == Type::Dragon) || (ab == Ability::rockypayload && type == Type::Rock))
+        (ab == Ability::dragonsmaw && type == Type::Dragon) || (ab == Ability::rockypayload && type == Type::Rock) || (ab == Ability::gorillatactics && physical) ||
+        (ab == Ability::flowergift && physical && sunny(weather) && dex.species(mon.species).base == "cherrim"))
         atkMod = chain(atkMod, kX1_5);
+    if (ab == Ability::stakeout && !foe.turnsActive) atkMod = chain(atkMod, kX2);
     if (ab == Ability::transistor && type == Type::Electric) atkMod = chain(atkMod, kX1_3);
     if (ab == Ability::waterbubble && type == Type::Water) atkMod = chain(atkMod, kX2);
     if ((ab == Ability::defeatist && mon.hp * 2 <= mon.maxhp) || (ab == Ability::slowstart && physical && me.turnsActive < 5)) atkMod = chain(atkMod, kX0_5);
@@ -476,6 +523,8 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
     int defMod = 4096;
     if (def == Ability::marvelscale && target.status != Status::None && defStat == DEF) defMod = chain(defMod, kX1_5);
     if (def == Ability::furcoat && defStat == DEF) defMod = chain(defMod, kX2);
+    if (def == Ability::grasspelt && defStat == DEF && s.terrain == Terrain::Grassy) defMod = chain(defMod, kX1_5);
+    if (def == Ability::flowergift && defStat == SPD && sunny(targetWeather) && dex.species(target.species).base == "cherrim") defMod = chain(defMod, kX1_5);
     if ((ab == Ability::swordofruin && def != Ability::swordofruin && defStat == DEF) || (ab == Ability::beadsofruin && def != Ability::beadsofruin && defStat == SPD))
         defMod = chain(defMod, kX0_75);
     if (foe.has(Vol::Paradox) && foe.paradoxStat == defStat) defMod = chain(defMod, kX1_3);
@@ -528,7 +577,7 @@ DamageResult calcDamage(const Dex& dex, const State& s, int attacker, const Move
         static constexpr int kMetronome[6] = {4096, 4915, 5734, 6553, 7372, 8192};
         mod = chain(mod, kMetronome[std::min<int>(me.sameMoves, 5)]);
     }
-    if (resistBerryType(target.item) == type && type != Type::None && (eff > 1 || type == Type::Normal)) mod = chain(mod, kX0_5);
+    if (resistBerryType(target.item) == type && type != Type::None && (eff > 1 || type == Type::Normal) && mayEat(s, 1 - attacker)) mod = chain(mod, def == Ability::ripen ? 1024 : kX0_5);
     if (target.oddMove >= 0 && target.oddDamage != 4096 && &dex.move(target.oddMove) == &move) mod = chain(mod, target.oddDamage);
     r.finalMod = mod;
     if (ctx.throughProtect) r.protectMod = dex.rules().through_protect;

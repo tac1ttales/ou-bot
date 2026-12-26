@@ -2,6 +2,42 @@
 
 Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-26.1]
+
+As strong as 2026-12-25.2 in our matches, not stronger ([experiment](docs/experiments/2026-12-26-unseen-teams.md)). The gain is in what it can do.
+
+### Added
+
+- `oubot run` does everything by itself: it plays the ladder, accepts challenges, studies between the games, tests what it learned in an exam, and keeps only what holds up. `oubot report` shows how it goes, and `oubot undo` takes the latest change back ([run.md](docs/run.md)).
+- The bot notices when one of its teams keeps losing on the ladder, and looks for a better set. `oubot grow --fix TEAM --slot POKEMON` does the same by hand ([meta-teams.md](docs/meta-teams.md#when-one-pokémon-keeps-losing)).
+- The bot sees through Zoroark's disguise ([disguise.md](docs/disguise.md)).
+- It learns abilities from what doesn't happen: poison that doesn't hurt means Magic Guard or Poison Heal ([surprises.md](docs/surprises.md#abilities-that-stay-silent)).
+- It knows every Pokémon, move, item and ability of the main games, also abilities that work in stages, such as Gulp Missile ([showdown-rules.md](docs/showdown-rules.md#abilities-that-work-in-stages)). Two new tests compare them with the real Showdown.
+- Strong team styles: the bot recognizes 24 plans instead of 7, and judges what weather, terrain, Regenerator and lasting hazards are worth (`--styles`, `--plan-fields`, [team-styles.md](docs/team-styles.md)).
+- The team builder knows 22 themes (`oubot grow --theme NAME`, [meta-teams.md](docs/meta-teams.md#themes)), and a Regenerator team is the sixth master team.
+- When the bot is ahead and the battle goes in circles, it tries something else instead of accepting a tie (`--circles`, [luck.md](docs/luck.md)).
+- `--safe yes` picks the safer of two equally good moves. Off by default, because it didn't win more ([experiment](docs/experiments/2026-12-25-luck.md)).
+- `ladder --watch N` saves public games of strong players while the bot plays ([human-replays.md](docs/human-replays.md)).
+- `click-delay 20` or `long-pause 0`, typed while the bot plays, changes how long it waits before clicks ([ladder.md](docs/ladder.md#changing-it-while-the-bot-plays)).
+- `nettool rounds` lets the neural networks learn from the bot's own long searches again and again. The new networks are still off ([experiment](docs/experiments/2026-12-25-network-rounds.md)).
+- `scripts/unseen_teams.js` picks strong teams that the bot has never seen, for testing new versions.
+
+### Changed
+
+- The weekly update also refreshes what the bot knows about the game, and says what changed. What exists and what is allowed are now separate lists ([meta-teams.md](docs/meta-teams.md#what-exists-and-what-is-allowed)).
+- The network that predicts opponents is three times as wide and learned from 2.5 million battles ([predicting-opponents.md](docs/predicting-opponents.md#do-more-battles-help)). `oubot learn` goes on from an existing network instead of starting over.
+- When it judges a position, the bot knows that Quick Feet, Marvel Scale, Toxic Boost and Flare Boost profit from a status, as it already did for Guts.
+
+### Removed
+
+- The two networks that predict opponents are no longer in this repository, because the battles they learned from come without a stated license. `oubot learn` makes your own ([how](docs/predicting-opponents.md#do-more-battles-help)).
+
+### Fixed
+
+- A move that should have been a knockout but did nothing now counts as unexpected.
+- Psychic Noise stops a Sitrus Berry in time, Stored Power has at least 60 power after Terastallizing to its type, Flying Press counts as Flying too, and Mold Breaker no longer ignores Tablets of Ruin.
+- `scripts/weekly.sh` updated Showdown's rules only the first time, so a later ban could have gone unnoticed.
+
 ## [2026-12-25.2]
 
 ### Added

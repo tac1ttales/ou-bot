@@ -1,7 +1,7 @@
 abomasnow grass 1 ground 1 water 1
 alcremie poison 1 psychic 1
 alcremiemintcream steel 1
-alomomola dark 4 dragon 2 electric 1 fairy 26 flying 9 ghost 51 grass 9 ground 2 ice 1 normal 12 poison 3 steel 13 water 5
+alomomola dark 4 dragon 2 electric 1 fairy 26 flying 9 ghost 51 grass 9 ground 2 ice 1 normal 12 poison 3 steel 14 water 5
 altaria flying 1 steel 1
 ambipom fighting 1 ghost 3 normal 9
 amoonguss dark 4 fire 1 ghost 2 grass 3 steel 7 water 3
@@ -20,8 +20,8 @@ avalugg bug 1 fighting 1 ice 1 poison 2 steel 1
 avalugghisui ice 1
 azelf fairy 1 normal 2 steel 1
 azumarill fairy 1 ground 7 ice 1 rock 1 steel 6 water 30
-barraskewda ghost 1 ground 4 poison 3 water 108
-basculegion dark 1 dragon 1 electric 1 fairy 1 ice 1 water 39
+barraskewda ghost 1 ground 4 poison 3 water 109
+basculegion dark 1 dragon 1 electric 1 fairy 2 ice 1 water 39
 basculegionf dragon 1 steel 1 water 7
 basculinbluestriped dragon 1 water 1
 bastiodon fighting 1 ghost 2 ground 1 normal 1
@@ -29,8 +29,8 @@ beartic fighting 4 ground 3
 bellibolt electric 3 water 1
 bellossom fairy 1 fire 1 poison 17
 bisharp dark 5 fairy 1 fighting 2 flying 7 ghost 5
-blastoise electric 1 fire 1 grass 4 ice 1 psychic 1 steel 3 water 7
-blaziken dark 2 dragon 1 electric 3 fairy 3 fighting 17 fire 29 flying 15 ghost 6 grass 3 ground 4 rock 1
+blastoise electric 1 fighting 1 fire 1 grass 4 ground 1 ice 1 psychic 1 steel 3 water 7
+blaziken dark 2 dragon 1 electric 3 fairy 3 fighting 18 fire 29 flying 15 ghost 6 grass 3 ground 4 rock 1
 blissey dark 39 fairy 2 flying 2 ghost 13 grass 1 normal 1 poison 3 water 7
 bombirdier rock 1 steel 1
 brambleghast ghost 7 grass 1
@@ -50,29 +50,29 @@ charizard dragon 4 fire 13 ground 7 stellar 1
 chesnaught electric 1 fire 3 ghost 7 grass 2 poison 1 steel 2 water 2
 chimecho steel 2
 cinccino ghost 4 grass 1 normal 2
-cinderace bug 6 dark 4 dragon 1 fairy 1 fighting 3 fire 131 flying 19 ghost 13 grass 6 ground 2 ice 1 poison 1 rock 1 steel 1 water 2
+cinderace bug 6 dark 4 dragon 1 fairy 1 fighting 3 fire 131 flying 19 ghost 14 grass 6 ground 2 ice 1 poison 1 rock 1 steel 1 water 2
 clawitzer dark 1 dragon 4 water 3
 clefable bug 1 dark 2 electric 6 fairy 6 fighting 1 fire 12 ghost 1 grass 1 poison 26 psychic 3 steel 44 water 53
 clefairy fairy 1
 cleffa psychic 1
-clodsire bug 2 dark 13 fairy 7 fighting 1 fire 2 flying 9 ghost 1 grass 1 ice 1 poison 3 psychic 2 steel 49 water 7
+clodsire bug 2 dark 13 fairy 7 fighting 1 fire 2 flying 9 ghost 1 grass 1 ice 1 poison 3 psychic 2 steel 51 water 7
 cloyster electric 1 fairy 1 fighting 1 ghost 6 ground 13 ice 84 poison 1 rock 1 steel 2 stellar 1 water 3
 coalossal fairy 1 grass 1 water 2
 cobalion electric 1 flying 3 ghost 1 water 1
-comfey dark 1 fairy 5 fire 2 grass 3 ground 2 poison 3 psychic 1 steel 20 water 6
+comfey dark 1 fairy 5 fire 2 grass 3 ground 2 poison 4 psychic 1 steel 20 water 6
 conkeldurr electric 1 fairy 1 fighting 4 flying 1 normal 7 poison 1 steel 7
 copperajah normal 1
-corviknight dark 12 dragon 91 fairy 2 fighting 20 fire 3 flying 13 grass 1 ground 7 ice 6 normal 2 steel 2 stellar 1 water 24
+corviknight dark 12 dragon 92 fairy 2 fighting 21 fire 4 flying 13 grass 1 ground 8 ice 6 normal 2 steel 2 stellar 1 water 25
 crabominable electric 3 fighting 1
 cramorant grass 1 ground 1
 cramorantgulping grass 1
 crawdaunt dark 1 electric 1 fairy 1 ground 1 water 21
-cresselia electric 54 fairy 48 fighting 1 ghost 2 poison 53 psychic 1 steel 13
+cresselia electric 54 fairy 48 fighting 1 ghost 2 poison 54 psychic 1 steel 13
 crocalor flying 1
 cryogonal electric 1 ghost 1 ice 1
 cyclizar dragon 1 fairy 1 fire 1 ghost 2 steel 1
 dachsbun ground 1 steel 3
-darkrai dark 71 fairy 17 fighting 3 flying 1 ghost 28 ground 2 poison 182 stellar 1
+darkrai dark 71 fairy 17 fighting 3 flying 1 ghost 29 ground 2 poison 182 stellar 1
 dartrix grass 1
 decidueye grass 1
 decidueyehisui fighting 2 ghost 2 grass 1 ground 1 poison 1
@@ -84,11 +84,11 @@ diancie bug 2 fighting 4 flying 2 grass 1 ground 2 rock 1 steel 1 water 3
 dipplin steel 4
 ditto electric 1 fairy 1 ghost 2 normal 3 poison 1 steel 3
 dodrio ground 1 normal 1
-dondozo dark 40 dragon 35 electric 1 fairy 8 fighting 25 fire 1 ghost 4 grass 12 ground 2 normal 4 poison 7 steel 9 water 2
+dondozo dark 40 dragon 35 electric 1 fairy 8 fighting 25 fire 1 ghost 4 grass 13 ground 2 normal 4 poison 7 steel 10 water 2
 donphan dragon 1 fairy 1 fighting 2 ghost 4 steel 1 water 1
 dragalge electric 1 flying 1 ghost 1 water 3
-dragapult bug 3 dark 5 dragon 114 electric 5 fairy 42 fighting 2 fire 16 flying 1 ghost 124 ground 1 normal 8 poison 1 psychic 2 steel 11 stellar 1 water 1
-dragonite dragon 22 electric 5 fairy 10 fighting 1 fire 85 flying 4 ghost 6 ground 54 ice 3 normal 664 poison 2 steel 27 water 1
+dragapult bug 3 dark 5 dragon 115 electric 5 fairy 42 fighting 2 fire 16 flying 1 ghost 125 ground 1 normal 8 poison 1 psychic 2 steel 11 stellar 1 water 1
+dragonite dragon 22 electric 5 fairy 10 fighting 2 fire 88 flying 4 ghost 6 ground 54 ice 3 normal 668 poison 2 steel 29 water 1
 drednaw dark 3 ground 1 water 1
 drifblim dark 3 electric 3 fairy 4 flying 1 normal 1 steel 2
 dudunsparce fairy 1 flying 1 ghost 3 poison 1
@@ -107,7 +107,7 @@ electivire electric 3 fairy 2 fighting 1 flying 5 ice 2
 electrodehisui electric 3 grass 1
 emboar electric 1 grass 1
 empoleon fighting 3 flying 3 ghost 2 grass 2 ground 1 stellar 1 water 11
-enamorus fairy 54 fighting 5 fire 4 ghost 4 ground 37 poison 3 steel 8 stellar 2 water 1
+enamorus fairy 55 fighting 5 fire 4 ghost 4 ground 37 poison 3 steel 8 stellar 2 water 1
 enamorustherian fairy 9 fire 2 flying 1 ground 1 poison 3 steel 3
 entei flying 1 grass 2 normal 9
 espeon fairy 21 ghost 1 normal 2 psychic 3 water 1
@@ -130,32 +130,32 @@ frosmoth fire 3 grass 3 ground 2 ice 4 steel 1 water 10
 furret fairy 1
 gallade dark 1 fighting 5 fire 1 flying 1 grass 1 normal 2 psychic 7
 galvantula electric 1 ghost 5 water 1
-garchomp dragon 17 fairy 17 fire 25 flying 1 ghost 36 ground 5 ice 2 poison 5 steel 45 water 7
+garchomp dragon 17 fairy 17 fire 26 flying 1 ghost 36 ground 5 ice 2 poison 5 steel 45 water 7
 gardevoir dark 1 fairy 10 fighting 1 fire 3 ghost 2 normal 2 psychic 2 steel 6
-garganacl bug 7 dragon 5 electric 2 fairy 66 fighting 6 fire 1 flying 16 ghost 56 grass 7 ground 1 normal 3 poison 1 psychic 2 rock 1 steel 2 water 162
-gastrodon fairy 3 fire 2 poison 5
-gastrodoneast fire 1 grass 1
+garganacl bug 7 dragon 5 electric 2 fairy 67 fighting 6 fire 1 flying 17 ghost 57 grass 7 ground 1 normal 3 poison 1 psychic 2 rock 1 steel 2 water 163
+gastrodon fairy 3 fire 2 poison 5 steel 1
+gastrodoneast fire 1 grass 1 water 1
 gengar dark 4 fairy 3 fighting 2 flying 1 ghost 10 grass 2 normal 3 poison 1 rock 1
-gholdengo bug 5 dark 5 dragon 4 electric 1 fairy 340 fighting 48 fire 1 flying 82 ghost 46 ground 4 normal 8 rock 1 steel 111 water 56
+gholdengo bug 5 dark 5 dragon 4 electric 1 fairy 343 fighting 48 fire 1 flying 83 ghost 46 ground 4 normal 8 rock 1 steel 113 water 57
 girafarig fairy 1
 glaceon fairy 1 ghost 2 ground 1 ice 1 normal 1
 glastrier dragon 2 fighting 1 fire 2 flying 1 ice 3 water 2
-glimmora bug 4 dragon 1 fairy 8 flying 32 ghost 100 grass 21 ground 7 normal 2 psychic 1 rock 2 water 3
-gliscor bug 2 dark 39 dragon 5 fairy 52 fighting 1 fire 4 flying 2 ghost 12 grass 3 ground 13 ice 3 normal 188 poison 3 steel 12 stellar 1 water 136
+glimmora bug 4 dragon 1 fairy 8 flying 33 ghost 101 grass 21 ground 7 normal 2 psychic 1 rock 2 water 3
+gliscor bug 2 dark 40 dragon 5 fairy 52 fighting 1 fire 4 flying 2 ghost 13 grass 3 ground 13 ice 3 normal 189 poison 3 steel 12 stellar 1 water 137
 gogoat poison 1
 golduck ice 2 water 1
 golem steel 1
 golemalola electric 1 fighting 1 steel 1
-golurk fighting 2 ground 1
+golurk fighting 3 ghost 1 ground 1
 goodra dragon 1 fairy 6 fire 2 ghost 1 poison 1 steel 1 water 1
-goodrahisui fairy 7 fighting 1 flying 8 ghost 1 poison 1 steel 2 water 2
+goodrahisui fairy 7 fighting 1 flying 8 ghost 1 ice 1 poison 1 steel 2 water 2
 gothitelle fighting 1 psychic 2
-grafaiai dark 1 flying 4 ghost 1 ground 1 normal 1 poison 1
+grafaiai dark 1 flying 5 ghost 1 ground 1 normal 1 poison 1
 granbull fairy 4 ground 1
-greattusk dark 8 dragon 5 electric 13 fairy 15 fighting 36 fire 44 ghost 63 grass 5 ground 53 ice 64 normal 1 poison 27 psychic 1 rock 2 steel 246 water 62
+greattusk dark 8 dragon 5 electric 13 fairy 15 fighting 36 fire 44 ghost 63 grass 5 ground 53 ice 65 normal 1 poison 27 psychic 1 rock 2 steel 246 water 63
 greedent fighting 1
-greninja dark 2 electric 1 fairy 2 fighting 1 ghost 4 ground 2 ice 5 poison 11 steel 2 stellar 3 water 39
-grimmsnarl dark 4 ghost 3 poison 1 steel 4
+greninja dark 2 electric 1 fairy 2 fighting 1 ghost 4 ground 2 ice 5 poison 11 steel 2 stellar 3 water 40
+grimmsnarl dark 4 ghost 3 poison 1 steel 5
 grumpig fighting 2
 gumshoos psychic 1
 gurdurr dark 1 fighting 1
@@ -164,8 +164,8 @@ hariyama fighting 1
 hatterene bug 3 dark 3 dragon 1 electric 1 fire 14 flying 28 ghost 1 normal 6 poison 11 psychic 11 steel 50 stellar 3 water 82
 haunter ghost 1 steel 1
 hawlucha electric 35 fairy 1 fighting 11 fire 8 flying 12 ground 8 steel 44 stellar 1
-haxorus bug 2 dragon 3 fire 2 ice 1 poison 1 steel 22
-heatran bug 14 fairy 8 fire 9 flying 23 ghost 20 grass 53 ground 2 normal 10 water 2
+haxorus bug 2 dragon 3 fire 2 ice 1 poison 1 steel 23
+heatran bug 14 fairy 8 fire 9 flying 23 ghost 21 grass 54 ground 2 normal 10 water 2
 heracross dark 1 fairy 1 fighting 3 ground 2 normal 5 rock 1 stellar 1
 hippowdon flying 1 ghost 5 grass 1 ground 1 rock 1 steel 2
 hitmonchan electric 4 fighting 2 fire 3 steel 3
@@ -173,54 +173,54 @@ hitmonlee dark 1 fairy 1 fighting 5 fire 1 steel 1
 hitmontop fighting 1 steel 2
 honchkrow dark 4 flying 1
 hoopa fairy 2 fighting 1
-hoopaunbound bug 1 dark 39 fairy 8 fighting 5 flying 1 ghost 2 poison 5 psychic 8 steel 1
+hoopaunbound bug 1 dark 40 fairy 8 fighting 5 flying 1 ghost 2 poison 5 psychic 8 steel 1
 houndoom fairy 1 grass 1
 houndstone bug 1 dragon 1 ghost 1 water 1
-hydrapple dragon 4 fairy 32 fire 3 ghost 4 grass 7 ground 1 poison 49 steel 35 water 5
+hydrapple dragon 4 fairy 32 fire 3 ghost 4 grass 7 ground 1 poison 50 steel 36 water 5
 hydreigon dark 3 dragon 1 electric 3 fairy 2 fire 12 ghost 2 poison 7 steel 35
 illumise steel 1
 incineroar bug 2 dark 1 dragon 1 fairy 2 fire 5 flying 2 ghost 2 grass 1 water 2
 indeedee dark 1 fairy 13 psychic 8
 indeedeef fairy 1 psychic 1
-infernape dark 1 electric 2 fighting 1 fire 5 water 1
+infernape dark 1 electric 2 fighting 1 fire 5 flying 1 water 1
 inteleon grass 2 water 5
 ironboulder dark 1 dragon 2 fairy 2 fighting 19 flying 5 ground 4 psychic 1 rock 6
-ironcrown dark 1 fairy 1 fighting 68 flying 11 ghost 1 grass 1 ground 2 psychic 6 steel 42 water 7
+ironcrown dark 1 fairy 1 fighting 69 flying 12 ghost 1 grass 1 ground 2 psychic 7 steel 42 water 7
 ironhands bug 3 electric 1 fairy 2 fighting 11 fire 4 flying 35 grass 1 steel 3 water 3
 ironjugulis dark 4 fighting 1 ground 7 water 1
 ironleaves dark 5 electric 2 fairy 3 fighting 4 fire 1 grass 1 psychic 1
-ironmoth bug 1 dark 2 electric 2 fairy 65 fire 37 flying 25 ghost 10 grass 77 ground 2 poison 1 psychic 5 steel 1 stellar 1 water 3
-ironthorns bug 1 flying 2 ice 3 rock 1
-irontreads bug 1 dark 3 electric 4 fairy 4 fire 1 flying 10 ghost 120 grass 3 ground 40 ice 4 normal 6 steel 1 water 18
-ironvaliant dark 21 electric 51 fairy 109 fighting 7 fire 3 ghost 133 ground 1 ice 1 poison 4 psychic 5 steel 82 stellar 2 water 1
+ironmoth bug 1 dark 2 electric 2 fairy 65 fire 39 flying 25 ghost 10 grass 77 ground 2 poison 2 psychic 5 steel 1 stellar 1 water 3
+ironthorns bug 2 flying 2 ice 3 rock 1
+irontreads bug 1 dark 3 electric 4 fairy 4 fire 1 flying 10 ghost 120 grass 5 ground 40 ice 4 normal 6 steel 1 water 19
+ironvaliant dark 21 electric 51 fairy 109 fighting 7 fire 3 ghost 134 ground 1 ice 1 poison 4 psychic 5 steel 82 stellar 2 water 1
 jirachi dark 1 fairy 1 fighting 1 fire 1 psychic 1 rock 1 steel 12 water 1
 jolteon electric 6 fairy 14 flying 2 ghost 1
 joltik dragon 1
 keldeo electric 1 fighting 3 ghost 1 steel 1 water 7
-keldeoresolute fairy 2 fighting 4 ground 1 poison 1 steel 6 water 27
+keldeoresolute fairy 2 fighting 4 ground 1 poison 1 steel 6 water 28
 kilowattrel electric 2 flying 1 ice 1 steel 1
-kingambit bug 60 dark 247 dragon 1 fairy 73 fighting 29 fire 60 flying 123 ghost 265 grass 1 ground 1 normal 1 poison 2 psychic 2 steel 4
+kingambit bug 60 dark 258 dragon 1 fairy 75 fighting 30 fire 61 flying 123 ghost 269 grass 1 ground 1 normal 1 poison 2 psychic 2 steel 4
 kingdra dragon 2 fairy 1 fighting 1 ice 1 steel 9 stellar 1 water 27
 klawf ghost 1 water 1
 kleavor bug 6 ghost 1 water 2
 klefki ghost 2 water 1
 komala ghost 3 normal 1
-kommoo bug 1 dragon 4 fairy 7 fire 10 flying 1 ghost 24 normal 23 poison 1 rock 1 steel 18
+kommoo bug 1 dragon 4 fairy 7 fire 10 flying 1 ghost 25 normal 24 poison 1 rock 1 steel 18
 koraidon fire 1
 kricketune bug 1 rock 1
 krookodile dark 1 dragon 2 fairy 4 ground 5 poison 6 steel 1
-kyurem bug 2 dark 1 dragon 17 electric 1 fairy 71 fire 3 flying 1 ghost 41 ground 134 ice 203 poison 38 steel 34 stellar 1 water 3
+kyurem bug 2 dark 1 dragon 17 electric 1 fairy 71 fire 3 flying 1 ghost 41 ground 135 ice 204 poison 38 steel 35 stellar 1 water 3
 landorustherian bug 2 dark 1 dragon 8 fairy 5 fighting 1 fire 2 flying 2 ghost 16 grass 5 ground 43 rock 3 steel 4 water 61
 lanturn fairy 2 flying 1 water 1
 lapras dragon 1 fairy 1 fire 5 grass 2 ground 7 ice 3 water 5
 larvesta poison 1
 latias bug 1 dragon 1 electric 3 fairy 21 fighting 2 ghost 1 poison 23 psychic 1 steel 26
-latios dark 1 dragon 12 electric 5 fairy 7 fighting 2 ghost 1 ground 1 psychic 2 steel 32
+latios dark 1 dragon 12 electric 5 fairy 7 fighting 2 ghost 1 ground 1 psychic 2 steel 34
 leafeon grass 1 steel 1
 leavanny ghost 1
 lilligant electric 1 fairy 3 fire 9 ghost 1 grass 1 water 1
 lilliganthisui electric 1 fighting 2 fire 10 ghost 4 grass 5 ice 3 rock 1 steel 5
-lokix bug 197 dark 2 fairy 1 fighting 1 ground 1 normal 1
+lokix bug 199 dark 2 fairy 1 fighting 1 ground 1 normal 1
 lucario dragon 1 fairy 2 fighting 5 flying 1 ground 1 normal 8 steel 1
 ludicolo ice 1 steel 1 water 2
 lurantis fighting 1 fire 1 normal 2 poison 1 steel 3 water 1
@@ -234,7 +234,7 @@ magneton flying 1 grass 2
 magnezone electric 1 fairy 1 fighting 4 flying 9 ghost 2 grass 1 normal 1 water 1
 malamar dark 1 fairy 3 flying 1 poison 4
 mamoswine dragon 1 fighting 1 fire 2 ghost 2 grass 6 ground 1 ice 9 normal 1 psychic 1
-manaphy bug 1 dark 2 dragon 3 fairy 16 grass 10 ice 1 poison 9 steel 4 water 5
+manaphy bug 1 dark 2 dragon 3 fairy 16 grass 11 ice 1 poison 9 steel 5 water 5
 mandibuzz dark 2 fairy 2 ghost 5 grass 1 ground 2 poison 4 steel 8 water 7
 masquerain ground 3 rock 1 water 3
 maushold flying 1 ghost 10 normal 5
@@ -259,21 +259,21 @@ miniorviolet flying 1
 miraidon fairy 1
 misdreavus fairy 3
 mismagius electric 1 fairy 1 ghost 2 water 1
-moltres dark 1 dragon 4 fairy 34 fire 6 flying 1 ghost 1 grass 23 ground 5 ice 2 steel 1 water 8
+moltres dark 1 dragon 4 fairy 35 fire 6 flying 1 ghost 1 grass 23 ground 5 ice 2 steel 1 water 8
 moltresgalar dark 6 fairy 5 fire 1 ghost 11 ground 2 poison 1 rock 1 steel 3 water 2
 monferno fire 1
 morpeko ghost 1
 mudsdale fighting 1 ground 1 steel 1
 mukalola fighting 1 flying 1 ghost 1 steel 1 water 1
 munkidori dark 1 fighting 4
-necrozma dark 1 dragon 1 electric 1 fairy 2 ground 5 normal 1 poison 2 steel 1
+necrozma dark 1 dragon 1 electric 1 fairy 2 ground 5 normal 1 poison 3 steel 1
 ninetales bug 1 dragon 1 fairy 1 fire 5 ghost 18 grass 12 ground 1 ice 2
-ninetalesalola fairy 1 fire 2 ghost 4 grass 1 ice 3 poison 1 psychic 1 steel 4 water 21
+ninetalesalola fairy 1 fire 2 ghost 4 grass 1 ice 3 poison 1 psychic 1 steel 4 water 22
 noctowl fairy 1 ground 1
 noivern fire 3 normal 12 steel 2
-ogerpon grass 230
+ogerpon grass 231
 ogerponcornerstone rock 48
-ogerponwellspring water 706
+ogerponwellspring water 714
 okidogi bug 1 dark 17 fairy 1 flying 4 normal 4 poison 2 steel 1 water 11
 oricorio dark 1 fairy 1 fire 1 water 1
 oricoriopau fairy 1
@@ -284,7 +284,7 @@ overqwil dark 3 poison 1 water 16
 palossand dragon 1 ghost 1 poison 1 steel 1 water 1
 passimian fighting 1
 pawmot electric 10 fairy 1 flying 4 stellar 1
-pecharunt dark 72 fairy 5 fighting 1 flying 9 ghost 49 grass 9 ground 1 normal 3 poison 10 water 24
+pecharunt dark 73 fairy 5 fighting 1 flying 9 ghost 50 grass 9 ground 1 normal 3 poison 10 water 25
 pelipper flying 2 grass 7 ground 18 normal 1 poison 5 rock 1 steel 5 water 6
 perrserker steel 1
 persian normal 2
@@ -297,9 +297,9 @@ politoed ground 1 steel 1 water 1
 poliwrath fighting 3 fire 4 ground 1 ice 1 poison 1 steel 6 water 1
 polteageist dark 2 fairy 3 fighting 4 ghost 2 grass 1 normal 1 poison 1 psychic 4 steel 1
 polteageistantique dark 1 fighting 1 grass 2 normal 2 psychic 3
-porygon2 electric 4 flying 1 ghost 9 normal 1
-porygonz electric 3 fairy 1 ghost 12 ice 1 normal 5
-primarina bug 1 electric 1 fairy 9 fire 1 flying 1 ghost 8 grass 7 ground 2 normal 1 poison 52 steel 34 water 16
+porygon2 electric 4 flying 1 ghost 10 normal 1
+porygonz electric 4 fairy 1 ghost 12 ice 1 normal 5
+primarina bug 1 electric 1 fairy 9 fire 1 flying 1 ghost 8 grass 7 ground 2 normal 1 poison 52 steel 35 water 18
 primeape fighting 1 fire 9 ghost 12
 probopass fighting 1
 pyroar fire 2 normal 1
@@ -307,12 +307,12 @@ quagsire fire 1 flying 1 grass 2 ground 1 poison 3 steel 4 water 1
 quaquaval dark 2 dragon 1 fighting 2 fire 8 flying 1 ghost 2 ground 3 ice 2 poison 1 steel 13 stellar 2 water 34
 qwilfish flying 1 ghost 1
 rabsca ground 1 poison 1 water 1
-ragingbolt bug 67 dragon 18 electric 40 fairy 323 fire 6 flying 35 ghost 55 grass 7 ice 2 normal 3 poison 2 water 4
+ragingbolt bug 69 dragon 18 electric 42 fairy 328 fire 6 flying 35 ghost 55 grass 7 ice 2 normal 3 poison 2 water 4
 raichu grass 1 water 3
 raichualola electric 5 fairy 1 ground 1 water 2
 raikou electric 1 ghost 2 water 2
 rampardos ghost 1 ground 2 rock 2
-regice electric 3 fairy 2 fighting 1 ghost 2 ice 1 normal 1
+regice electric 3 fairy 2 fighting 2 ghost 2 ice 1 normal 1
 regidrago dragon 25 fairy 5 fire 1 steel 2
 regieleki electric 30 fairy 1 flying 3 ice 2 normal 5
 regigigas ghost 2
@@ -322,26 +322,26 @@ reuniclus fairy 1 fighting 6 ghost 2 grass 1 normal 2 steel 1 water 1
 revavroom fire 1 flying 4 ground 3 normal 3 steel 1
 rhydon flying 1 ground 2 water 1
 rhyhorn electric 1
-rhyperior dragon 2 fairy 1 fighting 1 flying 1 grass 1 ground 1 poison 1 steel 1
-ribombee bug 1 fairy 1 ghost 13 ground 1 psychic 1 steel 3 water 1
-rillaboom dark 9 fighting 4 fire 15 flying 4 ghost 1 grass 144 ground 1 normal 1 poison 1 rock 2 steel 1 water 4
+rhyperior dragon 2 fairy 1 fighting 1 flying 1 grass 1 ground 1 poison 1 steel 1 water 1
+ribombee bug 1 fairy 1 ghost 14 ground 1 psychic 1 steel 3 water 1
+rillaboom dark 9 fighting 4 fire 15 flying 4 ghost 1 grass 147 ground 1 normal 1 poison 1 rock 2 steel 1 water 4
 roaringmoon bug 4 dark 14 dragon 22 fairy 9 fighting 1 fire 5 flying 229 ghost 10 ground 83 normal 3 poison 10 steel 36 water 1
 rotom fairy 1
 rotomfrost electric 3
 rotomheat electric 4 ghost 1 steel 2
 rotommow electric 1
-rotomwash electric 8 fairy 1 ghost 2 poison 1 steel 13
+rotomwash electric 9 fairy 1 ghost 2 poison 1 steel 13
 rufflet normal 1
-sableye dark 2 steel 1
-salamence dragon 9 fairy 2 fire 4 flying 1 ground 2 normal 1 poison 1 steel 23 water 1
+sableye dark 2 fighting 1 poison 1 steel 1
+salamence dragon 9 fairy 2 fire 5 flying 1 ground 2 normal 1 poison 1 steel 23 water 1
 salazzle dragon 1 fairy 1 fire 2 flying 3 poison 2
 samurott water 1
-samurotthisui bug 3 dark 24 fairy 3 fighting 6 fire 3 flying 1 ghost 38 ground 1 poison 68 steel 1 stellar 1 water 30
+samurotthisui bug 3 dark 25 fairy 3 fighting 6 fire 3 flying 1 ghost 38 ground 1 poison 68 steel 1 stellar 1 water 30
 sandaconda poison 1
 sandile ground 1
 sandshrewalola ghost 1
 sandslash ghost 1
-sandslashalola ghost 2 ground 2 ice 1 rock 1 steel 1
+sandslashalola ghost 3 ground 2 ice 1 rock 1 steel 1
 sandyshocks dragon 1 electric 2 fairy 1 flying 1 ghost 2 grass 1 ice 1 normal 2 steel 1
 sawsbuck ground 1
 sawsbuckautumn normal 1
@@ -352,20 +352,20 @@ scovillain dark 1 fairy 1 fire 3 grass 3 ground 2
 scrafty dark 2 fairy 1 ice 1 poison 4 steel 1
 screamtail fighting 1 steel 3
 scyther bug 3 electric 1 flying 1 normal 2 steel 1
-serperior dragon 11 electric 2 fairy 3 fire 20 ghost 4 grass 26 ground 2 rock 2 steel 9 water 5
+serperior dragon 11 electric 2 fairy 3 fire 21 ghost 4 grass 26 ground 2 rock 2 steel 9 water 5
 shaymin ground 1
 shiftry ghost 1 grass 1
 sinistcha bug 1 dark 3 fairy 6 fighting 1 fire 1 ghost 1 grass 2 normal 1 poison 40 steel 7 water 3
-sinistchamasterpiece dark 2 fairy 3 ghost 2 grass 3 normal 1 poison 14 steel 6 water 2
+sinistchamasterpiece dark 2 fairy 3 ghost 2 grass 3 normal 1 poison 15 steel 6 water 2
 skarmory dragon 11 fighting 7 ghost 8 grass 3 ground 8 steel 4 water 2
-skeledirge dark 4 dragon 1 fairy 73 fighting 2 fire 6 flying 7 ghost 1 grass 13 ground 1 normal 7 poison 1 steel 9 water 14
+skeledirge dark 4 dragon 1 fairy 75 fighting 2 fire 6 flying 7 ghost 1 grass 15 ground 1 normal 7 poison 1 steel 9 water 14
 slaking dark 1 ground 1 normal 3
 sliggoo ghost 1
 slitherwing bug 14 dark 1 dragon 1 electric 3 fire 14 flying 1 ground 2 steel 3 water 2
 slowbro dark 1 fairy 1 fighting 5 fire 3 ground 2 normal 1 poison 2 steel 3 water 5
 slowbrogalar fighting 5 flying 4 poison 3 water 4
 slowking fairy 5 fire 1 ground 1 normal 1 poison 2 water 3
-slowkinggalar bug 2 dark 11 dragon 1 fairy 43 fighting 2 flying 12 ghost 3 grass 40 ground 2 ice 4 poison 17 psychic 5 steel 3 water 147
+slowkinggalar bug 2 dark 11 dragon 1 fairy 43 fighting 2 flying 12 ghost 3 grass 40 ground 2 ice 4 poison 17 psychic 5 steel 3 water 148
 smeargle dark 2 electric 1 flying 1 ghost 2 normal 2
 sneasel ice 1
 sneaselhisui dark 2 ghost 1
@@ -392,12 +392,12 @@ tentacruel fairy 1 ground 1 water 13
 terrakion ground 1 rock 1
 thundurus electric 1 fighting 1
 thundurustherian dark 1 electric 10 fire 1 poison 2 steel 4 water 1
-tinglu bug 1 dark 9 dragon 1 fairy 12 ghost 59 grass 1 poison 50 steel 9 water 98
+tinglu bug 1 dark 9 dragon 1 fairy 13 ghost 59 grass 1 poison 50 steel 9 water 98
 tinkaton dark 1 fairy 3 flying 3 ghost 2 grass 1 ice 1 water 10
 toedscruel ground 1 steel 1
 torkoal fairy 1 fire 11 flying 6 ghost 3 grass 9 ground 3 poison 1 water 2
 tornadus flying 1 ground 1
-tornadustherian dark 4 fairy 1 fighting 2 fire 8 flying 20 ghost 2 grass 1 ground 2 normal 2 poison 2 steel 23 water 4
+tornadustherian dark 4 fairy 2 fighting 2 fire 8 flying 20 ghost 2 grass 1 ground 2 normal 2 poison 2 steel 24 water 4
 torterra dark 1 dragon 1 fire 5 flying 1 grass 1 ground 2 poison 1 rock 5 stellar 1 water 5
 toucannon grass 1 ground 1 normal 1
 toxapex dark 4 dragon 1 electric 1 fairy 12 flying 6 ghost 4 grass 9 ground 2 normal 1 poison 14 steel 33
@@ -408,10 +408,10 @@ trevenant fighting 2 ghost 2 poison 1 steel 2
 tropius ghost 1 ground 1 rock 1
 tsareena dragon 1 ghost 1 steel 1 water 1
 typhlosion dragon 1 fighting 1 fire 12 stellar 1
-typhlosionhisui fighting 3 fire 15 grass 1
-tyranitar bug 5 dark 5 fairy 4 flying 24 ghost 30 grass 1 ground 6 poison 1 rock 10 steel 3 water 1
+typhlosionhisui fighting 3 fire 16 grass 1
+tyranitar bug 6 dark 5 fairy 4 flying 25 ghost 31 grass 1 ground 6 poison 1 rock 10 steel 3 water 1
 umbreon bug 1 fairy 1 ghost 5 poison 7 steel 3 water 1
-ursaluna dragon 3 electric 4 fairy 9 fighting 6 fire 1 flying 1 ghost 21 grass 1 ground 3 normal 69 poison 5 steel 3 water 2
+ursaluna dragon 3 electric 4 fairy 10 fighting 6 fire 1 flying 1 ghost 21 grass 1 ground 3 normal 71 poison 5 steel 3 water 2
 ursaring normal 1
 uxie fairy 1
 vaporeon flying 1 ground 2 ice 1 psychic 1 steel 4 water 1
@@ -423,21 +423,21 @@ vikavolt electric 2 fire 1 ghost 1 grass 1 steel 2
 vileplume fairy 3 fire 3 grass 1 rock 1 water 1
 vivillonpokeball grass 1
 volbeat bug 1
-volcanion bug 1 fairy 4 fire 3 flying 2 ghost 2 grass 1 ground 14 normal 1 poison 1 water 7
-walkingwake dragon 8 fairy 44 fire 14 flying 2 grass 1 ground 2 steel 6 stellar 3 water 227
+volcanion bug 1 fairy 4 fire 3 flying 2 ghost 2 grass 1 ground 14 normal 1 poison 1 water 8
+walkingwake dragon 9 fairy 44 fire 14 flying 2 grass 1 ground 2 steel 6 stellar 3 water 227
 wartortle water 1
 weavile dark 10 fairy 3 fighting 1 fire 2 ghost 21 ice 41 poison 1
 weezing dark 1 electric 1
 weezinggalar dragon 6 electric 1 fairy 1 fire 2 flying 4 ghost 9 grass 29 normal 1 poison 1 steel 6 water 3
 whimsicott dragon 1 fairy 2 ghost 6 grass 1 steel 3
-whiscash water 1
+whiscash fire 1 water 1
 wigglytuff normal 1
 wochien dark 1 fairy 1 fire 2 poison 9 stellar 1 water 1
 wugtrio water 2
 yanmega bug 17 flying 1 ghost 4 grass 1 ground 1 psychic 1
-zamazenta bug 1 dark 79 electric 8 fairy 5 fighting 25 fire 107 ghost 3 ice 14 normal 1 poison 4 rock 1 steel 175 stellar 2
+zamazenta bug 1 dark 80 electric 8 fairy 5 fighting 25 fire 108 ghost 3 ice 14 normal 1 poison 4 rock 1 steel 176 stellar 2
 zangoose ghost 3 normal 2
 zapdos dragon 2 electric 23 fairy 9 fire 14 flying 11 ghost 1 grass 9 ice 2 steel 34 water 4
 zapdosgalar dark 1 fairy 1 fighting 4 fire 2 flying 7 steel 6
-zarude dark 3 dragon 1 fairy 5 fighting 1 fire 1 poison 30 water 1
+zarude dark 3 dragon 1 fairy 5 fighting 1 fire 1 poison 31 water 1
 zarudedada dark 2 fighting 1 poison 21

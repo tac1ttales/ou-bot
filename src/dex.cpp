@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
+#include <sstream>
 
 #include "json.h"
 
@@ -38,6 +40,7 @@ Weather weatherFromId(std::string_view id) {
     if (id == "raindance") return Weather::Rain;
     if (id == "sandstorm") return Weather::Sand;
     if (id == "snowscape" || id == "snow" || id == "hail") return Weather::Snow;
+    if (id == "deltastream") return Weather::StrongWinds;
     if (id == "desolateland") return Weather::HarshSun;
     if (id == "primordialsea") return Weather::HeavyRain;
     return Weather::None;
@@ -70,7 +73,6 @@ static E lookup(const char* const (&names)[N], std::string_view id, E fallback) 
 Ability abilityFromId(std::string_view id) {
     if (id.empty()) return Ability::None;
     if (id == "static") return Ability::static_;   // "static" is a C++ keyword
-    if (id == "asoneglastrier") return Ability::chillingneigh;
     return lookup(kAbilityIds, id, Ability::Other);
 }
 Item itemFromId(std::string_view id) {
@@ -103,7 +105,7 @@ Vol volFromId(std::string_view id) {
         {"destinybond", Vol::DestinyBond}, {"charge", Vol::Charge}, {"focusenergy", Vol::FocusEnergy}, {"dragoncheer", Vol::FocusEnergy},
         {"magnetrise", Vol::MagnetRise}, {"healblock", Vol::HealBlock}, {"throatchop", Vol::ThroatChop}, {"tarshot", Vol::TarShot},
         {"syrupbomb", Vol::SyrupBomb}, {"ingrain", Vol::Ingrain}, {"aquaring", Vol::AquaRing}, {"curse", Vol::Curse},
-        {"smackdown", Vol::SmackDown}, {"torment", Vol::Torment}, {"roost", Vol::Roost}, {"micleberry", Vol::Micle}, {"gastroacid", Vol::GastroAcid}, {"trapped", Vol::Trapped}};
+        {"smackdown", Vol::SmackDown}, {"torment", Vol::Torment}, {"roost", Vol::Roost}, {"micleberry", Vol::Micle}, {"gastroacid", Vol::GastroAcid}, {"trapped", Vol::Trapped}, {"attract", Vol::Attract}};
     auto it = table.find(std::string(id));
     return it == table.end() ? Vol::None : it->second;
 }
@@ -133,7 +135,7 @@ static uint32_t flagFromId(const std::string& f) {
         {"contact", F_CONTACT}, {"protect", F_PROTECT}, {"bypasssub", F_BYPASSSUB}, {"sound", F_SOUND}, {"bullet", F_BULLET},
         {"punch", F_PUNCH}, {"bite", F_BITE}, {"slicing", F_SLICING}, {"wind", F_WIND}, {"pulse", F_PULSE}, {"powder", F_POWDER},
         {"reflectable", F_REFLECTABLE}, {"heal", F_HEAL}, {"charge", F_CHARGE}, {"futuremove", F_FUTURE},
-        {"cantusetwice", F_CANTUSETWICE}, {"defrost", F_DEFROST}, {"gravity", F_GRAVITY}};
+        {"cantusetwice", F_CANTUSETWICE}, {"defrost", F_DEFROST}, {"gravity", F_GRAVITY}, {"dance", F_DANCE}};
     auto it = table.find(f);
     return it == table.end() ? 0 : it->second;
 }
@@ -237,6 +239,9 @@ Dex::Dex(const std::string& dataDir, const rules::Rules& ruleset) : dataDir_(dat
         for (const Json& a : j["abilities"].items()) s.abilities.push_back(a.asString());
         s.nfe = j["nfe"].asBool();
         s.isMega = j["isMega"].asBool();
+        const std::string& gender = j["gender"].asString();
+        s.absent = !j["absent"].asString().empty();
+        s.gender = gender == "M" ? 1 : gender == "F" ? 2 : gender == "N" ? 3 : 0;
         speciesIndex_[s.id] = static_cast<int>(species_.size());
         species_.push_back(std::move(s));
     }
@@ -249,6 +254,7 @@ Dex::Dex(const std::string& dataDir, const rules::Rules& ruleset) : dataDir_(dat
         it.berry = j["berry"].asBool();
         it.choice = j["choice"].asBool();
         it.fling = j["fling"].asInt();
+        it.absent = !j["absent"].asString().empty();
         for (const Json& u : j["users"].items()) it.users.push_back(u.asString());
         for (const auto& [from, to] : j["megaStone"].fields()) {
             it.megas.push_back({toId(from), toId(to.asString())});
@@ -259,6 +265,17 @@ Dex::Dex(const std::string& dataDir, const rules::Rules& ruleset) : dataDir_(dat
         items_.push_back(std::move(it));
     }
     for (auto& row : chart_) row.fill(1.0f);
+    // Champions has no such file yet.
+    if (const std::string path = dataDir + "/learnsets.json"; std::ifstream(path)) {
+        const Json learnsets = Json::parseFile(path);
+        for (const auto& [species, moves] : learnsets.fields()) {
+            std::istringstream words(moves.asString());
+            std::vector<int>& known = learnable_[species];
+            for (std::string move; words >> move;) known.push_back(moveIndex(move));
+            std::sort(known.begin(), known.end());
+        }
+    }
+
     const Json chart = Json::parseFile(dataDir + "/typechart.json");
     for (const auto& [defender, attackers] : chart.fields())
         for (const auto& [attacker, value] : attackers.fields())
@@ -277,6 +294,11 @@ int Dex::speciesIndex(std::string_view id) const {
 const ItemData* Dex::item(std::string_view id) const {
     auto it = itemIndex_.find(std::string(id));
     return it == itemIndex_.end() ? nullptr : &items_[it->second];
+}
+bool Dex::canLearn(const std::string& species, const std::string& move) const {
+    const auto found = learnable_.find(species);
+    const int index = moveIndex(move);
+    return found == learnable_.end() || index < 0 || std::binary_search(found->second.begin(), found->second.end(), index);
 }
 rules::Nature Dex::nature(std::string_view id) const {
     for (const rules::Nature& n : rules::kNatures)

@@ -56,7 +56,7 @@ static SampleTeam readTeam(const Dex& dex, const Json& t) {
     return team;
 }
 
-Meta::Meta(const Dex& dex, const std::string& dir) {
+Meta::Meta(const Dex& dex, const std::string& dir) : legal_(dir) {
     const Json latest = Json::parseFile(dir + "/latest.json");
     month_ = latest["month"].asString();
     for (const Json& id : latest["banned"].items()) banned_.push_back(id.asString());
@@ -93,6 +93,9 @@ Meta::Meta(const Dex& dex, const std::string& dir) {
         for (const Json& p : t["pokemon"].items()) team.pokemon.push_back(settle(dex, p["species"].asString(), p, noStats));
         sampleTeams_.push_back(std::move(team));
     }
+    // Every list has its own download, and one that failed can still hold what was banned since.
+    const auto illegal = [&](const SampleTeam& t) { return !std::all_of(t.pokemon.begin(), t.pokemon.end(), [&](const FullSet& set) { return legal_.set(set); }); };
+    for (std::vector<SampleTeam>* teams : {&sampleTeams_, &recentTeams_, &tournamentTeams_}) std::erase_if(*teams, illegal);
 }
 
 // Its name in the statistics, which count a Pokemon with its Mega Stone separately.
@@ -114,7 +117,7 @@ void Meta::addCandidate(const Dex& dex, const std::string& id, const Json& j) {
     c.label = j["label"].asString();
     if (c.label.empty()) c.label = "from a tournament player";
     c.source = j["source"].asString();
-    if (c.set.moves.size() == 4) addSet(std::move(c));
+    if (c.set.moves.size() == 4 && legal_.set(c.set)) addSet(std::move(c));
 }
 
 // Different write-ups often settle on the same set; one copy is enough.

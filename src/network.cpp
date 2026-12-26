@@ -7,6 +7,7 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <vector>
 
 #include "damage.h"
 
@@ -33,6 +34,7 @@ struct Eight {
 // The facts about a Pokemon, in order. The first ones change during a battle.
 enum Fact {
     FHp, FHpSquared, FBurned, FParalyzed, FPoisoned, FToxic, FAsleep, FFrozen, FItem, FRocks, FSpikes, FToxicSpikes, FWeb, FActive, FTera,
+    FHealingLeft, FAttacksLeft, FUnseen, FStatusTurns, FJustCameIn,
     // the rest is worked out once
     FHeals, FPivot, FSetsHazards, FClearsHazards, FSpreadsStatus, FBoosts, FStopsBoosts, FRegenerator, FChoice, FLeftovers, FFast,
     FCount
@@ -140,7 +142,7 @@ struct NetworkMemory {
     bool sameFacts(const NetworkInputs& now, int side, int i) const { return in.alive[side][i] && std::memcmp(now.mons[side][i], in.mons[side][i], sizeof in.mons[side][i]) == 0; }
 };
 
-void Network::look(const Dex& dex, const State& s, const Matchups& matchups, NetworkInputs& in, const NetworkMemory* memory) const {
+void Network::look(const Dex& dex, const State& s, const Matchups& matchups, NetworkInputs& in, const NetworkMemory* memory, const TeamJudge* team) const {
     in.trickRoom = s.trickRoom;
     Form (&now)[2][6] = in.forms;
     for (int side = 0; side < 2; side++) {
@@ -192,6 +194,20 @@ void Network::look(const Dex& dex, const State& s, const Matchups& matchups, Net
             f[FItem] = m.item != Item::None;
             f[FActive] = active;
             f[FTera] = m.terastallized;
+            // Moves that were never used are still a secret to the other player.
+            int healing = 0, attacks = 0, unseen = 0;
+            for (const MoveSlot& slot : m.moves) {
+                if (slot.id < 0) continue;
+                const MoveData& move = dex.move(slot.id);
+                if (move.damaging()) attacks += slot.pp;
+                else if (move.has(F_HEAL)) healing = std::max<int>(healing, slot.pp);
+                unseen += slot.pp >= move.pp;
+            }
+            f[FHealingLeft] = static_cast<float>(std::min(healing, 8)) / 8;
+            f[FAttacksLeft] = static_cast<float>(std::min(attacks, 24)) / 24;
+            f[FUnseen] = static_cast<float>(unseen) / 4;
+            f[FStatusTurns] = static_cast<float>(std::min<int>(m.statusTurns, 6)) / 6;
+            f[FJustCameIn] = active && me.turnsActive == 0;
             const bool careless = m.item != Item::heavydutyboots && m.ability != Ability::magicguard && !active;
             const bool grounded = careless && m.types[0] != Type::Flying && m.types[1] != Type::Flying && m.ability != Ability::levitate;
             float rocks = 0;
@@ -243,7 +259,8 @@ void Network::look(const Dex& dex, const State& s, const Matchups& matchups, Net
         }
     }
 
-    const std::array<SideSummary, 2> summaries = summarize(dex, s, formula, formula.usesPlan() ? &matchups.plan() : nullptr);
+    const Weights& weights = formula(s.sides[0].aliveCount() + s.sides[1].aliveCount());
+    const std::array<SideSummary, 2> summaries = team ? summarize(dex, s, *team, &matchups.plan()) : summarize(dex, s, weights, weights.usesPlan() ? &matchups.plan() : nullptr);
     double lead = 0;
     for (int side = 0; side < 2; side++) {
         const SideSummary& summary = summaries[static_cast<size_t>(side)];
@@ -369,12 +386,21 @@ OUBOT_FAST static float correction(const Network::Table& t, const NetworkInputs&
     return result;
 }
 
+void Network::setFormula(const Weights& weights, const Weights* late) {
+    weights_ = weights;
+    late_ = late ? *late : weights;
+    for (size_t alive = 0; alive < mixed_.size(); alive++) {
+        mixed_[alive] = weights_;
+        for (size_t i = 0; i < kWeights; i++) mixed_[alive].points[i] += lateShare(static_cast<int>(alive)) * (late_.points[i] - weights_.points[i]);
+    }
+}
+
 float Network::lead(const NetworkInputs& in, const NetworkMemory* memory) const { return in.lead + correction(table, in, memory, nullptr); }
 
-double Network::evaluate(const Dex& dex, const State& s, const Matchups& matchups, const NetworkMemory* memory) const {
+double Network::evaluate(const Dex& dex, const State& s, const Matchups& matchups, const NetworkMemory* memory, const TeamJudge* team) const {
     if (s.over()) return s.result();
     NetworkInputs in;       // only the parts that count are filled in
-    look(dex, s, matchups, in, memory);
+    look(dex, s, matchups, in, memory, team);
     return 1.0 / (1.0 + std::exp(-static_cast<double>(lead(in, memory))));
 }
 
@@ -387,13 +413,13 @@ std::shared_ptr<const NetworkMemory> Network::remember(const Dex& dex, const Sta
 
 // ---------------------------------------------------------------- files
 
-// A text file: the formula's weights, then "table" and all numbers in order.
+// A text file: the formula's weights and those for endgames, then "table" and all numbers in order.
 void Network::save(const std::string& path, const std::string& comment) const {
     std::ofstream out(path);
     out << "# " << comment << "\nsize " << kNumbers << "\nscale " << scale << "\nlocks " << knowsLocks << "\n";
     char text[80];
-    for (size_t i = 0; i < kFirstFact + kFormulaFacts; i++) {
-        std::snprintf(text, sizeof text, "%-20s %.4f\n", weightName(i), formula.points[i]);
+    for (size_t i = 0; i < kWeights; i++) {
+        std::snprintf(text, sizeof text, "%-20s %.4f %.4f\n", weightName(i), weights_.points[i], late_.points[i]);
         out << text;
     }
     out << "table\n";
@@ -410,8 +436,11 @@ Network Network::load(const std::string& path) {
     std::ifstream in(path);
     if (!in) throw std::runtime_error("cannot open network " + path);
     Network net;
-    net.formula.points.fill(0);
+    Weights early, late;
+    early.points.fill(0);
+    late.points.fill(0);
     size_t size = 0;
+    std::vector<size_t> known;                 // the formula's facts about a side that this network learned with, in its order
     for (std::string line; std::getline(in, line);) {
         std::istringstream words(line);
         std::string name;
@@ -422,19 +451,38 @@ Network Network::load(const std::string& path) {
         if (name == "size") size = static_cast<size_t>(value);
         else if (name == "scale") net.scale = value;
         else if (name == "locks") net.knowsLocks = value != 0;
-        else for (size_t i = 0; i < kWeights; i++) if (name == weightName(i)) net.formula.points[i] = value;
+        else for (size_t i = 0; i < kWeights; i++) {
+            if (name != weightName(i)) continue;
+            early.points[i] = value;
+            if (!(words >> late.points[i])) late.points[i] = value;
+            if (i >= kFirstFact) known.push_back(i - kFirstFact);
+        }
     }
-    if (size != kNumbers) throw std::runtime_error(path + " was made for a network of another size; train it again");
-    float* numbers = reinterpret_cast<float*>(&net.table);
-    for (size_t i = 0; i < kNumbers; i++) if (!(in >> numbers[i])) throw std::runtime_error("network file ends too early: " + path);
+    // Weights that were added to the formula after the training count 0: the network doesn't know them.
+    const size_t missing = kFormulaFacts - known.size();
+    if (size + 2 * missing * kHidden != kNumbers) throw std::runtime_error(path + " was made for a network of another shape; train it again");
+    net.setFormula(early, &late);
+    auto read = [&](float* to, size_t count) {
+        for (size_t i = 0; i < count; i++) if (!(in >> to[i])) throw std::runtime_error("network file ends too early: " + path);
+    };
+    Table& t = net.table;
+    read(&t.pair[0][0], sizeof t.pair / sizeof(float));
+    read(&t.mon[0][0], sizeof t.mon / sizeof(float));
+    for (size_t chair = 0; chair < 2; chair++) {
+        float (*rows)[kHidden] = t.hidden + chair * kSideInputs;
+        read(rows[0], 2 * kMonOutputs * kHidden);
+        for (const size_t fact : known) read(rows[2 * kMonOutputs + fact], kHidden);
+    }
+    read(t.hidden[2 * kSideInputs], kHidden);
+    read(t.out, kHidden);
     return net;
 }
 
-std::function<std::function<double(const State&)>(const State&)> judgeWith(const Dex& dex, std::shared_ptr<const Network> network) {
+JudgeMaker judgeWith(const Dex& dex, std::shared_ptr<const Network> network) {
     if (!network) return nullptr;
-    return [&dex, network](const State& world) {
+    return [&dex, network](const State& world, std::shared_ptr<const TeamJudge> team) {
         auto matchups = std::make_shared<const Matchups>(dex, world);
-        return [&dex, network, matchups, memory = network->remember(dex, world, *matchups)](const State& s) { return network->evaluate(dex, s, *matchups, memory.get()); };
+        return [&dex, network, matchups, team, memory = network->remember(dex, world, *matchups)](const State& s) { return network->evaluate(dex, s, *matchups, memory.get(), team.get()); };
     };
 }
 

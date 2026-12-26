@@ -228,6 +228,9 @@ void Client::ladder(const LadderPlan& plan) {
         news = Clock::now();
     };
 
+    ClickSettings clicks = plan.clicks;
+    auto setClicks = [&](BattleRoom& room) { room.useClickDelay(clicks.percent, std::random_device{}(), clicks.longPercent); };
+
     // Starts to play in a battle, or goes back to one.
     auto begin = [&](const RunningGame& info, const std::vector<FullSet>& team) {
         Game game;
@@ -236,7 +239,7 @@ void Client::ladder(const LadderPlan& plan) {
         game.room->record().challenged = info.challenged;
         game.room->useMemory(memory_);
         game.room->useBotCheck(askIfBot);
-        if (plan.clickDelay || plan.longPause) game.room->useClickDelay(plan.clickDelay, std::random_device{}(), plan.longPause);
+        setClicks(*game.room);
         if (plan.running) plan.running->add(info);
         return games.emplace(info.room, std::move(game)).first;
     };
@@ -252,6 +255,7 @@ void Client::ladder(const LadderPlan& plan) {
         }
         games.insert(std::move(node));
     };
+    Watcher watcher(plan.watch);
     std::vector<std::string> listedGames;   // our running battles, as the server last told them
     std::vector<std::string> rejoin;        // battles of an earlier run that we still have to enter
 
@@ -261,6 +265,7 @@ void Client::ladder(const LadderPlan& plan) {
         if (!room.empty()) {
             auto it = games.find(room);
             if (it == games.end()) {
+                if (watcher.handle(room, lines, Clock::now(), sender)) return;
                 if (lines.size() < 2 || lines[1].rfind("|init|", 0) != 0) return;
                 const bool challenged = accepting && isBetween(lines, username_, accepting->who.name);
                 if (!challenged && search == Search::None) return;
@@ -301,7 +306,9 @@ void Client::ladder(const LadderPlan& plan) {
         for (const std::string& line : lines) {
             const auto p = splitString(line, '|');
             if (p.size() < 3) continue;
-            if (p[1] == "updatesearch") {
+            if (p[1] == "queryresponse" && p[2] == "roomlist") {
+                watcher.handleList(line.substr(24));
+            } else if (p[1] == "updatesearch") {
                 bool listed = false;
                 const Json status = Json::parse(line.substr(14));
                 listedGames.clear();
@@ -400,6 +407,7 @@ void Client::ladder(const LadderPlan& plan) {
     // False: the user wants to stop, and there is no battle to come back for.
     auto reconnect = [&](std::string why) {
         report(false);
+        watcher.disconnected();
         const auto giveUp = Clock::now() + std::chrono::hours(2);
         for (int wait = 2; Clock::now() < giveUp; wait = std::min(60, wait * 2)) {
             std::printf("connection lost (%s), trying again in %d s\n", why.c_str(), wait);
@@ -446,6 +454,7 @@ void Client::ladder(const LadderPlan& plan) {
         std::strftime(clock, sizeof clock, "%H:%M", std::localtime(&t));
         std::printf("%s still running: %d %sgames started, %zu being played", clock, started, plan.games ? ("of " + std::to_string(plan.games) + " ").c_str() : "", games.size());
         if (plan.challengers) std::printf(", open to challenges");
+        if (plan.watch.most) std::printf(", watching %zu others (%d saved)", watcher.watching(), watcher.saved());
         if (search != Search::None && !challenging)
             std::printf(", searching for %d min. Bots only meet other bots and people who allow them, so this can take a while", minutes(Clock::now() - searching));
         std::printf("\n");
@@ -550,7 +559,14 @@ void Client::ladder(const LadderPlan& plan) {
                 searching = now;
                 nextSearch = now + seconds(plan.pauseSeconds);
             }
+            if (plan.watch.most && !stop) {
+                std::set<std::string> avoid{toId(username_)};
+                for (const auto& [room, game] : games) avoid.insert(toId(game.room->record().opponent));
+                watcher.tick(now, sender, avoid);
+            }
             if (now - news > seconds(plan.statusSeconds)) status();
+            if (plan.changeClicks && plan.changeClicks(clicks))
+                for (const auto& [room, game] : games) setClicks(*game.room);    // a choice that waits already keeps its wait
             int listen = 200;                      // milliseconds to listen, less when a choice is due sooner
             for (const auto& [room, game] : games) {
                 game.room->sendWaiting(sender);
@@ -563,5 +579,6 @@ void Client::ladder(const LadderPlan& plan) {
             if (!reconnect(e.what())) break;
         }
     }
+    try { watcher.stop(sender); } catch (const ConnectionLost&) {}      // we were leaving anyway
     if (!refusal.empty()) throw std::runtime_error((challenging ? "stopped challenging. " : "stopped searching. ") + refusal);
 }

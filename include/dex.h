@@ -21,7 +21,7 @@ const char* typeName(Type t);
 
 enum class Category : uint8_t { Physical, Special, Status };
 enum class Status : uint8_t { None, Burn, Paralysis, Poison, Toxic, Sleep, Freeze };
-enum class Weather : uint8_t { None, Sun, Rain, Sand, Snow, HarshSun, HeavyRain };
+enum class Weather : uint8_t { None, Sun, Rain, Sand, Snow, HarshSun, HeavyRain, StrongWinds };
 enum class Terrain : uint8_t { None, Electric, Grassy, Misty, Psychic };
 Status statusFromId(std::string_view id);
 Weather weatherFromId(std::string_view id);
@@ -31,8 +31,8 @@ Terrain terrainFromId(std::string_view id);
 enum Stat { ATK, DEF, SPA, SPD, SPE, ACC, EVA };
 constexpr int kBoosts = 7;
 
-// Abilities and items the simulator treats specially. Everything else is Other:
-// it still has a name in the dex, but has no effect in a simulated battle.
+// Every ability of the game, whatever is legal at the moment, and the items the simulator treats
+// specially. Other items are Other: they have a name in the dex, but no effect in a simulated battle.
 #define OUBOT_ABILITIES(X) \
     X(adaptability) X(aerilate) X(airlock) X(analytic) X(auraguard) X(aromaveil) X(arenatrap) X(armortail) X(battlearmor) X(beadsofruin) X(beastboost) \
     X(berserk) X(blaze) X(bulletproof) X(chillingneigh) X(chlorophyll) X(clearbody) X(cloudnine) X(comatose) X(competitive) \
@@ -54,7 +54,16 @@ constexpr int kBoosts = 7;
     X(synchronize) X(tabletsofruin) X(tanglinghair) X(technician) X(terashell) X(teravolt) X(thermalexchange) X(thickfat) X(tintedlens) X(torrent) X(toughclaws) \
     X(toxicboost) X(toxicchain) X(toxicdebris) X(transistor) X(triage) X(turboblaze) X(unaware) X(unburden) X(unseenfist) X(vesselofruin) \
     X(vitalspirit) X(voltabsorb) X(waterabsorb) X(waterbubble) X(watercompaction) X(waterveil) X(weakarmor) X(wellbakedbody) X(whitesmoke) X(windrider) X(wonderguard) \
-    X(baddreams) X(battlebond) X(bigpecks) X(download) X(leafguard) X(liquidooze) X(magician) X(pickpocket) X(raindish) X(trace) X(angershell) X(sandveil)
+    X(baddreams) X(battlebond) X(bigpecks) X(download) X(leafguard) X(liquidooze) X(magician) X(pickpocket) X(raindish) X(trace) X(angershell) X(sandveil) \
+    X(aftermath) X(angerpoint) X(anticipation) X(asoneglastrier) X(asonespectrier) X(aurabreak) X(ballfetch) X(battery) X(cheekpouch) X(colorchange) X(commander) \
+    X(compoundeyes) X(costar) X(cottondown) X(curiousmedicine) X(cutecharm) X(damp) X(dancer) X(darkaura) X(deltastream) X(desolateland) X(earlybird) \
+    X(effectspore) X(electromorphosis) X(emergencyexit) X(flareboost) X(flowergift) X(flowerveil) X(forecast) X(forewarn) X(friendguard) X(frisk) X(gluttony) \
+    X(gorillatactics) X(grasspelt) X(gulpmissile) X(harvest) X(healer) X(honeygather) X(hungerswitch) X(illuminate) X(illusion) X(imposter) X(innardsout) \
+    X(lightmetal) X(lingeringaroma) X(magmaarmor) X(merciless) X(mimicry) X(moody) X(multitype) X(mummy) X(normalize) X(perishbody) X(pickup) \
+    X(powerconstruct) X(powerofalchemy) X(powerspot) X(primordialsea) X(propellertail) X(quickdraw) X(rattled) X(receiver) X(ripen) X(rivalry) X(rkssystem) \
+    X(runaway) X(sandspit) X(schooling) X(screencleaner) X(seedsower) X(shieldsdown) X(snowcloak) X(soulheart) X(stakeout) X(stall) X(stalwart) \
+    X(steadfast) X(steamengine) X(stench) X(superluck) X(supersweetsyrup) X(symbiosis) X(tangledfeet) X(telepathy) X(teraformzero) X(terashift) X(truant) \
+    X(unnerve) X(victorystar) X(wanderingspirit) X(wimpout) X(windpower) X(wonderskin) X(zenmode) X(zerotohero)
 
 #define OUBOT_ITEMS(X) \
     X(airballoon) X(assaultvest) X(blacksludge) X(boosterenergy) X(brightpowder) X(chestoberry) X(choiceband) X(choicescarf) X(choicespecs) \
@@ -72,10 +81,10 @@ constexpr int kBoosts = 7;
     X(cheriberry) X(enigmaberry) X(figyberry) X(floatstone) X(focusband) X(ganlonberry) X(gripclaw) X(jabocaberry) X(keeberry) X(kingsrock) \
     X(laggingtail) X(lansatberry) X(leppaberry) X(liechiberry) X(luminousmoss) X(marangaberry) X(metronome) X(micleberry) X(normalgem) \
     X(oranberry) X(pechaberry) X(persimberry) X(petayaberry) X(powerweight) X(rawstberry) X(ringtarget) X(roomservice) X(rowapberry) \
-    X(salacberry) X(snowball) X(starfberry) X(zoomlens)
+    X(salacberry) X(snowball) X(starfberry) X(zoomlens) X(redorb) X(blueorb)
 
 #define X(name) name,
-enum class Ability : uint8_t { None, Other, OUBOT_ABILITIES(X) };
+enum class Ability : uint16_t { None, Other, OUBOT_ABILITIES(X) };
 enum class Item : uint8_t { None, Other, OUBOT_ITEMS(X) };
 #undef X
 Ability abilityFromId(std::string_view id);
@@ -88,14 +97,14 @@ enum class Vol : uint8_t {
     None, Substitute, LeechSeed, Confusion, Taunt, Encore, Disable, Yawn, LockedMove, MustRecharge, Charging,
     Protect, SpikyShield, BanefulBunker, BurningBulwark, SilkTrap, KingsShield, Endure, Flinch, PartialTrap, SaltCure, FlashFire,
     Paradox, Unburden, NoRetreat, GlaiveRush, DestinyBond, Charge, FocusEnergy, Perish, MagnetRise, HealBlock, ThroatChop,
-    TarShot, SyrupBomb, Ingrain, AquaRing, Curse, SmackDown, ProteanUsed, TypeChanged, Torment, Roost, Micle, GastroAcid, Trapped, Count
+    TarShot, SyrupBomb, Ingrain, AquaRing, Curse, SmackDown, ProteanUsed, TypeChanged, Torment, Roost, Micle, GastroAcid, Trapped, Attract, Count
 };
 Vol volFromId(std::string_view id);
 
 enum MoveFlag : uint32_t {
     F_CONTACT = 1u << 0, F_PROTECT = 1u << 1, F_BYPASSSUB = 1u << 2, F_SOUND = 1u << 3, F_BULLET = 1u << 4, F_PUNCH = 1u << 5,
     F_BITE = 1u << 6, F_SLICING = 1u << 7, F_WIND = 1u << 8, F_PULSE = 1u << 9, F_POWDER = 1u << 10, F_REFLECTABLE = 1u << 11,
-    F_HEAL = 1u << 12, F_CHARGE = 1u << 13, F_FUTURE = 1u << 14, F_CANTUSETWICE = 1u << 15, F_DEFROST = 1u << 16, F_GRAVITY = 1u << 17,   // F_GRAVITY: a jump, which Gravity forbids
+    F_HEAL = 1u << 12, F_CHARGE = 1u << 13, F_FUTURE = 1u << 14, F_CANTUSETWICE = 1u << 15, F_DEFROST = 1u << 16, F_GRAVITY = 1u << 17, F_DANCE = 1u << 18,   // F_GRAVITY: a jump, which Gravity forbids
 };
 
 // Moves whose behaviour is not described by the data fields below.
@@ -112,7 +121,8 @@ enum MoveFlag : uint32_t {
     X(transform) X(trick) X(tripleaxel) X(triattack) X(upperhand) X(venoshock) X(waterspout) X(weatherball) X(wish) X(grassyglide) \
     X(hydrosteam) X(hardpress) X(crushgrip) X(flail) X(reversal) X(payback) X(assurance) X(takeheart) X(aromatherapy) X(shellsidearm) X(burningjealousy) X(alluringvoice) X(struggle) \
     X(beatup) X(diamondstorm) X(fling) X(junglehealing) X(lunarblessing) X(skillswap) X(stockpile) X(ficklebeam) \
-    X(worryseed) X(simplebeam) X(entrainment) X(doodle) X(roleplay) X(soak) X(magicpowder) X(corrosivegas) X(thief) X(covet) X(dreameater) X(terrainpulse)
+    X(worryseed) X(simplebeam) X(entrainment) X(doodle) X(roleplay) X(soak) X(magicpowder) X(corrosivegas) X(thief) X(covet) X(dreameater) X(terrainpulse) X(surf) X(dive) X(aurawheel) X(sheercold) X(fissure) X(guillotine) X(horndrill) \
+    X(purify) X(sparklingaria) X(wakeupslap) X(smellingsalts) X(spite) X(flyingpress)
 #define X(name) name,
 enum class Special : uint8_t { None, OUBOT_SPECIAL_MOVES(X) };
 #undef X
@@ -170,6 +180,8 @@ struct SpeciesData {
     std::array<int, 6> stats{};
     double weight = 0;
     std::vector<std::string> abilities;
+    bool absent = false;              // not in this generation, such as Shedinja in Gen 9
+    uint8_t gender = 0;               // when it is always the same: 1 male, 2 female, 3 neither
     bool nfe = false;
     bool isMega = false;
     std::string megaFrom, megaStone;  // for a Mega forme: who evolves into it, and with which item
@@ -182,6 +194,7 @@ struct ItemData {
     int fling = 0;
     std::vector<std::string> users;   // species that cannot lose this item
     std::vector<std::pair<std::string, std::string>> megas;   // species id -> Mega forme id
+    bool absent = false;              // not in this generation, such as Fire Gems in Gen 9
 };
 
 
@@ -199,6 +212,8 @@ public:
     size_t moveCount() const { return moves_.size(); }
     const ItemData* item(std::string_view id) const;
     const std::vector<ItemData>& items() const { return items_; }
+    // Whether a Pokemon can have a move at all. Yes if we don't know.
+    bool canLearn(const std::string& species, const std::string& move) const;
     rules::Nature nature(std::string_view id) const;   // neutral when unknown
     double effectiveness(Type attack, Type defend) const { return chart_[int(attack)][int(defend)]; }
     const std::string& dataDir() const { return dataDir_; }
@@ -210,5 +225,6 @@ private:
     std::vector<SpeciesData> species_;
     std::vector<ItemData> items_;
     std::unordered_map<std::string, int> moveIndex_, speciesIndex_, itemIndex_;
+    std::unordered_map<std::string, std::vector<int>> learnable_;    // by species: its moves, sorted
     std::array<std::array<float, kTypeCount>, kTypeCount> chart_{};
 };

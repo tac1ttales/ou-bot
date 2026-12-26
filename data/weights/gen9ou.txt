@@ -1,4 +1,4 @@
-# learned from 18,000 practice battles with the corrected rules and priority moves in the plan; the value of screens comes from 4,000 battles with screens teams
+# learned from 18,000 practice battles with the corrected rules and priority moves in the plan; the value of screens comes from 4,000 battles with screens teams; the numbers for strong team styles, from weather_gain on, come from 16,000 battles between teams of such styles
 alive                   60.36
 hp                      67.23
 burned_attacker        -42.23
@@ -51,3 +51,17 @@ attack_empty           -25.00
 attack_low             -15.00
 healing_empty          -38.00
 healing_low            -18.00
+weather_gain            -2.17
+weather_turns            6.81
+terrain_gain            -2.48
+terrain_turns           -6.83
+weather_returns          2.98
+terrain_returns         -4.90
+regenerator_alive       13.74
+regenerator_hurt        -0.76
+healer_alive             9.13
+healer_hurt             -8.15
+hazards_stay            -4.96
+boots_help              -0.32
+screens_for_setup       -0.22
+web_helps               -4.44

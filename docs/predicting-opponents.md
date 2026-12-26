@@ -30,7 +30,8 @@ Four parts, one after the other.
 **1. What do people do here?** A small neural network (`ReplyModel`) scores every choice the opponent has. It
 looks at about 100 numbers: does this knock out, is the Pokémon that comes in safe, how often did
 this player switch so far? It also knows who is on the field, because people know that some Pokémon
-always run from others. It learned from 983,000 choices in public battles.
+always run from others. It learned from 75 million choices in almost all public Gen 9 OU battles
+since December 2023, about 2.5 million.
 
 **2. What does this player do differently?** A second network (`HabitModel`) compares every choice with what was
 expected. It is a **recurrent** network, which means that it has a memory: 48 numbers that it carries from turn to turn.
@@ -43,7 +44,7 @@ eight times as careful, and checks after every turn which one fits best.
 
 **4. Using it.** With `--reply 90`, in 90% of its tries, the search lets the opponent's choice *this turn* follow the
 prediction. For later turns it still expects good play. The default is 0, which
-means off, because matches against bots showed no gain. Without the switch, the bot still notes how each player differs from others.
+means off, because matches against bots showed no gain, and only games against people can settle it. Without the switch, the bot still notes how each player differs from others.
 
 ## Which kind of machine learning?
 
@@ -76,7 +77,35 @@ the bot has to guess hidden moves and items first.
 The trees had fewer lessons, so that comparison isn't quite fair to them. Making the memory twice as
 large didn't help.
 
+## Do more battles help?
+
+Yes. This exam is always the same: 3,000 battles from December 10 to 25, 2026, newer than everything the networks learned from.
+
+| Learned from | Likeliest choice right | Surprise |
+| --- | --- | --- |
+| 20,000 battles of 2024 | 50.9% | 1.365 |
+| 20,000 battles of 2025 | 51.1% | 1.356 |
+| 20,000 battles since September 2026 | 52.0% | 1.335 |
+| 97,000 battles since September 2026 | 52.8% | 1.310 |
+| 449,000 battles, old and new | 53.2% | 1.299 |
+| the same 449,000, with a network three times as wide | 54.2% | 1.265 |
+| all 2.48 million, also the wide one | 55.0% | 1.244 |
+
+Two things stand out. Recent battles teach more than old ones, because the popular teams change, so the network sees the newest battles
+last. And a bigger network only pays off with more battles to learn from. (This table was measured with slightly older code. With the
+present code, which reads some positions better, the last row is 55.5% and 1.230.)
+
+The battles came from a [public collection](https://huggingface.co/datasets/HolidayOugi/pokemon-showdown-replays), and the weeks
+missing there from Showdown itself. The page states no license and the battles contain usernames, so we learn from them but don't pass them on.
+
+**This repository doesn't contain the two networks**, `reply_model.txt` and `habit_model.txt` in `data/human/gen9ou/`, for the same reason. The bot
+plays without them, and `--reply` then predicts nothing. To make your own, download replays with `scripts/update_replays.js` and run `oubot learn`
+([human-replays.md](human-replays.md)).
+
 ## Is the prediction better?
+
+The numbers in this section were measured with the first, smaller network.
+
 
 "Right" means that the likeliest choice was exactly what happened, out of about nine.
 
@@ -111,6 +140,17 @@ Against Foul Play, another strong bot, it won 68% with the prediction and 73% wi
 this few battles it can easily be off by 11 points in either direction. So we can't say that it hurts, but it didn't help against that bot.
 Foul Play is a searching bot too, so we don't expect it to have human habits.
 
+**Against a simulated person.** Here the opponent mixes our search with what people usually do, about as well as someone rated 1800.
+The bot starts with one Pokémon less, because otherwise it wins nearly everything. Both sides think equally long.
+
+| Search steps per choice | Without the prediction | With it |
+| --- | --- | --- |
+| 1,500 (2,000 games each) | 55.6% | 53.0% |
+| 6,000 (3,000 games each) | 60.8% | 63.8% |
+
+So the prediction needs thinking time to pay off, and then gains about 3 points (±2.5). Take this with a grain of salt: the simulated
+person comes from a network much like the one that predicts it, and real people are less obliging. (Measured with the network from 449,000 battles.)
+
 ### What went wrong on the way
 
 - The first version trusted the prediction fully and lost 273 to 326 against the bot without it. It was waiting for human mistakes that
@@ -143,13 +183,18 @@ the trial also costs some rating while it runs.
 
 `oubot learn`, which `scripts/weekly.sh` runs once a week, also teaches these networks. It guesses each choice in the
 replays, looks at what the person did, and moves every number in the network a tiny step in the direction that would have made
-the guess better. New networks replace the old ones only when the first network predicts the newest battles better.
-This part took about five minutes here and doesn't need a graphics card.
+the guess better. This takes a few minutes and doesn't need a graphics card.
 
-The second network must learn from *honest* predictions. If the first network has already seen a battle, its guesses there look too good.
-So two extra networks each learn from half of the battles, and predict the other half.
+It doesn't start from nothing. Your computer has some 20,000 battles, and the network that came with the bot has seen 2.5 million. So learning goes on
+from that network, once through your battles and in small steps. This is called **fine-tuning**. Tested on the newest tenth of 23,897 battles, it raised
+the network from a surprise of 1.221 to 1.211, right 56.2% of the time. Getting to know the player lowers it further, to 1.187.
+New networks replace the old ones only when the first network predicts the newest battles better.
 
-The prediction has not learned from Champions replays yet, so there the bot plays as before.
+The second network must learn from *honest* predictions. If the first network has studied a battle, its guesses there look too good.
+So the second network learns from what the first one said *before* it studied your battles. When there is no network to go on from, two extra
+networks each learn from half of the battles, and predict the other half.
+
+Champions has no replays here yet, so the bot plays there as before.
 
 | File | What it does |
 | --- | --- |

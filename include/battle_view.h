@@ -32,10 +32,15 @@ struct SeenMon {
     int statusTurns = 0;
     bool resting = false, abilityUsed = false;
     int timesHit = 0;
+    uint8_t stage = 0;            // a fish in Cramorant's mouth, a hungry Morpeko; see Mon
+    uint8_t gender = 0;           // see Mon
+    bool loafs = false;           // with Truant, it can't act next turn
+    std::string lastItem;         // what it used up last; Harvest and Pickup bring it back
     uint32_t stellarUsed = 0;     // types that Tera Stellar strengthened already, see Mon
     std::string firstItem;        // what it brought, once we know; after a Trick it holds something else
     int tradedOn = 0;             // the turn when it first got another item
     bool rested = false;          // it left since we last saw its HP, so Regenerator has healed it
+    bool leftAsItself = false;    // nothing kept its own ability from working when it left
     std::map<std::string, int> ppUsed;
     std::vector<Type> tempTypes;
     std::vector<std::string> movesThisStay;
@@ -51,6 +56,7 @@ struct SideView {
     int active = -1;
     Side live;                    // boosts, volatile conditions, hazards, screens
     std::string lastMove, encoreMove, disabledMove;
+    bool copies = false;          // Dancer: its next move is a copy
     bool acted = false;           // moved, switched or was stopped this turn
     bool gimmickUsed = false;
     std::array<int, 3> screenBy{-1, -1, -1};   // who set Reflect, Light Screen and Aurora Veil, as a place in mons
@@ -127,6 +133,9 @@ public:
     int timesTried(const State& world, int side, Choice c) const;
     bool followHabits = true;                        // expect what they did before in the same position
 
+    // Chance that the opponent's active Pokemon is a disguised Zoroark, as of the last study.
+    double disguised() const { return mask_.possible ? mask_.chance : 0; }
+
     // One complete battle that fits everything seen so far; we are side 0.
     State sampleWorld(const SetPredictor& sets, Rng& rng) const;
 
@@ -164,11 +173,29 @@ private:
     void followMove(const std::vector<std::string>& p);
     void startResidual();
     void quietItems();
+    void quietAbilities();
+    bool ownAbilityWorks(int side) const;
     void whatStayedQuiet();
     void hitFromTheGround();
     void newAbility(SeenMon& mon, const std::string& now, const std::string& before) const;
     void broughtDown(Side& live, const std::string& move) const;
-    void study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study what);
+    static bool hasClues(const SeenMon& mon, Study what) { return !mon.fainted && ((what.damage && !mon.clues.empty()) || (what.surprises && !mon.outcomes.empty())); }
+    double study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study what);    // returns how well its usual sets explain the clues
+    struct Arrival { int who = -1, look = -1; unsigned fainted = 0; };
+    // Several stories about who was who, because a disguise that left without breaking can still come out later.
+    struct Story { std::vector<SeenMon> mons; std::vector<Arrival> parties; double chance = 1, odds = 0; double part(bool disguised) const; };
+    const Story* likeliest(bool disguised) const;
+    double chanceOfLook(const std::vector<Arrival>& parties, int look, unsigned fainted) const;
+    bool couldLookLike(const SeenMon& mon, double hp, Status status) const;
+    void arrives(int shown, double hp, Status status);
+    void settleDisguise();
+    void keepLikely(std::vector<Story>& stories);
+    void takeOffMask(const std::string& species);
+    void revived(int side, const SeenMon& mon);
+    SideView unmasked() const;
+    SeenMon afterStay(const SeenMon& mon, const SeenMon& now) const;
+    void watchMask(const std::vector<std::string>& p);
+    void studyMask(const SetPredictor& sets, Rng& rng, Study what);
     OddMoves oddMoves(const SeenMon& mon, const FullSet& set, const Simulator& sim, Study what) const;
     std::string place() const;
     void nextPlace();
@@ -184,6 +211,7 @@ private:
     Evidence withRecall(const Evidence& seen, Rng& rng) const;
     Mon withClues(const Mon& first, const std::function<Mon()>& another, Rng& rng) const;
     void fillHidden(Side& side, const SideView& view, const SetPredictor& sets, Rng& rng, const std::function<Evidence(size_t)>& known) const;
+    void copyMemory(Mon& mon, const SeenMon& seen) const;
     void nameSlots(Side& side, const SideView& view) const;
     void setField(State& s) const;
     int newRocksUser(const SetPredictor& sets, Rng& rng) const;
@@ -215,14 +243,30 @@ private:
     std::array<bool, 2> itemLost_{};
     bool targetDamaged_ = false, ateBerry_ = false;
     // The end of a turn, when items such as Leftovers work: who is there, its HP just before, and whether something else filled it.
-    bool residual_ = false, healedFull_ = false, healBlocked_ = false;
+    bool residual_ = false, healedFull_ = false, healBlocked_ = false, restHealed_ = false;
     int restMon_ = -1;
     double restHp_ = 1;
+    Status restStatus_ = Status::None;
+    bool statusHurt_ = false;                // poison or a burn took HP
     // Every position so far, and how often each side did what in it. See place().
     std::map<std::string, std::array<std::map<std::string, int>, 2>> beenHere_;
     std::string here_;
     std::array<std::string, 2> did_;         // this turn
     std::vector<std::string> findings_;
+    // Zoroark can look like another Pokemon; see disguise.cpp. All of this is about the opponent's side.
+    int zoroark_ = -1, stay_ = 0;            // its place in their team, and how often somebody of theirs came in
+    struct Mask {
+        bool possible = false, real = false; // they have a Zoroark; but this one is certainly what it looks like
+        bool wasHit = false;                 // a hit breaks the disguise, so without that message it is real
+        bool broke = false;                  // we saw the disguise break
+        bool quietItem = false;              // the item that the real one has did nothing
+        int shown = -1;                      // what it looks like, as a place in their team
+        double odds = 0, chance = 0;         // when it came in; now
+        SeenMon before, zoroarkBefore;       // both of them just before
+        std::vector<std::string> quiet;      // abilities that would have been announced
+        SideView other;                      // the battle as it is if this is Zoroark
+    } mask_;
+    std::vector<Story> stories_;             // as they were when the active Pokemon came in; the best one first
     bool studied_ = false;                   // likelySets are up to date
     struct FirstMove { int side = -1, priority = 0; } firstMove_;
 };

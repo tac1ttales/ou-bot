@@ -25,6 +25,10 @@ struct PeopleModels;
 constexpr bool kReadDamage = true;     // --damage
 constexpr bool kSurprises = true;      // --surprises
 
+// Makes a judge of positions for one sampled world: it gives the chance that side 0 wins.
+// team: what the bot learned about the team that side 0 plays, or null.
+using JudgeMaker = std::function<std::function<double(const State&)>(const State& world, std::shared_ptr<const TeamJudge> team)>;
+
 struct SearchOptions {
     int milliseconds = 1000;    // total thinking time
     int threads = 2;
@@ -37,11 +41,10 @@ struct SearchOptions {
     // for example, a living Pokemon is worth more and its item less. Not used when empty.
     std::shared_ptr<const Weights> lateWeights;
     // Judges positions instead of the weights, for example with a neural network. Asked once for
-    // every sampled world, it returns a function that gives the chance that side 0 wins.
-    // One or the other, never both, so that nothing counts twice.
-    std::function<std::function<double(const State&)>(const State& world)> judgeFor;
+    // every sampled world. One or the other, never both, so that nothing counts twice.
+    JudgeMaker judgeFor;
     // Weights and values for the team that side 0 plays, instead of the general ones; see mastery.h.
-    // Not used when judgeFor is set. SearchBot finds it in `masteries` when the bot plays one of those teams.
+    // judgeFor gets them too. SearchBot finds it in `masteries` when the bot plays one of those teams.
     std::shared_ptr<const TeamJudge> team;
     std::shared_ptr<const std::vector<Mastery>> masteries;
     // Being hard to read: choices searched at least this often, compared with the best one, and
@@ -98,8 +101,10 @@ struct SearchOptions {
     // and half by playing on quickly from it, for playTurns turns or until the battle is over. 0 = off.
     int playOut = 0;
     int playTurns = 10;
+    bool planFields = true;            // whether it is ready for every weather and terrain that somebody can bring
     bool planPriority = true;          // whether the long-term plan knows about priority moves
     double playShare = 0.5;            // how much the quick battle counts
+    bool leaveCircles = false;         // when ahead, try something else when the battle goes in circles, see circles.h
     std::vector<Choice> rootChoices;   // what the server allows us now; empty = ask the simulator
 };
 

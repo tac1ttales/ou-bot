@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
             set.ability = j["ability"].asString();
             set.nature = j["nature"].asString();
             set.tera = typeFromName(j["tera"].asString());
-            for (size_t k = 0; k < 6; k++) set.evs[k] = j["evs"][k].asInt();
+            for (size_t k = 0; k < 6; k++) { set.evs[k] = j["evs"][k].asInt(); set.ivs[k] = j["ivs"][k].asInt(31); }
             for (const Json& move : j["moves"].items()) set.moves.push_back(move.asString());
             team.push_back(set);
         }
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
                     if (!x) { note(side, "missing" + who, 0, 1); continue; }
                     if (x->alive() != y.alive()) note(side, "alive" + who, x->alive(), y.alive());
                     if (!y.alive()) continue;
-                    if (side == 0 ? x->hp != y.hp : std::abs(100.0 * x->hp / x->maxhp - 100.0 * y.hp / y.maxhp) > 1.6) note(side, "hp" + who, x->hp, y.hp);
+                    if (side == 0 ? x->hp != y.hp : std::abs(100.0 * x->hp / x->maxhp - 100.0 * y.hp / y.maxhp) > 1.6 && !(side == 1 && x->ability != y.ability && (x->ability == Ability::regenerator || y.ability == Ability::regenerator))) note(side, "hp" + who, x->hp, y.hp);
                     if (x->status != y.status) note(side, "status" + who, int(x->status), int(y.status));
                     else if ((x->status == Status::Toxic || x->status == Status::Sleep) && x->statusTurns != y.statusTurns) note(side, "statusTurns" + who, x->statusTurns, y.statusTurns);
                     if (x->status == Status::Sleep && x->resting != y.resting) note(side, "resting" + who, x->resting, y.resting);
@@ -76,6 +76,13 @@ int main(int argc, char** argv) {
                     if (x->terastallized != y.terastallized) note(side, "tera" + who, x->terastallized, y.terastallized);
                     if (x->stellarUsed != y.stellarUsed) note(side, "stellarUsed" + who, static_cast<int>(x->stellarUsed), static_cast<int>(y.stellarUsed));
                     if (x->timesHit != y.timesHit) note(side, "timesHit" + who, x->timesHit, y.timesHit);
+                    // What it can do is a guess until it shows it.
+                    const bool unsure = side == 1 && x->ability != y.ability;
+                    if (x->stage != y.stage && !unsure) note(side, "stage" + who, x->stage, y.stage);
+                    if (x->gender != y.gender && x->gender) note(side, "gender" + who, x->gender, y.gender);
+                    if (x->lastItem != y.lastItem) note(side, std::string("lastItem ") + itemId(x->lastItem) + "/" + itemId(y.lastItem) + who, int(x->lastItem), int(y.lastItem));
+                    if (dex.species(x->species).id != dex.species(y.species).id && base(y) != "minior") note(side, "forme of " + dex.species(x->species).id + who, x->species, y.species);
+                    if (side == 0) for (size_t k = 0; k < 5; k++) if (x->stats[k] != y.stats[k]) note(side, "stat" + who, x->stats[k], y.stats[k]);
                     const SeenMon* seen = nullptr;
                     for (const SeenMon& m : view.side(side).mons) if (const int i = dex.speciesIndex(m.seen.species); i >= 0 && dex.species(i).base == base(y)) seen = &m;
                     if (side == 0 || (seen && (!seen->seen.item.empty() || seen->seen.itemGone)))
@@ -90,7 +97,7 @@ int main(int argc, char** argv) {
                 if (a.mon().species < 0 || base(a.mon()) != base(b.mon())) { note(side, "active", a.active, b.active); continue; }
                 static const char* const names[kBoosts] = {"atk", "def", "spa", "spd", "spe", "acc", "eva"};
                 for (int k = 0; k < kBoosts; k++) if (a.boosts[k] != b.boosts[k]) note(side, std::string("boost ") + names[k], a.boosts[k], b.boosts[k]);
-                for (int v = 1; v < int(Vol::Count); v++) if (a.has(Vol(v)) != b.has(Vol(v))) note(side, "vol " + std::to_string(v), a.has(Vol(v)), b.has(Vol(v)));
+                for (int v = 1; v < int(Vol::Count); v++) if (a.has(Vol(v)) != b.has(Vol(v)) && !(Vol(v) == Vol::Unburden && side == 1 && a.mon().ability != b.mon().ability)) note(side, "vol " + std::to_string(v), a.has(Vol(v)), b.has(Vol(v)));
                 const std::vector<Field> mine = fieldsOf(a), theirs = fieldsOf(b);
                 for (size_t k = 0; k < mine.size(); k++) {
                     const std::string name = mine[k].name;

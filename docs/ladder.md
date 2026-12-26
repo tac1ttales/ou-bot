@@ -57,6 +57,8 @@ The bot then searches with one of its own teams, and prints an address where you
 - If it stopped in the middle of games, start it again right away with the same command, the same `--logs`
   and the same account. It goes back to those games first and saves them like any other. They don't count for `--games`.
   The running games are noted in `logs/ladder/running`.
+- `--watch 5` also saves up to five battles of strong players while yours run, to learn from:
+  see [human-replays.md](human-replays.md#watching-games-that-nobody-uploads).
 - If the connection breaks, it reconnects and continues the battle. It keeps trying for two hours.
   A connection can also go dead without closing, for example when the laptop sleeps. The bot pings the server
   when it is quiet, so it notices that within about a minute of waking up.
@@ -113,6 +115,28 @@ It never does so when time could become a problem:
 
 Both kinds of waiting are off in the arena, in training and on a local server, where they would only slow the tests down. The code is
 in `src/click_delay.cpp` (how long) and `src/battle_room.cpp` (holding the choice back).
+
+### Changing it while the bot plays
+
+You don't need to stop the bot. In the window where it runs, type one of these and press Enter:
+
+```
+click-delay 20
+long-pause 0
+```
+
+The number is how many of 100 choices wait. Lower is faster, and 0 turns it off. The bot answers with the new settings.
+
+- The answer can take a few seconds, because the bot finishes its current thought first.
+- It counts for all running games and all later ones, from the next choice on. A choice that is already waiting finishes its wait.
+- The battle clock still comes first. Even with `click-delay 100`, it doesn't wait when time is short.
+- If the bot prints something while you type, just go on typing. After a typo nothing changes, and it shows how to write it.
+- To see the current settings, type `help`.
+- It only lasts until the bot stops. To start with other settings, add `--click-delay 20 --long-pause 0` to the command.
+- It works with `ladder`, and with `accept` and `challenge` in public. It doesn't work with `oubot run`, or when the
+  bot runs in the background.
+
+The code is in `src/live_settings.cpp`.
 
 ## Challenge one account
 

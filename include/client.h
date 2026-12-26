@@ -5,7 +5,9 @@
 #include <string>
 
 #include "battle_room.h"
+#include "live_settings.h"
 #include "running_games.h"
+#include "watcher.h"
 #include "websocket.h"
 
 struct ServerAddress {
@@ -24,8 +26,9 @@ struct LadderPlan {
     int pauseSeconds = 0;         // at least this long between two searches or challenges
     std::string opponent;         // challenge this account instead of searching; "" = search
     int answerSeconds = 120;      // how long the opponent may take to answer a challenge
-    int clickDelay = 0;           // percent of the choices that wait a moment before they are sent, see click_delay.h
-    int longPause = 0;            // percent of the choices with a pause of 10 to 30 seconds, when the clock allows it
+    ClickSettings clicks;         // how often choices wait before they are sent, at the start
+    std::function<bool(ClickSettings&)> changeClicks;   // asked all the time; true: it changed them, for the running games too
+    WatchPlan watch;              // battles of others that we watch and save in the meantime, see watcher.h
     int statusSeconds = 300;      // say what is going on when nothing else was printed for this long
     std::function<std::vector<FullSet>(const std::string& opponent)> nextTeam;   // "" = not known yet
     // The server does not allow this team, for example because of a ban since our last update. True: go on with another one.

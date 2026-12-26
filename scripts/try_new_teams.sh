@@ -13,6 +13,9 @@ format=${1:-gen9ou} rounds=${2:-4} games=${3:-1000}
 old=teams/pool/$format new=build/new-pool/$format
 port=8123      # not 8000, where your own server may be running
 showdown=build/showdown
+# For other programs: "none 0 0" (no new teams), "kept 510 490" (the new teams won) or "rejected 480 520".
+result=build/new-teams-result.txt
+rm -f $result
 [ -f $showdown/pokemon-showdown ] || { echo "No $showdown. scripts/weekly.sh downloads it."; exit 1; }
 
 rm -rf "$new"; mkdir -p "$new"; cp -r "$old/." "$new"
@@ -21,6 +24,7 @@ node scripts/drop_banned.js $showdown "$format" "$new"
 # Only the team files count here, not the bookkeeping in pool.json.
 if diff -q --exclude=pool.json --exclude=ideas --exclude=retired "$old" "$new" > /dev/null; then
     cp -r "$new/." "$old"      # keeps the new exam results and ideas
+    echo "none 0 0" > $result
     echo "No better teams this time."
     exit 0
 fi
@@ -47,7 +51,9 @@ lost=$((lost + $(sed -n 's/^search vs search: \([0-9]*\) wins, \([0-9]*\) losses
 echo "The new teams won $won and lost $lost."
 if [ $((won + lost)) -gt 0 ] && [ "$won" -ge "$lost" ]; then
     rm -rf "$old.before"; mv "$old" "$old.before"; cp -r "$new" "$old"
+    echo "kept $won $lost" > $result
     echo "They are the bot's teams now. The old ones are in $old.before."
 else
+    echo "rejected $won $lost" > $result
     echo "So the old ones stay. The new ones are in $new, if you want to look."
 fi

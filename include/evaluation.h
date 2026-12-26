@@ -30,6 +30,11 @@ enum class Weight : uint8_t {
     AttackEmpty, AttackLow, HealingEmpty, HealingLow,
     // Giving something up for more, and setting up. Also from the plan. Weak means 35% HP or less.
     PlanFreeEntry, PlanReadySweep, PlanActiveSweep, PlanSetup, WeakOnes, WeakStrike, WeakHeals, WeakHelps, WeakStuck,
+    // Strong team styles, in the order of StyleFacts::Fact (style_facts.h explains each). Like the plan, they
+    // are worked out once per decision, and not at all while they are 0.
+    WeatherGain, WeatherTurns, TerrainGain, TerrainTurns, WeatherReturns, TerrainReturns,
+    RegeneratorAlive, RegeneratorHurt, HealerAlive, HealerHurt, HazardsStay, BootsHelp,
+    ScreensForSetup, WebHelps,
     // Also from the plan: how many foes one of ours can hold out against by healing.
     PlanHolds, PlanHoldsEasily,
     Count
@@ -46,6 +51,8 @@ struct Weights {
     void dropPlan();                                             // back to judging without one
     bool usesSacrifices() const;
     void takeSacrifices(const Weights& from);                    // copies only the numbers from PlanFreeEntry to WeakStuck
+    bool usesStyles() const;
+    void dropStyles();
 };
 const char* weightName(size_t index);
 

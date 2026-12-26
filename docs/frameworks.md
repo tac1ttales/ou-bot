@@ -16,13 +16,25 @@ On top of that, a team can have one or more **plans**:
 
 | Plan | Recognized by |
 | --- | --- |
-| Sticky Web | the move Sticky Web |
-| screens | Reflect, Light Screen or Aurora Veil |
+| Sticky Web, Aurora Veil, Wish, Future Sight, Tailwind | that move |
+| Reflect and Light Screen | one of those two moves |
 | Spikes | Spikes, Toxic Spikes, Ceaseless Edge, or the ability Toxic Debris |
-| terrain | an ability that changes the ground, such as Rillaboom's Grassy Surge |
+| hazard stack | two of Stealth Rock, Spikes and Toxic Spikes |
+| Regenerator | two Pokémon with that ability |
+| Wish and Regenerator | Wish, and two Pokémon with Regenerator (the one with Wish may be one of them) |
+| paralysis | two Pokémon with a move such as Thunder Wave or Nuzzle |
+| Toxic | two Pokémon with it |
+| Hex and status | Hex or a similar move, and two that spread burns, poison or paralysis |
+| Heavy-Duty Boots | four Pokémon that hold them |
+| fat core | four Pokémon that heal themselves with a move |
+| Electric, Grassy, Misty and Psychic Terrain | an ability such as Rillaboom's Grassy Surge, or the move |
+| pivots | four with U-turn, Volt Switch, Flip Turn, Parting Shot, Teleport or Chilly Reception |
+| Knock Off | three with it |
+| setup | four that raise their own stats |
+| trapping | Magnet Pull, Arena Trap, Shadow Tag, or a move such as Whirlpool |
 | Baton Pass or Shed Tail | one of those two moves |
-| Future Sight | that move |
-| Wish | that move |
+
+[Team styles](team-styles.md) explains how the bot plays with and against them.
 
 ## Step by step
 
@@ -79,7 +91,7 @@ learns from the older ones first and checks on the newest fifth. The file only c
 - **Know the exact chance of a rare idea.** Few people save battles, and a set that nobody has shown can't be learned.
 - **Read EVs.** Battles between other people don't show them. [Damage clues](damage-clues.md) help there.
 - **Notice an item that was never used.** People only show items that do something, so those are counted more often.
-- **Champions OU.** It has not learned these habits there yet, so it guesses as before.
+- **Champions OU.** There are no saved battles of it yet, so the bot guesses there as before.
 
 ## Switch
 

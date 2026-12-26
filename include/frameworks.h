@@ -16,10 +16,15 @@
 
 #include "playstyle.h"
 
-// Frameworks that need one Pokemon with the right move or ability. A team can have several of
-// them, next to its playstyle. They are numbered after the playstyles.
-enum class Plan { StickyWeb, Screens, Spikes, Terrain, Passing, FutureSight, Wish };
-constexpr int kPlans = 7;
+// Ideas that a team is built around, next to its playstyle. A team can have several of them. For one
+// Pokemon with Sticky Web is enough, others need several, such as two with Regenerator. They are
+// numbered after the playstyles, and have the same names as the themes in themes.h. Those are for teams
+// whose sets we know, these are guessed from the little that the opponent has shown.
+enum class Plan {
+    StickyWeb, Screens, AuroraVeil, Spikes, HazardStack, Regenerator, Wish, WishRegenerator, Paralysis, Toxic, Hex, Boots, FatCore,
+    ElectricTerrain, GrassyTerrain, MistyTerrain, PsychicTerrain, Pivots, KnockOff, Setup, Trapping, FutureSight, Tailwind, Passing
+};
+constexpr int kPlans = 24;
 constexpr int kFrameworks = kPlaystyles + kPlans;
 const char* frameworkId(int framework);       // "stickyweb", for files
 const char* frameworkName(int framework);     // "Sticky Web"
@@ -65,7 +70,12 @@ public:
 private:
     friend class FrameworkLearner;
     int choiceNumber(const std::string& choice);
-    double hasTrigger(const Evidence& seen, int plan) const;
+    struct Part;                                            // something that a plan needs, see frameworks.cpp
+    struct PlanInfo;
+    static const std::vector<PlanInfo>& plans();
+    double hasPart(const Evidence& seen, const Part& part) const;
+    friend const char* frameworkId(int framework);
+    friend const char* frameworkName(int framework);
 
     const Dex& dex_;
     const SetPredictor& sets_;

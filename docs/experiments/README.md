@@ -4,6 +4,13 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-26 | [Can the bot beat strong teams it has never seen? Is version 2026-12-26.1 stronger?](2026-12-26-unseen-teams.md) | It wins about 70% against them, with the new and the old version alike. Stall is the hardest. The new version is as strong as the old one, not stronger |
+| 2026-12-26 | [Does the bot see through Zoroark's disguise?](2026-12-26-disguise.md) | Yes. When it is at least 90% sure, it is right 98% of the time. 170 won, 128 lost, 2 tied with a Zoroark on both teams |
+| 2026-12-26 | [Does the bot know abilities that work in stages?](2026-12-26-stage-abilities.md) | Now yes: 86% of 42,887 special turns were right, now 99.9%. Matches are even: 155 won, 155 lost, 2 tied |
+| 2026-12-25 | [Do the neural networks keep improving when they learn from themselves?](2026-12-25-network-rounds.md) | Hardly: 1,025 to 968 for round 4 against round 1. No difference against Foul Play: 80 and 79 of 100. Off |
+| 2026-12-25 | [Can the bot play around bad luck, and stop going in circles?](2026-12-25-luck.md) | Safer moves show no gain, 479 won, 521 lost. Off. Leaving circles stopped the ties while ahead. On |
+| 2026-12-25 | [Does knowing what strong team styles are worth help?](2026-12-25-team-styles.md) | Winners are predicted better, but no gain is proven: 1,007 won, 959 lost |
+| 2026-12-25 | [Does `oubot run` work without anybody watching?](2026-12-25-oubot-run.md) | Yes, in tests on a private server. Whether it gets stronger that way is open |
 | 2026-12-25 | [Is version 2026-12-25.2 better than 2026-12-25.1?](2026-12-25-second-update.md) | With its own teams yes: 143 won, 108 lost, thanks to two stall teams. With the same teams about even: 123 to 114 |
 | 2026-12-25 | [How has each version done on the ladder?](2026-12-25-ladder-by-version.md) | 82 won, 28 lost, then 138 won, 37 lost. Highest rating 1894 |
 | 2026-12-25 | [Should the bot expect opponents to repeat old choices?](2026-12-25-old-choices.md) | No: 186 of 300 without that, 144 of 300 with it. Turned off |

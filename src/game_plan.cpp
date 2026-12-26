@@ -29,7 +29,24 @@ static bool goesFirst(const State& s, int attacker, const MoveData& move) {
     return target != Ability::dazzling && target != Ability::queenlymajesty && target != Ability::armortail;
 }
 
-GamePlan::GamePlan(const Dex& dex, const State& start, bool priority, bool weakOnes) : dex_(dex), weakOnes_(weakOnes) {
+GamePlan::GamePlan(const Dex& dex, const State& start, bool priority, bool weakOnes, bool otherFields) : dex_(dex), styles_(dex, start), weather_(start.weather), terrain_(start.terrain), weakOnes_(weakOnes) {
+    if (otherFields) {
+        // What is there now can also end.
+        std::vector<Weather> weathers{Weather::None};
+        std::vector<Terrain> terrains{Terrain::None};
+        const auto add = [](auto& list, auto x) { if (std::find(list.begin(), list.end(), x) == list.end()) list.push_back(x); };
+        for (const Side& side : start.sides)
+            for (const Mon& m : side.mons) {
+                if (!m.alive()) continue;
+                add(weathers, StyleFacts::weatherFrom(dex, m));
+                add(terrains, StyleFacts::terrainFrom(dex, m));
+            }
+        State other = start;
+        for (const Weather w : weathers) if (w != start.weather) { other.weather = w; others_.emplace_back(dex, other, priority, weakOnes, false); }
+        other.weather = start.weather;
+        for (const Terrain t : terrains) if (t != start.terrain) { other.terrain = t; others_.emplace_back(dex, other, priority, weakOnes, false); }
+    }
+
     // The same Pokemon on an empty field, without boosts and status: look() adds those.
     State field;
     field.weather = start.weather;
@@ -44,8 +61,8 @@ GamePlan::GamePlan(const Dex& dex, const State& start, bool priority, bool weakO
             f.species = m.species;
             f.terastallized = m.terastallized;
             f.status = m.status;
-            f.burnHurts = m.ability != Ability::guts && m.ability != Ability::magicguard;
-            f.poisonHurts = m.ability != Ability::poisonheal && m.ability != Ability::magicguard;
+            f.burnHurts = m.ability != Ability::guts && m.ability != Ability::magicguard && m.ability != Ability::flareboost;
+            f.poisonHurts = m.ability != Ability::poisonheal && m.ability != Ability::magicguard && m.ability != Ability::toxicboost;
             if (m.item == Item::leftovers || (m.item == Item::blacksludge && (m.types[0] == Type::Poison || m.types[1] == Type::Poison))) f.recovery += 1 / 16.0f;
             f.ignoresBoosts = m.ability == Ability::unaware;
             f.breaksAbilities = m.ability == Ability::moldbreaker || m.ability == Ability::teravolt || m.ability == Ability::turboblaze;
@@ -232,7 +249,14 @@ static inline float finishes(float quick, float hp, float hits, float perTurn) {
 
 // This runs for every position the search judges. The loops over j go over all six foes, dead
 // ones too, and calculate with 0 and 1 instead of branching. That suits the processor best.
-std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
+const GamePlan& GamePlan::fieldOf(const State& s) const {
+    if (s.weather == weather_ && s.terrain == terrain_) return *this;
+    // When both changed, the weather decides. That is rare.
+    for (const GamePlan& p : others_) if (p.weather_ == s.weather && (p.terrain_ == s.terrain || s.weather != weather_)) return p;
+    return *this;
+}
+
+std::array<GamePlan::Facts, 2> GamePlan::lookHere(const State& s) const {
     const std::array<Shape, 2> shapes{shapeOf(s, 0), shapeOf(s, 1)};
     std::array<Facts, 2> facts;
     if (!shapes[0].count || !shapes[1].count) return facts;

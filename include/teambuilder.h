@@ -70,7 +70,7 @@ public:
     // The same team with one thing changed: another set for one Pokemon, or another Pokemon. ideas:
     // sets that proved themselves on other teams; it often picks one of those. Unchanged when nothing fits.
     // The new team always fits together.
-    std::vector<int> change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng) const;
+    std::vector<int> change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng, int slot = -1) const;
     // Duels the sets that were added to the metagame since the last time, so that they can be used.
     void learnNewSets();
     // The teams to practice against, in the order that meets every playstyle as often as people bring it.

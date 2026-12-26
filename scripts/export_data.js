@@ -16,23 +16,34 @@ const { Dex } = require(path.join(root, 'dist', 'sim'));
 const dex = Dex.mod(mod);
 const toID = s => ('' + (s ?? '')).toLowerCase().replace(/[^a-z0-9]/g, '');
 
-// Keep anything that can appear in the format; drop past-generation and custom entries.
-const usable = x => x.exists && (!x.isNonstandard || x.isNonstandard === 'Unobtainable');
+// Everything that exists in the games, whatever is legal at the moment: what is allowed changes often, and the
+// weekly update looks that up by itself. Only things made up by fans are left out. `absent` marks what this
+// generation doesn't have ("Past", or "Future" for what was announced for a later game).
+const usable = x => x.exists && !['CAP', 'Custom', 'Gigantamax'].includes(x.isNonstandard);
+const absent = x => ['Past', 'Future', 'LGPE'].includes(x.isNonstandard) ? x.isNonstandard : undefined;
 
-const species = dex.species.all().filter(usable).map(s => ({
+const giant = s => /(gmax|eternamax)$/.test(s.id);       // formes of the giant battles in Gen 8
+const species = dex.species.all().filter(s => usable(s) && !giant(s)).map(s => ({
   id: s.id, name: s.name, base: toID(s.baseSpecies), maxHP: s.maxHP, types: s.types,
   stats: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => s.baseStats[k]),
   weight: s.weightkg, abilities: Object.values(s.abilities).map(toID),
   tier: s.tier, nfe: !!s.nfe, requiredItem: toID(s.requiredItem), battleOnly: !!s.battleOnly,
-  requiredTera: s.requiredTeraType || '', isMega: !!s.isMega,
+  requiredTera: s.requiredTeraType || '', isMega: !!s.isMega, gender: s.gender || undefined, absent: absent(s),
 }));
+
+// Every move that each species of this generation can have, in one line of text per species.
+const learnsets = {};
+for (const s of dex.species.all().filter(s => usable(s) && !absent(s))) {
+  const moves = [...dex.species.getMovePool(s.id)].filter(id => usable(dex.moves.get(id)));
+  if (moves.length) learnsets[s.id] = moves.sort().join(' ');
+}
 
 const effect = e => e && ({
   chance: e.chance || 100, status: e.status, volatile: e.volatileStatus, boosts: e.boosts,
   selfBoosts: e.self && e.self.boosts, special: e.onHit ? 1 : undefined,
 });
 const moves = dex.moves.all().filter(m => usable(m) && !m.isZ && !m.isMax).map(m => ({
-  id: m.id, name: m.name, type: m.type, category: m.category, bp: m.basePower,
+  id: m.id === 'hiddenpower' ? toID(m.name) : m.id, name: m.name, type: m.type, category: m.category, bp: m.basePower,
   acc: m.accuracy === true ? 0 : m.accuracy, pp: m.pp, noPPBoosts: m.noPPBoosts || undefined,
   prio: m.priority, target: m.target, crit: m.critRatio, willCrit: m.willCrit,
   flags: Object.keys(m.flags), drain: m.drain, recoil: m.recoil, heal: m.heal,
@@ -47,7 +58,7 @@ const moves = dex.moves.all().filter(m => usable(m) && !m.isZ && !m.isMax).map(m
   ignoreDef: m.ignoreDefensive, ignoreAbility: m.ignoreAbility, ignoreImmunity: m.ignoreImmunity,
   selfdestruct: m.selfdestruct, crash: m.hasCrashDamage, mindBlown: m.mindBlownRecoil,
   damage: m.damage, stalling: m.stallingMove, breaksProtect: m.breaksProtect,
-  sheerForce: m.hasSheerForce || undefined, thaws: m.thawsTarget, sleepUsable: m.sleepUsable,
+  sheerForce: m.hasSheerForce || undefined, thaws: m.thawsTarget, sleepUsable: m.sleepUsable, absent: absent(m),
 }));
 
 const items = dex.items.all().filter(usable).map(i => ({
@@ -56,7 +67,7 @@ const items = dex.items.all().filter(usable).map(i => ({
   forme: i.forcedForme && toID(i.forcedForme),
   // Items their owner can never lose (masks, Booster Energy...). Soul Dew has users but can be lost.
   users: i.onTakeItem && i.itemUser ? i.itemUser.map(toID) : undefined,
-  megaStone: i.megaStone || undefined,
+  megaStone: i.megaStone || undefined, absent: absent(i),
 }));
 
 const typeNames = dex.types.all().map(t => t.name);
@@ -70,34 +81,42 @@ for (const def of dex.types.all()) {
 const rb = path.join(root, 'dist', 'data', 'random-battles', 'gen9');
 const list = x => (Array.isArray(x) ? x : [x]).map(toID);
 const sets = {};
-// Set data can lag behind tiering, so drop whatever the format bans today.
-const format = mod === 'gen9' ? 'gen9ou' : 'gen9championsou';
-const ruleTable = Dex.formats.getRuleTable(Dex.formats.get(format));
-const moveAllowed = id => !ruleTable.isBanned('move:' + id);
-const speciesAllowed = id => !ruleTable.isBannedSpecies(dex.species.get(id));
+// Banned Pokemon and moves stay in here. data/meta/<format>/legal.json says what a format allows today, and the bot leaves out the rest.
 if (mod === 'gen9' && fs.existsSync(path.join(rb, 'factory-sets.json'))) {
   const factory = JSON.parse(fs.readFileSync(path.join(rb, 'factory-sets.json')));
   for (const tier of ['OU', 'UU', 'RU', 'NU', 'PU']) {
     for (const [id, entry] of Object.entries(factory[tier] || {})) {
       const key = toID(id);
       if (sets[key]) continue; // the highest tier wins
-      if (!speciesAllowed(key)) continue;
       sets[key] = entry.sets.map(s => ({
         source: 'factory-' + tier, species: toID(s.species), weight: s.weight, items: list(s.item), abilities: list(s.ability),
         natures: list(s.nature), tera: Array.isArray(s.teraType) ? s.teraType : [s.teraType],
         evs: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => (s.evs || {})[k] || 0),
         ivs: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => (s.ivs || {})[k] ?? 31),
-        moves: s.moves.map(x => list(x).filter(moveAllowed)).filter(x => x.length),
+        moves: s.moves.map(list),
       }));
     }
   }
   const random = JSON.parse(fs.readFileSync(path.join(rb, 'sets.json')));
   for (const [id, entry] of Object.entries(random)) {
-    if (sets[toID(id)] || !speciesAllowed(toID(id))) continue;
+    if (sets[toID(id)]) continue;
     sets[toID(id)] = entry.sets.map(s => ({
       source: 'random', species: toID(id), role: s.role, weight: 10, abilities: list(s.abilities),
-      tera: s.teraTypes, pool: list(s.movepool).filter(moveAllowed),
+      tera: s.teraTypes, pool: list(s.movepool),
     }));
+  }
+  // Pokemon that this generation doesn't have: how they were played in the last one that had them.
+  const known = new Set(moves.map(m => m.id)), away = new Set(species.filter(s => s.absent).map(s => s.id));
+  for (const generation of [8, 7, 6, 5, 4]) {
+    const file = path.join(rb, '..', 'gen' + generation, 'sets.json');
+    if (!fs.existsSync(file)) continue;
+    for (const [id, entry] of Object.entries(JSON.parse(fs.readFileSync(file)))) {
+      if (sets[id] || !away.has(id)) continue;
+      sets[id] = entry.sets.map(s => ({
+        source: 'gen' + generation, species: id, role: s.role, weight: 10, abilities: list(s.abilities),
+        tera: dex.species.get(id).types, pool: list(s.movepool).filter(m => known.has(m)),
+      }));
+    }
   }
 }
 
@@ -113,5 +132,6 @@ write('species.json', species);
 write('moves.json', moves);
 write('items.json', items);
 write('typechart.json', chart);
+write('learnsets.json', learnsets);
 write('sets.json', sets);
 console.log(`${mod}: ${species.length} species, ${moves.length} moves, ${items.length} items, ${Object.keys(sets).length} species with sets`);

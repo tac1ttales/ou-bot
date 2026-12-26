@@ -42,6 +42,14 @@ struct OutcomeClue : ClueScene {
         bool useful = false;              // false = this set says nothing about the clue
     };
     Expected expect(const Simulator& sim, const FullSet& guess) const;
+    // The same event, if it was another Pokemon all along; see disguise.cpp.
+    OutcomeClue about(const std::string& other, const std::optional<std::string>& itsItem) const {
+        OutcomeClue out = *this;
+        out.species = other;
+        out.item = itsItem;
+        out.known_.clear();
+        return out;
+    }
 
 private:
     // What we worked out before, by item and ability. Nothing else about a set matters much here.

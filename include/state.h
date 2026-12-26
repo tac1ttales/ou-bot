@@ -63,17 +63,24 @@ struct Mon {
     Item sleepingItem = Item::None;   // held, but Magic Room or Klutz keeps it from working; `item` is None meanwhile
     Item heldItem() const { return sleepingItem != Item::None ? sleepingItem : item; }
     bool berry = false;
+    Item lastItem = Item::None;   // what it used up last; Harvest and Pickup bring it back
+    bool lastBerry = false;
     Status status = Status::None;
     uint8_t statusTurns = 0;      // toxic counter, or turns already slept
     bool resting = false;         // Rest always sleeps for exactly two turns
     uint8_t timesHit = 0;         // Rage Fist
     bool abilityUsed = false;     // once-per-battle abilities
+    // How far an ability that works in stages has got. Cramorant: 1 has a small fish in its mouth, 2 a Pikachu.
+    // Morpeko: 1 is Hangry. Truant: 1 loafs around on its next turn.
+    uint8_t stage = 0;
+    uint8_t gender = 0;           // 0 unknown, 1 male, 2 female, 3 neither
     uint16_t weight = 0;          // hectograms, so 0.1 kg fits
     std::array<MoveSlot, 4> moves{};
     // The other forme this Pokemon can change into: its Mega Evolution, or the
     // second stance of Aegislash. -1 = none. See changeForme().
     int16_t altSpecies = -1;
     std::array<int16_t, 5> altStats{};
+    int16_t altMaxhp = 0;         // 0 = the same
     // A move that has turned out weaker against this Pokemon than our rules say, and we don't know why; see surprises.md.
     enum class Odd : uint8_t { No, NoExtras, NoEffect };
     int16_t oddMove = -1;
@@ -82,7 +89,7 @@ struct Mon {
     bool alive() const { return hp > 0; }
 };
 
-// Switches a Pokemon to its other forme. HP never changes. A Mega Evolution
+// Switches a Pokemon to its other forme. The damage it has taken stays the same. A Mega Evolution
 // brings a new ability and is final; Aegislash can change back.
 void changeForme(const Dex& dex, Mon& mon);
 // Whether it holds its Mega Stone and has not used it. Its team may have used up its one Mega Evolution.
@@ -117,6 +124,9 @@ struct Side {
     bool needSwitch = false;      // must pick a replacement now
     bool movedThisTurn = false, wasHitThisTurn = false, lastMoveFailed = false;
     bool statDropped = false;     // Eject Pack is about to react
+    bool usedItem = false;        // this turn, for Pickup
+    Item cudBerry = Item::None;   // Cud Chew eats this once more, when cudTurns is over
+    uint8_t cudTurns = 0;
     bool statRaised = false;      // this turn; Alluring Voice and Burning Jealousy punish it
     int16_t damageTaken = 0;      // for Counter and Mirror Coat
     Category damageTakenKind = Category::Status;
@@ -161,6 +171,7 @@ struct State {
     uint8_t weatherTurns = 0, terrainTurns = 0, trickRoom = 0, gravity = 0, magicRoom = 0;   // turns left
     // Set when a U-turn style switch interrupts a turn.
     bool turnOpen = false;
+    bool turnEnding = false;      // the effects at the end of the turn are happening
     int8_t pendingSide = -1;
     Choice pending{};
 

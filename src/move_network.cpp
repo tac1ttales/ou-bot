@@ -19,11 +19,30 @@ MoveQuestion MoveNetwork::ask(const Simulator& sim, const HumanModel& people, co
 
     const Side &me = s.sides[side], &foe = s.sides[1 - side];
     const auto health = [](const Side& x) { return x.active >= 0 ? static_cast<float>(x.mon().hp) / x.mon().maxhp : 0; };
-    const std::array<float, kPositionFacts> facts{health(me), health(foe), me.aliveCount() / 6.0f, foe.aliveCount() / 6.0f, me.needSwitch ? 1.0f : 0.0f};
+    const auto turns = [](const Side& x) { return static_cast<float>(std::min<int>(x.turnsActive, 5)) / 5; };
+    // The part of its moves that were never used: a secret to the other player.
+    const auto unseen = [&](const Mon& m) {
+        int n = 0;
+        for (const MoveSlot& slot : m.moves) n += slot.id >= 0 && slot.pp >= sim.dex().move(slot.id).pp;
+        return static_cast<float>(n) / 4;
+    };
+    const bool foeIn = foe.active >= 0;
+    const int last = foeIn && foe.lastMove >= 0 ? foe.mon().moves[static_cast<size_t>(foe.lastMove)].id : -1;
+    const std::array<float, kPositionFacts> facts{health(me), health(foe), me.aliveCount() / 6.0f, foe.aliveCount() / 6.0f, me.needSwitch ? 1.0f : 0.0f,
+                                                  turns(me), turns(foe), foeIn ? unseen(foe.mon()) : 0, last >= 0 && sim.dex().move(last).damaging() ? 1.0f : 0.0f,
+                                                  last >= 0 && !sim.dex().move(last).damaging() ? 1.0f : 0.0f, foe.gimmickUsed ? 0.0f : 1.0f};
     for (size_t c = 0; c < described.size(); c++) {
         auto to = std::copy(described[c].begin(), described[c].end(), q.inputs[c].begin());
         to = std::copy(average.begin(), average.end(), to);
-        std::copy(facts.begin(), facts.end(), to);
+        to = std::copy(facts.begin(), facts.end(), to);
+        const Choice choice = choices.list[c];
+        if (choice.isSwitch()) {
+            to[2] = unseen(me.mons[static_cast<size_t>(choice.slot())]);
+        } else if (choice.isMove() && choice.code != Choice::kStruggle && me.active >= 0) {
+            const MoveSlot& slot = me.mon().moves[static_cast<size_t>(choice.slot())];
+            to[0] = static_cast<float>(std::min<int>(slot.pp, 8)) / 8;
+            to[1] = slot.id >= 0 && slot.pp >= sim.dex().move(slot.id).pp;      // would show a new move
+        }
         q.human[c] = static_cast<float>(std::log(std::max(usual[c], 1e-6)));
     }
     return q;

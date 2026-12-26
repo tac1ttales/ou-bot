@@ -28,9 +28,25 @@ Clear Amulet, Life Orb or Flash Fire.
 **What doesn't happen also counts.** A hurt Pokémon that doesn't heal at the end of the turn has no Leftovers. One that attacks without
 losing HP has no Life Orb. One that is still poisoned has no Lum Berry. `BattleView::quietItems` collects these.
 
+## Abilities that stay silent
+
+Some abilities never announce themselves. They only show in what doesn't happen, and the bot now listens for that:
+
+| What happens | What the bot concludes |
+| --- | --- |
+| Poison or a burn takes no HP at the end of the turn | Magic Guard, if that Pokémon can have it |
+| Poison takes no HP at full health | Poison Heal, if it can have it |
+| Stealth Rock doesn't hurt a Pokémon that has no boots | Magic Guard |
+| Poison, a burn, hazards or Life Orb hurt | Not Magic Guard |
+| It comes back from the bench with a third more HP | Regenerator |
+| It comes back with the same HP, or still poisoned | Not Regenerator, or not Natural Cure |
+
+It draws no conclusion while Neutralizing Gas, Gastro Acid or a swapped ability is in play. The code is `quietAbilities` in `src/surprises.cpp`
+and `switchIn` in `src/battle_view.cpp`.
+
 ## No reason? Change course anyway
 
-Sometimes nothing explains it, because our simulator misses a rule or the Pokémon is a disguised Zoroark. Then the bot goes by the result.
+If the opponent has a Zoroark, the Pokémon in front of us may be [Zoroark in disguise](disguise.md). Sometimes nothing explains it, because our simulator misses a rule. Then the bot goes by the result.
 After one failure it expects the same failure in half of its worlds, after two in a row in two thirds, after three in three quarters. That move then
 looks as bad as it is, and the search picks something else. Once the move works, the count starts again (`BattleView::oddMoves`).
 The same goes for damage that is far from every guess.

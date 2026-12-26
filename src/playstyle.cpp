@@ -128,6 +128,7 @@ StyleReader::StyleReader(const Dex& dex, const SetPredictor& sets, bool withHabi
     if (!withHabits) return;
     for (int i = 0; i < static_cast<int>(dex.speciesCount()); i++) {
         Evidence nothing;
+        if (dex.species(i).absent) continue;
         nothing.species = dex.species(i).id;
         habits_[nothing.species] = guess(nothing, 200);
     }

@@ -84,12 +84,42 @@ So if nothing was said, there is no balloon. In the same way, a Pokémon that wa
 
 The numbers are in [the experiment](experiments/2026-12-25-roost-levitate-balloon.md).
 
+## Abilities that work in stages
+
+Some abilities remember something. After Surf or Dive, **Gulp Missile** leaves a fish in Cramorant's mouth, and whoever hits it gets that
+fish thrown at them. With more than half its HP it is a small fish that lowers Defense. With less, it is a Pikachu that paralyzes.
+The bot keeps this in one number per Pokémon, `Mon::stage` in `include/state.h`:
+
+| Ability | What the number means |
+| --- | --- |
+| Gulp Missile | 1 = small fish, 2 = Pikachu, 0 = empty again |
+| Hunger Switch (Morpeko) | 1 = Hangry, so Aura Wheel is a Dark move |
+| Truant (Slaking) | 1 = it loafs around on its next turn |
+
+Harvest, Pickup and Cud Chew need another memory: which item was used up last (`Mon::lastItem`).
+
+Other abilities look at a status. **Guts** makes attacks 50% stronger, **Quick Feet** does the same for Speed, and **Marvel Scale** for Defense.
+The bot plays these effects correctly, and it knows that a burn on such a Pokémon isn't good news for the opponent.
+
+`scripts/ability_cases.js` sets up these situations on purpose. The numbers are in [the experiment](experiments/2026-12-26-stage-abilities.md).
+
+## What does the bot know, and what is legal?
+
+These are two separate questions, so they are in two separate places:
+
+- `data/gen9/` holds **every** Pokémon, move and item of the main games. This only changes when Showdown's own data changes.
+  An entry with `absent` doesn't exist in Gen 9, such as Shedinja.
+- What is **legal today** and what people use comes from the weekly update.
+
+So when Smogon bans something or allows it again, the bot already knows how it works.
+
 ## What is still different
 
 All of these are rare in OU, so we left them:
 
 - With Tera Stellar, a move whose type an ability changed (Pixilate and the like) counts as its old type.
-- Imprison, Spite, and what Lunar Dance does to PP.
+- Imprison, and what Lunar Dance does to PP.
+- Micle Berry with Harvest, Judgment with a plate, and a few more of that kind ([list](experiments/2026-12-26-stage-abilities.md#what-still-differs)).
 - Moves that copy others: Transform, Copycat, Metronome. Illusion isn't in this test either.
 - Temper Flare after a status move failed. It should be twice as strong.
 - Twister against a Pokémon that is up in the air with Fly or Bounce: the damage is off by 1 or 2 HP.
@@ -115,7 +145,7 @@ node scripts/make_turn_cases.js ~/showdown 100 1 --views > views.jsonl
 ```
 
 Add `--ground` to either command for the situations about touching the ground (the number then limits how many turns it plays, so use 30000),
-or `--mostly-ground` for random battles full of those moves, abilities and items.
+or `--mostly-ground` for random battles full of those moves, abilities and items. `--abilities` and `--mostly-abilities` do the same for rare abilities.
 
-Small versions of both run with the other tests (`tests/turns.jsonl`, `tests/views.jsonl`, `tests/ground_turns.jsonl`, `tests/ground_views.jsonl`). When Showdown changes a rule,
+Small versions of both run with the other tests (`tests/turns.jsonl`, `tests/views.jsonl`, `tests/ground_turns.jsonl`, `tests/ground_views.jsonl`, `tests/ability_turns.jsonl`, `tests/ability_views.jsonl`). When Showdown changes a rule,
 make new ones and see what differs.

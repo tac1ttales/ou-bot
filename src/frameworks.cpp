@@ -9,23 +9,54 @@
 #include <sstream>
 #include <stdexcept>
 
-struct PlanInfo {
+// So many Pokemon (`needed`) with any of these moves, abilities or items. How many a plan takes was
+// counted on teams of good players: with one less, most teams would have it by accident.
+struct Frameworks::Part {
+    int needed;
+    std::vector<std::string> moves, abilities, items;
+};
+struct Frameworks::PlanInfo {
     const char* id;
     const char* name;
-    std::vector<std::string> moves, abilities;     // any of these on one Pokemon makes the plan
+    std::vector<Part> parts;
+    int partsNeeded;                // of `parts`
 };
-static const std::array<PlanInfo, kPlans> kPlanInfo = {{
-    {"stickyweb", "Sticky Web", {"stickyweb"}, {}},
-    {"screens", "screens", {"lightscreen", "reflect", "auroraveil"}, {}},
-    {"spikes", "Spikes", {"spikes", "toxicspikes", "ceaselessedge"}, {"toxicdebris"}},
-    {"terrain", "terrain", {}, {"grassysurge", "psychicsurge", "electricsurge", "mistysurge", "hadronengine"}},
-    {"passing", "Baton Pass or Shed Tail", {"batonpass", "shedtail"}, {}},
-    {"futuresight", "Future Sight", {"futuresight"}, {}},
-    {"wish", "Wish", {"wish"}, {}},
-}};
 
-const char* frameworkId(int f) { return f < kPlaystyles ? playstyleId(static_cast<Playstyle>(f)) : kPlanInfo[f - kPlaystyles].id; }
-const char* frameworkName(int f) { return f < kPlaystyles ? playstyleName(static_cast<Playstyle>(f)) : kPlanInfo[f - kPlaystyles].name; }
+static const std::vector<std::string> kParalyze = {"thunderwave", "nuzzle", "glare", "stunspore", "bodyslam", "discharge"};
+static const std::vector<std::string> kSpreadStatus = {"thunderwave", "nuzzle", "glare", "stunspore", "bodyslam", "discharge", "willowisp", "toxic", "toxicspikes", "scald", "malignantchain", "lavaplume", "sacredfire", "barbbarrage"};
+
+const std::vector<Frameworks::PlanInfo>& Frameworks::plans() {        // in the order of enum Plan
+    static const std::vector<PlanInfo> all = {
+        {"stickyweb", "Sticky Web", {{1, {"stickyweb"}, {}, {}}}, 1},
+        {"screens", "Reflect and Light Screen", {{1, {"lightscreen", "reflect"}, {}, {}}}, 1},
+        {"auroraveil", "Aurora Veil", {{1, {"auroraveil"}, {}, {}}}, 1},
+        {"spikes", "Spikes", {{1, {"spikes", "toxicspikes", "ceaselessedge"}, {"toxicdebris"}, {}}}, 1},
+        {"hazardstack", "hazard stack", {{1, {"stealthrock", "stoneaxe"}, {}, {}}, {1, {"spikes", "ceaselessedge"}, {}, {}}, {1, {"toxicspikes"}, {"toxicdebris"}, {}}}, 2},
+        {"regenerator", "Regenerator", {{2, {}, {"regenerator"}, {}}}, 1},
+        {"wish", "Wish", {{1, {"wish"}, {}, {}}}, 1},
+        {"wishregenerator", "Wish and Regenerator", {{1, {"wish"}, {}, {}}, {2, {}, {"regenerator"}, {}}}, 2},
+        {"paralysis", "paralysis", {{2, kParalyze, {}, {}}}, 1},
+        {"toxic", "Toxic", {{2, {"toxic"}, {}, {}}}, 1},
+        {"hex", "Hex and status", {{1, {"hex", "infernalparade", "barbbarrage", "venoshock"}, {}, {}}, {2, kSpreadStatus, {}, {}}}, 2},
+        {"boots", "Heavy-Duty Boots", {{4, {}, {}, {"heavydutyboots"}}}, 1},
+        {"fatcore", "fat core", {{4, {"recover", "roost", "slackoff", "softboiled", "milkdrink", "moonlight", "morningsun", "synthesis", "shoreup", "strengthsap", "wish", "junglehealing", "lunarblessing", "healorder"}, {}, {}}}, 1},
+        {"electricterrain", "Electric Terrain", {{1, {"electricterrain"}, {"electricsurge", "hadronengine"}, {}}}, 1},
+        {"grassyterrain", "Grassy Terrain", {{1, {"grassyterrain"}, {"grassysurge"}, {}}}, 1},
+        {"mistyterrain", "Misty Terrain", {{1, {"mistyterrain"}, {"mistysurge"}, {}}}, 1},
+        {"psychicterrain", "Psychic Terrain", {{1, {"psychicterrain"}, {"psychicsurge"}, {}}}, 1},
+        {"pivots", "pivots", {{4, {"uturn", "voltswitch", "flipturn", "partingshot", "teleport", "chillyreception"}, {}, {}}}, 1},
+        {"knockoff", "Knock Off", {{3, {"knockoff"}, {}, {}}}, 1},
+        {"setup", "setup", {{4, {"swordsdance", "dragondance", "nastyplot", "calmmind", "quiverdance", "bulkup", "shellsmash", "agility", "rockpolish", "bellydrum", "tailglow", "victorydance", "clangoroussoul", "filletaway", "shiftgear", "trailblaze", "growth", "irondefense", "tidyup", "takeheart", "curse", "coil"}, {}, {}}}, 1},
+        {"trapping", "trapping", {{1, {"whirlpool", "magmastorm", "infestation", "block", "meanlook", "spiritshackle", "jawlock", "thousandwaves"}, {"magnetpull", "arenatrap", "shadowtag"}, {}}}, 1},
+        {"futuresight", "Future Sight", {{1, {"futuresight", "doomdesire"}, {}, {}}}, 1},
+        {"tailwind", "Tailwind", {{1, {"tailwind"}, {}, {}}}, 1},
+        {"passing", "Baton Pass or Shed Tail", {{1, {"batonpass", "shedtail"}, {}, {}}}, 1},
+    };
+    return all;
+}
+
+const char* frameworkId(int f) { return f < kPlaystyles ? playstyleId(static_cast<Playstyle>(f)) : Frameworks::plans()[static_cast<size_t>(f - kPlaystyles)].id; }
+const char* frameworkName(int f) { return f < kPlaystyles ? playstyleName(static_cast<Playstyle>(f)) : Frameworks::plans()[static_cast<size_t>(f - kPlaystyles)].name; }
 
 std::string describe(const FrameworkChances& chances) {
     std::vector<std::pair<double, int>> likely;
@@ -58,19 +89,33 @@ std::string startingForme(const Dex& dex, const std::string& id) {
 
 // ---------------------------------------------------------------- recognizing
 
-// The chance that this Pokemon has what the plan needs.
-double Frameworks::hasTrigger(const Evidence& seen, int plan) const {
-    const PlanInfo& info = kPlanInfo[plan];
+// The chance that this Pokemon is one of those that a plan needs.
+double Frameworks::hasPart(const Evidence& seen, const Part& part) const {
     double without = 1;
-    for (const std::string& move : info.moves) {
+    for (const std::string& move : part.moves) {
         if (contains(seen.moves, move)) return 1;
         // Every move that turns out to be something else makes it less likely. After four it is out.
         const double share = sets_.moveShare(seen.species, move), left = 1 - std::min<size_t>(4, seen.moves.size()) / 4.0;
         without *= 1 - share * left / std::max(1e-9, 1 - share * (1 - left));
     }
-    for (const std::string& ability : info.abilities)
+    for (const std::string& ability : part.abilities)
         without *= seen.ability.empty() ? 1 - sets_.abilityShare(seen.species, ability) : seen.ability == ability ? 0 : 1;
+    for (const std::string& item : part.items)
+        without *= !seen.item.empty() ? (seen.item == item ? 0 : 1) : seen.itemGone ? 1 : 1 - sets_.choiceShare(seen.species, "item " + item);
     return std::clamp(1 - without, 0.0, 1.0);
+}
+
+// How likely it is that at least `needed` of these things are true.
+static double atLeast(int needed, const std::vector<double>& chances) {
+    std::vector<double> exactly{1};
+    for (const double chance : chances) {
+        exactly.push_back(0);
+        for (size_t n = exactly.size() - 1; n > 0; n--) exactly[n] = exactly[n] * (1 - chance) + exactly[n - 1] * chance;
+        exactly[0] *= 1 - chance;
+    }
+    double fewer = 0;
+    for (size_t n = 0; n < static_cast<size_t>(needed) && n < exactly.size(); n++) fewer += exactly[n];
+    return std::clamp(1 - fewer, 0.0, 1.0);
 }
 
 FrameworkChances Frameworks::recognize(const std::vector<Evidence>& team) const {
@@ -78,9 +123,14 @@ FrameworkChances Frameworks::recognize(const std::vector<Evidence>& team) const 
     const StyleShares styles = reader_.read(team);
     for (int i = 0; i < kPlaystyles; i++) out[i] = std::clamp(styles[i], 0.0, 1.0);
     for (int p = 0; p < kPlans; p++) {
-        double nobody = 1;
-        for (const Evidence& seen : team) nobody *= 1 - hasTrigger(seen, p);
-        out[kPlaystyles + p] = 1 - nobody;
+        const PlanInfo& plan = plans()[static_cast<size_t>(p)];
+        std::vector<double> parts;
+        for (const Part& part : plan.parts) {
+            std::vector<double> chances;
+            for (const Evidence& seen : team) chances.push_back(hasPart(seen, part));
+            parts.push_back(atLeast(part.needed, chances));
+        }
+        out[kPlaystyles + p] = atLeast(plan.partsNeeded, parts);
     }
     return out;
 }

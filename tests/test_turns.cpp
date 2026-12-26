@@ -61,6 +61,8 @@ static void compare(const Dex& dex, const State& got, const State& want, Differe
             if (x.terastallized != y.terastallized) note(side, "tera" + who, x.terastallized, y.terastallized);
             if (x.stellarUsed != y.stellarUsed) note(side, "stellarUsed" + who, static_cast<int>(x.stellarUsed), static_cast<int>(y.stellarUsed));
             if (x.stats != y.stats) note(side, "stats" + who, x.stats[0], y.stats[0]);
+            if (x.stage != y.stage) note(side, "stage" + who, x.stage, y.stage);
+            if (x.lastItem != y.lastItem) note(side, std::string("lastItem ") + itemId(x.lastItem) + "/" + itemId(y.lastItem) + who, int(x.lastItem), int(y.lastItem));
             if (x.timesHit != y.timesHit) note(side, "timesHit" + who, x.timesHit, y.timesHit);
             for (size_t k = 0; k < 4; k++) if (y.moves[k].id >= 0 && x.moves[k].pp != y.moves[k].pp) note(side, "pp " + dex.move(y.moves[k].id).id, x.moves[k].pp, y.moves[k].pp);
         }
@@ -74,6 +76,7 @@ static void compare(const Dex& dex, const State& got, const State& want, Differe
         // Only two moves ask whether the last one failed.
         const bool asks = std::any_of(b.mon().moves.begin(), b.mon().moves.end(), [&](const MoveSlot& m) { return m.id >= 0 && (dex.move(m.id).special == Special::temperflare || dex.move(m.id).special == Special::stompingtantrum); });
         if (asks && a.lastMoveFailed != b.lastMoveFailed) note(side, "lastMoveFailed", a.lastMoveFailed, b.lastMoveFailed);
+        if (a.cudTurns != b.cudTurns) note(side, "cudTurns", a.cudTurns, b.cudTurns);
         if (a.healingWish != b.healingWish) note(side, "healingWish", a.healingWish, b.healingWish);
     }
     if (got.weather != want.weather) note(2, "weather", int(got.weather), int(want.weather));

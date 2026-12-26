@@ -54,6 +54,36 @@ int main(int argc, char** argv) {
     const SetPredictor sets(dex);
     const Simulator sim(dex);
 
+    // --- a poisoned Clefable that never loses HP ---
+    {
+        const std::vector<std::string> poisoned = {"|move|p1a: Toxapex|Toxic|p2a: Clefable", "|-status|p2a: Clefable|tox", "|", "|-damage|p2a: Clefable|94/100 tox|[from] psn", "|upkeep", "|turn|2"};
+        Battle hurt(dex, sets, "toxapex", "Toxapex", {"toxic"}, "Clefable");
+        hurt.play(poisoned);
+        check(hurt.view.side(1).mons[0].seen.ability.empty() && hurt.view.side(1).mons[0].seen.notAbilities.count("magicguard"), "poison that hurts rules out Magic Guard");
+        Battle guard(dex, sets, "toxapex", "Toxapex", {"toxic"}, "Clefable");
+        guard.play({poisoned[0], poisoned[1], "|", "|upkeep", "|turn|2"});
+        check(guard.view.side(1).mons[0].seen.ability == "magicguard", "poison that doesn't hurt means Magic Guard");
+        Battle orb(dex, sets, "toxapex", "Toxapex", {"surf"}, "Clefable");
+        orb.play({"|move|p1a: Toxapex|Surf|p2a: Clefable", "|-damage|p2a: Clefable|80/100", "|", "|-status|p2a: Clefable|tox|[from] item: Toxic Orb", "|upkeep", "|turn|2"});
+        check(orb.view.side(1).mons[0].seen.ability.empty(), "a Toxic Orb works too late in the turn to hurt");
+        // The rocks do nothing to a Clefable without an item.
+        Battle rocks(dex, sets, "toxapex", "Toxapex", {"knockoff"}, "Clefable");
+        rocks.play({"|move|p1a: Toxapex|Knock Off|p2a: Clefable", "|-damage|p2a: Clefable|90/100", "|-enditem|p2a: Clefable|Leftovers|[from] move: Knock Off|[of] p1a: Toxapex", "|-sidestart|p2: x|move: Stealth Rock", "|", "|upkeep", "|turn|2",
+                    "|switch|p2a: Dondozo|Dondozo|100/100", "|-damage|p2a: Dondozo|88/100|[from] Stealth Rock", "|", "|upkeep", "|turn|3", "|switch|p2a: Clefable|Clefable|90/100", "|", "|upkeep", "|turn|4"});
+        check(rocks.view.side(1).mons[0].seen.ability == "magicguard", "without an item, only Magic Guard stops Stealth Rock");
+    }
+    // --- what a rest on the bench did ---
+    {
+        const std::vector<std::string> away = {"|move|p1a: Toxapex|Surf|p2a: Hydrapple", "|-damage|p2a: Hydrapple|50/100", "|", "|upkeep", "|turn|2", "|switch|p2a: Dondozo|Dondozo|100/100", "|", "|upkeep", "|turn|3"};
+        Battle healed(dex, sets, "toxapex", "Toxapex", {"surf"}, "Hydrapple"), same(dex, sets, "toxapex", "Toxapex", {"surf"}, "Hydrapple");
+        healed.play(away);
+        healed.play({"|switch|p2a: Hydrapple|Hydrapple|83/100"});
+        check(healed.view.side(1).mons[0].seen.ability == "regenerator", "a third more HP means Regenerator");
+        same.play(away);
+        same.play({"|switch|p2a: Hydrapple|Hydrapple|50/100"});
+        check(same.view.side(1).mons[0].seen.notAbilities.count("regenerator") && same.view.side(1).mons[0].seen.ability.empty(), "no HP back rules out Regenerator");
+    }
+
     // --- the battle that started this: Nuzzle does nothing but damage ---
     const std::vector<std::string> nuzzle = {"|move|p1a: Hatterene|Nuzzle|p2a: Hatterene", "|-damage|p2a: Hatterene|96/100", "|", "|upkeep", "|turn|2"};
     Battle cloak(dex, sets, "hatterene", "Hatterene", {"nuzzle", "drainingkiss"}, "Hatterene");

@@ -29,14 +29,27 @@ struct HitContext {
 
 Type resistBerryType(Item item);   // None when it is not such a berry
 // Abilities after Neutralizing Gas.
-Ability abilityOf(const State& s, int side);
+Ability silencedAbilityOf(const State& s, int side);     // the slow way, when something may keep it from working
+// The ability that works now. This is asked more often than anything else, so the usual case is answered right here.
+inline Ability abilityOf(const State& s, int side) {
+    const Side &me = s.sides[side], &foe = s.sides[1 - side];
+    if (me.active < 0) return Ability::None;
+    const Ability own = me.mon().ability;
+    if (own != Ability::neutralizinggas && !me.has(Vol::GastroAcid) && (foe.active < 0 || foe.mon().ability != Ability::neutralizinggas)) return own;
+    return silencedAbilityOf(s, side);
+}
 // The target's ability after Mold Breaker and similar.
 Ability targetAbility(const State& s, int attacker, const MoveData& move);
 Type moveType(const Dex& dex, const State& s, int attacker, const MoveData& move);
 bool isGrounded(const State& s, int side);
+int weightOf(const Mon& mon, Ability ability);   // hectograms
 // Mold Breaker and its kind, or a move such as Sunsteel Strike; and the abilities that they switch off.
 bool breaksAbilities(const State& s, int attacker, const MoveData& move);
 bool breakable(Ability a);
+bool cannotBeSuppressed(Ability a);   // not even Neutralizing Gas and Gastro Acid stop these
+// Whether this side may eat a berry now: not while it faces Unnerve.
+bool mayEat(const State& s, int side);
+bool isMoveLocked(const State& s, int side);   // by a Choice item or Gorilla Tactics
 // The types that count right now: Roost takes Flying away until the turn ends, and Terastallizing replaces them.
 std::array<Type, 2> typesNow(const Mon& mon, const Side& side);
 // Puts items to sleep that Magic Room or Klutz keeps from working, and wakes them up again.

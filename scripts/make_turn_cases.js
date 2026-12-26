@@ -16,6 +16,9 @@
 //
 // With --mostly-ground, random battles use the moves, abilities and items of that subject much more often than people do.
 //
+// --abilities and --mostly-abilities do the same for the abilities of ability_cases.js, such as those that work in stages (Gulp
+// Missile, Harvest, Moody). In the random battles, those Pokemon and abilities appear much more often than people use them.
+//
 // Luck would make the two differ, so the dice are loaded. A turn is played in one of three ways:
 //   quiet    unlikely things never happen, and damage is as high as it can be
 //   wild     everything that can happen does (critical hits, burns, flinches), with the lowest damage
@@ -25,8 +28,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const args = process.argv.slice(2).filter(x => !['--all-items', '--ground', '--mostly-ground'].includes(x));
+const args = process.argv.slice(2).filter(x => !['--all-items', '--ground', '--mostly-ground', '--abilities', '--mostly-abilities'].includes(x));
 const ground = process.argv.includes('--ground'), mostlyGround = process.argv.includes('--mostly-ground');
+const abilities = process.argv.includes('--abilities'), mostlyAbilities = process.argv.includes('--mostly-abilities');
 const allItems = process.argv.includes('--all-items');
 const [psPath, turnsWanted = '1000', seedText = '1', only = ''] = args;
 if (!psPath) {
@@ -72,9 +76,23 @@ const groundAbilities = ('levitate,levitate,levitate,moldbreaker,teravolt,neutra
   'galewings,regenerator,magicguard,stickyhold,unburden,simple,contrary,magicbounce,prankster,intimidate,poisonheal,surgesurfer').split(',');
 const groundItems = ('airballoon,airballoon,airballoon,ironball,ironball,ringtarget,abilityshield,heavydutyboots,leftovers,electricseed,grassyseed,mistyseed,psychicseed,terrainextender,' +
   'covertcloak,choicescarf,choicespecs,sitrusberry,shucaberry,lifeorb,shedshell,assaultvest,ejectbutton,redcard,blacksludge,rockyhelmet').split(',');
-const drawItem = shares => mostlyGround && unit() < 0.6 ? groundItems[below(groundItems.length)] : allItems && unit() < 0.7 ? everyItem[below(everyItem.length)] : draw(shares, k => !skipped.has(k));
+const drawItem = shares => mostlyAbilities && unit() < 0.4 ? stages.items[below(stages.items.length)] : mostlyGround && unit() < 0.6 ? groundItems[below(groundItems.length)] : allItems && unit() < 0.7 ? everyItem[below(everyItem.length)] : draw(shares, k => !skipped.has(k));
 
+const stages = mostlyAbilities ? require('./ability_cases.js').pool : null;
 const speciesPool = Object.fromEntries(Object.entries(usage).filter(([id]) => dex.species.get(id).exists).map(([id, p]) => [id, p.usage]));
+// One of the Pokemon that have these abilities, with moves that make them work.
+function drawStageSet() {
+  const [species, own] = stages.pokemon[below(stages.pokemon.length)].split(':');
+  const moves = [];
+  while (moves.length < 4) { const m = own && unit() < 0.5 && !moves.length ? own.split(',')[0] : stages.moves[below(stages.moves.length)]; if (!moves.includes(m)) moves.push(m); }
+  const s = dex.species.get(species), names = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'], list = Object.values(s.abilities);
+  const swapped = !dex.abilities.get(list[0]).flags.failskillswap && unit() < 0.5;
+  return {
+    name: s.name, species: s.name, ability: swapped ? stages.abilities[below(stages.abilities.length)] : toID(list[below(list.length)]), moves, nature: 'Serious', level: 100,
+    gender: s.gender || (below(2) ? 'M' : 'F'), item: s.requiredItem ? toID(s.requiredItem) : stages.items[below(stages.items.length)],
+    evs: Object.fromEntries(names.map(n => [n, 4 * below(22)])), ivs: Object.fromEntries(names.map(n => [n, 31])), teraType: s.requiredTeraType || dex.types.all()[below(18)].name,
+  };
+}
 function drawSet(id) {
   const p = usage[id];
   const fine = k => !skipped.has(k);
@@ -104,7 +122,8 @@ function drawTeam() {
   const team = [];
   while (team.length < 6) {
     const id = draw(speciesPool, k => !team.some(s => dex.species.get(s.species).baseSpecies === dex.species.get(k).baseSpecies));
-    const set = drawSet(id);
+    const set = mostlyAbilities && unit() < 0.6 ? drawStageSet() : drawSet(id);
+    if (set && team.some(s => s.name === set.name)) continue;
     if (set) team.push(set);
   }
   return team;
@@ -138,16 +157,19 @@ const boostNames = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 // A bad poisoning starts over after a switch. We do that when the Pokemon leaves, Showdown when it returns.
 const statusTurns = p => p.status === 'tox' ? (p.isActive ? p.statusState.stage : 0) : p.status === 'slp' ? p.statusState.startTime - p.statusState.time : 0;
 // Showdown keeps these for itself: they are over by the next turn, or our State has a field for them.
-const internal = new Set(['stall', 'choicelock', 'fallen', 'typechange', 'gem', 'metronome', 'trapper', 'furycutter', 'commanded', 'stockpile']);
+const internal = new Set(['stall', 'choicelock', 'fallen', 'typechange', 'gem', 'metronome', 'trapper', 'furycutter', 'commanded', 'stockpile', 'truant', 'zenmode']);
 
 // Rest always sleeps for 3 (it wakes on the third try). With loaded dice, other sleep never does.
+const sameStats = { cramorantgulping: 'cramorant', cramorantgorging: 'cramorant', morpekohangry: 'morpeko', castformsunny: 'castform', castformrainy: 'castform', castformsnowy: 'castform', cherrimsunshine: 'cherrim' };
+const stageOf = p => p.species.id === 'cramorantgulping' || p.species.id === 'morpekohangry' || p.volatiles.truant ? 1 : p.species.id === 'cramorantgorging' ? 2 : 0;
 function writeMon(p) {
   const s = p.baseSpecies;
   return {
-    species: toID(p.species.name), base: toID(s.name), hp: p.hp, maxhp: p.maxhp, types: p.types, tera: p.teraType, terastallized: !!p.terastallized, stellarUsed: p.stellarBoostedTypes.slice(),
-    ability: toID(p.ability), ownAbility: toID(p.baseAbility), item: toID(p.item), status: p.status, statusTurns: statusTurns(p), resting: p.status === 'slp' && p.statusState.startTime === 3,
+    stage: stageOf(p), gender: p.gender, lastItem: p.lastItem,
+    species: sameStats[p.species.id] || toID(p.species.name), base: toID(s.name), hp: p.hp, maxhp: p.maxhp, types: p.types, tera: p.teraType, terastallized: !!p.terastallized, stellarUsed: p.stellarBoostedTypes.slice(),
+    ability: toID(p.ability), ownAbility: toID(p.baseAbility), item: toID(p.item), status: p.status, statusTurns: statusTurns(p), resting: p.status === 'slp' && p.statusState.startTime === 3 && p.statusState.source === p,
     timesHit: Math.min(6, p.timesAttacked), stats: boostNames.slice(0, 5).map(k => p.storedStats[k]),
-    abilityUsed: !!(p.bondTriggered || p.swordBoost || p.shieldBoost || p.volatiles.protosynthesis?.fromBooster || p.volatiles.quarkdrive?.fromBooster || ['mimikyubusted', 'eiscuenoice'].includes(p.species.id)),
+    abilityUsed: !!(p.bondTriggered || p.swordBoost || p.shieldBoost || p.syrupTriggered || p.volatiles.protosynthesis?.fromBooster || p.volatiles.quarkdrive?.fromBooster || ['mimikyubusted', 'eiscuenoice'].includes(p.species.id)),
     pp: p.set.moves.map(m => p.baseMoveSlots.find(x => x.id === toID(m))?.pp ?? 0),
   };
 }
@@ -159,12 +181,13 @@ function writeSide(side, battle) {
   const vols = Object.keys(v).filter(k => !internal.has(k) && !(v.twoturnmove && v.twoturnmove.move === k) && k !== 'trapped' || k === 'trapped' && !v.noretreat);
   if (p.abilityState.protean || p.abilityState.libero) vols.push('proteanused');
   return {
+    usedItem: !!p.usedItemThisTurn, cudBerry: p.ability === 'cudchew' && p.abilityState.berry ? p.abilityState.berry.id : '', cudTurns: p.ability === 'cudchew' && p.abilityState.counter || 0,
     active: p.slotInTeam, mons: side.team6.map(writeMon), boosts: boostNames.map(k => p.boosts[k]), vols, subHp: v.substitute?.hp || 0,
     confusionTurns: v.confusion?.time || 0, tauntTurns: v.taunt?.duration || 0, encoreTurns: v.encore?.duration || 0, encoreMove: slotOf(v.encore?.move),
     disableTurns: v.disable?.duration || 0, disabledMove: slotOf(v.disable?.move), yawnTurns: v.yawn?.duration || 0, lockedTurns: v.lockedmove?.trueDuration || 0,
     trapTurns: v.partiallytrapped?.duration || 0, perishTurns: v.perishsong?.duration || 0, healBlockTurns: v.healblock?.duration || 0,
     throatChopTurns: v.throatchop?.duration || 0, magnetRiseTurns: v.magnetrise?.duration || 0, syrupTurns: v.syrupbomb?.duration || 0,
-    lastMove: slotOf(p.lastMove?.id), choiceLock: slotOf(v.choicelock?.move), paradoxStat: boostNames.indexOf((v.protosynthesis || v.quarkdrive)?.bestStat ?? '-'),
+    lastMove: slotOf(p.lastMove?.id), choiceLock: slotOf(v.choicelock?.move || (p.ability === 'gorillatactics' && p.abilityState.choiceLock) || ''), paradoxStat: boostNames.indexOf((v.protosynthesis || v.quarkdrive)?.bestStat ?? '-'),
     protectStreak: v.stall ? Math.round(Math.log(v.stall.counter) / Math.log(3)) : 0, turnsActive: p.activeTurns, actions: p.activeMoveActions,
     fallen: p.abilityState.fallen || 0, sameMoves: Math.min(5, v.metronome?.numConsecutive || 0), lastMoveFailed: p.moveLastTurnResult === false,
     stealthRock: c.stealthrock ? 1 : 0, spikes: c.spikes?.layers || 0, toxicSpikes: c.toxicspikes?.layers || 0, stickyWeb: c.stickyweb ? 1 : 0,
@@ -201,7 +224,7 @@ function toShowdown(side, choice) {
 
 // ---------------------------------------------------------------- whole battles, for the reader
 
-const describeSet = p => ({ species: toID(p.set.species), item: toID(p.set.item), ability: toID(p.set.ability), nature: toID(p.set.nature), tera: p.teraType, evs: Object.values(p.set.evs), moves: p.set.moves.map(toID) });
+const describeSet = p => ({ species: toID(p.set.species), item: toID(p.set.item), ability: toID(p.set.ability), nature: toID(p.set.nature), tera: p.teraType, evs: Object.values(p.set.evs), ivs: Object.values(p.set.ivs), moves: p.set.moves.map(toID) });
 function writeViews(count) {
   for (let k = 0; k < count; k++) {
     const battle = new Battle({ formatid: 'gen9ou', seed: [below(60000), below(60000), below(60000), below(60000)], p1: { name: 'a', team: drawTeam() }, p2: { name: 'b', team: drawTeam() } });
@@ -258,7 +281,7 @@ function playTurn(battle, choices, way) {
   return { way, choices, replacements, options, before, after: write(battle), ended: battle.ended, speeds, log, sets: battle.sides.map(s => s.team6.map(describeSet)) };
 }
 
-// The scenes of ground_cases.js. Every turn of a scene becomes a case with the scene's name.
+// The scenes of ground_cases.js or ability_cases.js. Every turn of a scene becomes a case with the scene's name.
 function playScenes(views) {
   const wantedMove = (side, text) => {
     const [name, extra] = text.split(' ');
@@ -273,10 +296,10 @@ function playScenes(views) {
     const [species, item, ability, moves, extras = ''] = text.split('|');
     const speed = extras.includes('fast') ? 252 : extras.includes('slow') ? 0 : 100;
     const nature = extras.includes('fast') ? 'Jolly' : extras.includes('slow') ? 'Brave' : 'Serious';
-    return { name: species, species, item, ability, moves: moves.split(','), nature, level: 100, gender: dex.species.get(species).gender || 'M',
+    return { name: species, species, item, ability, moves: moves.split(','), nature, level: 100, gender: dex.species.get(species).gender || (/gender=(\w)/.exec(extras) || [])[1] || 'M',
       evs: { hp: 252, atk: 0, def: 0, spa: 0, spd: 0, spe: speed }, ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: extras.includes('slow') ? 0 : 31 }, teraType: (/tera=(\w+)/.exec(extras) || [])[1] || 'Normal' };
   });
-  require('./ground_cases.js').forEach((scene, number) => {
+  (abilities ? require('./ability_cases.js').scenes : require('./ground_cases.js')).forEach((scene, number) => {
     // For the messages, every other scene is seen from the other side: there, the bot has to work out who stands on the ground.
     const turned = views && number % 2 === 1, order = list => turned ? [list[1], list[0]] : list;
     const team = order(scene.teams).map(teamOf);
@@ -311,8 +334,8 @@ function playScenes(views) {
 let written = 0;
 const wanted = Number(turnsWanted);
 const lines = [];
-if (only === '--views' && !ground) { writeViews(wanted); process.exit(0); }
-if (ground) { playScenes(only === '--views'); process.exit(0); }
+if (only === '--views' && !ground && !abilities) { writeViews(wanted); process.exit(0); }
+if (ground || abilities) { playScenes(only === '--views'); process.exit(0); }
 while (written < wanted) {
   const battle = new Battle({ formatid: 'gen9ou', seed: [1, 2, 3, below(60000)], p1: { name: 'a', team: drawTeam() }, p2: { name: 'b', team: drawTeam() } });
   loadDice(battle);

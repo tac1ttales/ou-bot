@@ -332,8 +332,8 @@ static int draw(const std::vector<double>& chance, Rng& rng) {
     return pick;
 }
 
-std::vector<int> TeamBuilder::change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng) const {
-    const int slot = rng.below(static_cast<int>(members.size()));
+std::vector<int> TeamBuilder::change(const std::vector<int>& members, const std::vector<int>& ideas, Rng& rng, int slot) const {
+    if (slot < 0) slot = rng.below(static_cast<int>(members.size()));
     const bool samePokemon = rng.unit() < 0.4;
     const bool useIdeas = !samePokemon && !ideas.empty() && rng.unit() < 0.5;
     std::vector<double> chance(traits_.size(), 0);

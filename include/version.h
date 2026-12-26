@@ -2,4 +2,4 @@
 // Change it with every download.
 #pragma once
 
-constexpr const char* kVersion = "2026-12-25.2";
+constexpr const char* kVersion = "2026-12-26.1";

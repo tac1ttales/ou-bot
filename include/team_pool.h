@@ -27,6 +27,7 @@
 #include "search.h"
 #include "set_predictor.h"
 #include "simulator.h"
+#include "themes.h"
 
 using Team = std::vector<FullSet>;
 
@@ -58,6 +59,7 @@ struct GrowOptions {
     bool onlyInvent = false;      // spend every round on original teams, instead of every fourth
     bool onlyVersions = false;    // spend every round on other sets for the teams we have
     std::optional<Playstyle> playstyle;     // spend every round on teams of this playstyle; they need not be original
+    std::optional<Theme> theme;             // the same for a theme, such as Regenerator
     int threads = 4;
     uint64_t seed = 1;
     SearchOptions search;         // how the bot plays; iterations = steps per choice
@@ -74,3 +76,15 @@ std::vector<PoolTeam> loadPool(const std::string& folder);
 void countRealGames(const Dex& dex, const std::string& folder, std::vector<PoolTeam>& pool);
 // Improves the pool until the last round, or until `stopping` turns true. Saves after every round.
 void growPool(const Simulator& sim, const GrowOptions& options);
+
+// When one Pokemon of a team keeps losing: what could stand in its place?
+struct Fix {
+    Team sets;
+    bool samePokemon = false;     // another set, or another Pokemon
+    std::string difference;       // "Zapdos with another set"
+    int games = 0;                // in the exam, for each of the two
+    double wins = 0, oldWins = 0; // with the change, and the team as it was
+};
+// The best few, best first, also when none of them is better than the old team. Changes no files. The
+// folder in the options only has to be a pool or missing. slot: 0 to 5, the place of the Pokemon in the team.
+std::vector<Fix> findFixes(const Simulator& sim, const GrowOptions& options, const Team& team, int slot);

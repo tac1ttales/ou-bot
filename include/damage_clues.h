@@ -20,6 +20,7 @@ struct ClueScene {
     std::string species;                // their forme at that moment
     std::optional<std::string> item;    // what it held then, if we know; "" = nothing
     double hp = 1;                      // its share of HP then
+    int stay = 0;                       // which of their Pokemon's stays on the field it is from, counted from 1
     bool newTypes = false;              // its types had been changed, so the photo has them
 
     // Puts a guessed set on their Pokemon in a copy of the photo. False when we don't know the species.

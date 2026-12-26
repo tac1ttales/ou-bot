@@ -30,6 +30,9 @@ This is why it changes decisions. Losing the only good answer to their sweeper l
 Pokémon that blocks our own sweeper raises `plan_late_sweep`. At team preview, the search tries the leads with
 the same questions in mind. The plan is made again for every decision, so it follows the battle.
 
+The plan is also made for each weather and terrain that a living Pokémon can bring. So the search sees what Pelipper's rain would do to
+every fight ([more](team-styles.md#weather-and-terrain-in-the-plan)).
+
 ## Is it worth keeping? Sacrifices
 
 A "sack" is a Pokémon you give up on purpose. Good players ask: can this one still do something, and

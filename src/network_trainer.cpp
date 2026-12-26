@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <thread>
 
+#include "fog.h"
 #include "search.h"
 
 #if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && defined(__linux__)
@@ -28,8 +29,6 @@ static State flipped(State s) {
     return s;
 }
 
-struct Thought { Choice choice; double value = 0.5; bool searched = false; };
-
 // Picks one of many positions with equal chances, without knowing how many will come.
 struct Lottery {
     Rng rng;
@@ -38,60 +37,89 @@ struct Lottery {
     void offer(const State& s) { if (!s.over() && rng.below(++seen) == 0) state = s; }
 };
 
-// lottery: when set, gets every position that the search judges.
-static Thought think(const Simulator& sim, const State& view, const Player& player, uint64_t seed, Lottery* lottery = nullptr) {
-    const ChoiceList options = sim.legalChoices(view, 0);
-    if (options.count == 1) return {options.list[0]};
-    SearchOptions o;
-    o.threads = 1;
-    o.worldsPerThread = 1;     // nothing is hidden, so there is only one world
-    o.iterations = player.milliseconds > 0 ? 0 : player.iterations;
-    o.milliseconds = player.milliseconds;
-    o.exploration = player.exploration;
-    o.weights = player.weights;
-    o.judgeFor = judgeWith(sim.dex(), player.network);
-    if (lottery && o.judgeFor)
-        o.judgeFor = [inner = o.judgeFor, lottery](const State& world) {
-            return [judge = inner(world), lottery](const State& s) { lottery->offer(s); return judge(s); };
-        };
-    o.seed = seed;
-    const SearchResult r = search(sim, [&view](Rng&) { return view; }, o);
+// The win chance, averaged over the choices by how often each was tried.
+static double averageOf(const std::vector<ActionResult>& actions) {
     double value = 0, share = 0;
-    for (const ActionResult& a : r.actions) { value += a.share * a.value; share += a.share; }
-    return {r.actions.at(0).choice, value / share, true};
+    for (const ActionResult& a : actions) { value += a.share * a.value; share += a.share; }
+    return share > 0 ? value / share : 0.5;
 }
 
-double duelBattle(const Simulator& sim, const Team& a, const Team& b, const Player& first, const Player& second,
-                      double surprise, uint32_t battle, uint64_t seed, std::vector<Example>* examples) {
+double hiddenBattle(const Simulator& sim, const SetPredictor& sets, const HumanModel& people, const Team& a, const Team& b, const std::array<SearchOptions, 2>& players,
+                    const NetworkPractice& practice, uint32_t battle, uint64_t seed, Harvest* harvest) {
     Rng rng(seed);
     State s;
     for (size_t i = 0; i < a.size(); i++) s.sides[0].mons[i] = buildMon(sim.dex(), a[i]);
     for (size_t i = 0; i < b.size(); i++) s.sides[1].mons[i] = buildMon(sim.dex(), b[i]);
-    auto anything = [&](const State& view, int side) {
-        const ChoiceList options = sim.legalChoices(view, side);
-        return options.list[static_cast<size_t>(rng.below(options.count))];
+    std::array<Fog, 2> fog{Fog(sim.dex(), sets), Fog(sim.dex(), sets)};      // what each player has seen of the other
+    const size_t start = harvest ? harvest->positions.size() : 0;
+    int step = 0;
+
+    auto keepChoices = [&](const State& world, int side, const std::vector<ActionResult>& actions) {
+        const ChoiceList choices = sim.legalChoices(world, side);
+        if (choices.count < 2) return;
+        MoveLesson lesson{MoveNetwork::ask(sim, people, world, side, choices), {}, battle % 10 == 9};
+        float total = 0;
+        for (const ActionResult& x : actions)
+            for (size_t c = 0; c < static_cast<size_t>(choices.count); c++) if (choices.list[c] == x.choice) total += lesson.share[c] = static_cast<float>(x.share);
+        if (total < 0.9f) return;             // the search saw other choices than we do now
+        for (float& share : lesson.share) share /= total;
+        harvest->choices.push_back(lesson);
     };
-    const size_t start = examples ? examples->size() : 0;
-    for (int step = 0; step < 400 && !s.over(); step++) {
-        Lottery ourLottery{Rng(rng.next())}, theirLottery{Rng(rng.next())};
-        const Thought ours = think(sim, s, first, rng.next(), examples ? &ourLottery : nullptr), theirs = think(sim, flipped(s), second, rng.next(), examples ? &theirLottery : nullptr);
-        if (examples && step > 0 && (ours.searched || theirs.searched)) {
-            const double value = ours.searched && theirs.searched ? (ours.value + 1 - theirs.value) / 2 : ours.searched ? ours.value : 1 - theirs.value;
-            examples->push_back({s, static_cast<float>(value), 0, battle});
+
+    auto choose = [&](const State& view, size_t player) {
+        const ChoiceList choices = sim.legalChoices(view, 0);
+        if (choices.count == 1) return choices.list[0];
+        const bool study = harvest && step > 0 && rng.unit() < practice.study;
+        SearchOptions o = players[player];
+        o.seed = rng.next();
+        Lottery lottery{Rng(rng.next())};
+        if (study) {
+            o.milliseconds = 0;
+            o.iterations = practice.studySteps;
+            o.askTheirs = true;
+            if (o.judgeFor)
+                o.judgeFor = [inner = o.judgeFor, &lottery](const State& world, std::shared_ptr<const TeamJudge> team) {
+                    return [judge = inner(world, team), &lottery](const State& x) { lottery.offer(x); return judge(x); };
+                };
+        }
+        const SearchResult found = search(sim, [&](Rng& r) { return fog[player].guess(view, r); }, o);
+        if (study) {
+            // The position as it is, from the first player's chair.
+            const double value = averageOf(found.actions);
+            harvest->positions.push_back({player ? flipped(view) : view, static_cast<float>(player ? 1 - value : value), 0, battle});
+            keepChoices(view, 0, found.actions);
+            // Two of the guesses at the other team. The search knows how good the position would be with each.
+            for (const size_t w : {size_t{0}, found.theirs.size() / 2}) {
+                if (w >= found.theirs.size() || found.theirs[w].actions.size() < 2) continue;
+                const WorldResult& guess = found.theirs[w];
+                harvest->positions.push_back({guess.world, static_cast<float>(1 - averageOf(guess.actions)), -1, battle});
+                keepChoices(guess.world, 1, guess.actions);
+            }
             // Most positions that the network has to judge are never played: the search makes them up,
-            // and it is drawn to those that the network judges too kindly. So take some of exactly
-            // those, and think about each one properly.
-            for (const Lottery* lottery : {&ourLottery, &theirLottery}) {
-                if (!lottery->seen) continue;
-                const Thought t = think(sim, lottery->state, first, rng.next());
-                if (t.searched) examples->push_back({lottery->state, static_cast<float>(t.value), -1, battle});
+            // and it is drawn to those that the network judges too kindly. So take one of exactly
+            // those, and think about it properly.
+            if (lottery.seen && sim.legalChoices(lottery.state, 0).count > 1) {
+                SearchOptions open = players[player];
+                open.seed = rng.next();
+                open.scout = 0;               // here nothing is hidden, so there is only one world
+                open.worldsPerThread = 1;
+                open.milliseconds = 0;
+                open.iterations = practice.studySteps / 5;
+                harvest->positions.push_back({lottery.state, static_cast<float>(averageOf(search(sim, [&](Rng&) { return lottery.state; }, open).actions)), -1, battle});
             }
         }
-        const Choice x = rng.unit() < surprise ? anything(s, 0) : ours.choice, y = rng.unit() < surprise ? anything(s, 1) : theirs.choice;
+        if (harvest && rng.unit() < practice.surprise) return choices.list[static_cast<size_t>(rng.below(choices.count))];
+        return found.actions.at(0).choice;
+    };
+
+    for (; step < 400 && !s.over(); step++) {
+        const Choice x = choose(s, 0), y = choose(flipped(s), 1);
+        fog[0].watch(s.sides[1], y);
+        fog[1].watch(s.sides[0], x);
         sim.step(s, x, y, rng);
     }
     const double result = s.over() ? s.result() : 0.5;   // still going after 400 steps: call it a draw
-    if (examples) for (size_t i = start; i < examples->size(); i++) if ((*examples)[i].result >= 0) (*examples)[i].result = static_cast<float>(result);
+    if (harvest) for (size_t i = start; i < harvest->positions.size(); i++) if (harvest->positions[i].result >= 0) harvest->positions[i].result = static_cast<float>(result);
     return result;
 }
 
@@ -209,7 +237,7 @@ Mistakes learnNetwork(const Dex& dex, const std::vector<Example>& examples, Netw
     parallel(threads, [&](int id) {
         for (size_t i = static_cast<size_t>(id); i < examples.size(); i += static_cast<size_t>(threads)) {
             inputs[i] = NetworkInputs{};
-            net.look(dex, examples[i].state, Matchups(dex, examples[i].state), inputs[i]);
+            net.look(dex, examples[i].state, Matchups(dex, examples[i].state), inputs[i], nullptr, options.teamOf ? options.teamOf(examples[i]) : nullptr);
         }
     });
     auto answer = [&](const Example& e) { return e.result < 0 ? e.value : static_cast<float>(options.trustResult * e.result + (1 - options.trustResult) * e.value); };
@@ -287,17 +315,24 @@ Mistakes learnNetwork(const Dex& dex, const std::vector<Example>& examples, Netw
 
 // ---------------------------------------------------------------- files
 
-void saveExamples(const std::string& path, const std::vector<Example>& examples) {
+template <class Item>
+static void saveAll(const std::string& path, const std::vector<Item>& items) {
     std::ofstream out(path, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(examples.data()), static_cast<std::streamsize>(examples.size() * sizeof(Example)));
-    if (!out.flush()) throw std::runtime_error("cannot save examples in " + path);
+    out.write(reinterpret_cast<const char*>(items.data()), static_cast<std::streamsize>(items.size() * sizeof(Item)));
+    if (!out.flush()) throw std::runtime_error("cannot save " + path);
 }
 
-void loadExamples(const std::string& path, std::vector<Example>& examples) {
+template <class Item>
+static void addAll(const std::string& path, std::vector<Item>& items) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in || static_cast<size_t>(in.tellg()) % sizeof(Example) != 0) throw std::runtime_error("no usable examples in " + path);
-    const size_t count = static_cast<size_t>(in.tellg()) / sizeof(Example), before = examples.size();
+    if (!in || static_cast<size_t>(in.tellg()) % sizeof(Item) != 0) throw std::runtime_error("no usable positions in " + path + "; were they made by another version?");
+    const size_t count = static_cast<size_t>(in.tellg()) / sizeof(Item), before = items.size();
     in.seekg(0);
-    examples.resize(before + count);
-    in.read(reinterpret_cast<char*>(examples.data() + before), static_cast<std::streamsize>(count * sizeof(Example)));
+    items.resize(before + count);
+    in.read(reinterpret_cast<char*>(items.data() + before), static_cast<std::streamsize>(count * sizeof(Item)));
 }
+
+void saveExamples(const std::string& path, const std::vector<Example>& examples) { saveAll(path, examples); }
+void loadExamples(const std::string& path, std::vector<Example>& examples) { addAll(path, examples); }
+void saveMoveLessons(const std::string& path, const std::vector<MoveLesson>& lessons) { saveAll(path, lessons); }
+void loadMoveLessons(const std::string& path, std::vector<MoveLesson>& lessons) { addAll(path, lessons); }

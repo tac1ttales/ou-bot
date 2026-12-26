@@ -28,6 +28,9 @@ static constexpr WeightInfo kInfo[] = {
     {"attack_empty", 0}, {"attack_low", 0}, {"healing_empty", 0}, {"healing_low", 0},
     {"plan_free_entry", 0}, {"plan_ready_sweep", 0}, {"plan_active_sweep", 0}, {"plan_setup", 0},
     {"weak_ones", 0}, {"weak_strike", 0}, {"weak_heals", 0}, {"weak_helps", 0}, {"weak_stuck", 0},
+    {"weather_gain", 0}, {"weather_turns", 0}, {"terrain_gain", 0}, {"terrain_turns", 0}, {"weather_returns", 0}, {"terrain_returns", 0},
+    {"regenerator_alive", 0}, {"regenerator_hurt", 0}, {"healer_alive", 0}, {"healer_hurt", 0}, {"hazards_stay", 0}, {"boots_help", 0},
+    {"screens_for_setup", 0}, {"web_helps", 0},
     {"plan_holds", 0}, {"plan_holds_easily", 0},
 };
 static_assert(sizeof kInfo / sizeof kInfo[0] == kWeights, "every weight needs a name and a number");
@@ -52,6 +55,12 @@ void Weights::dropPlan() {
     points[static_cast<size_t>(Weight::PlanHolds)] = points[static_cast<size_t>(Weight::PlanHoldsEasily)] = 0;
 }
 void Weights::takeSacrifices(const Weights& from) { std::copy(from.points.begin() + kSacrificeBegin, from.points.begin() + kSacrificeEnd, points.begin() + kSacrificeBegin); }
+
+constexpr size_t kStyleBegin = static_cast<size_t>(Weight::WeatherGain);
+static_assert(kStyleBegin + StyleFacts::Count == static_cast<size_t>(Weight::WebHelps) + 1, "every style fact needs a weight");
+
+bool Weights::usesStyles() const { return std::any_of(points.begin() + kStyleBegin, points.begin() + kStyleBegin + StyleFacts::Count, [](double p) { return p != 0; }); }
+void Weights::dropStyles() { std::fill(points.begin() + kStyleBegin, points.begin() + kStyleBegin + StyleFacts::Count, 0.0); }
 
 const char* weightName(size_t index) { return kInfo[index].name; }
 
@@ -176,12 +185,15 @@ static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
         alive++;
         out.addForMon(Weight::Alive, 1);
         out.addForMon(Weight::Hp, static_cast<double>(m.hp) / m.maxhp);
-        const bool likesStatus = m.ability == Ability::guts || m.ability == Ability::poisonheal || m.ability == Ability::magicguard;
+        // Some abilities turn a status into an advantage, or at least take the sting out of it.
+        const Ability ab = m.ability;
+        const bool likesBurn = ab == Ability::guts || ab == Ability::magicguard || ab == Ability::flareboost || ab == Ability::marvelscale || (ab == Ability::quickfeet && m.stats[SPA] >= m.stats[ATK]);
+        const bool likesPoison = ab == Ability::guts || ab == Ability::magicguard || ab == Ability::poisonheal || ab == Ability::toxicboost || ab == Ability::quickfeet;
         switch (m.status) {
-            case Status::Burn: if (!likesStatus) out.addForMon(m.stats[ATK] > m.stats[SPA] ? Weight::BurnedAttacker : Weight::Burned, 1); break;
-            case Status::Paralysis: out.addForMon(Weight::Paralyzed, 1); break;
-            case Status::Poison: if (!likesStatus) out.addForMon(Weight::Poisoned, 1); break;
-            case Status::Toxic: if (!likesStatus) out.addForMon(Weight::BadlyPoisoned, 1); break;
+            case Status::Burn: if (!likesBurn) out.addForMon(m.stats[ATK] > m.stats[SPA] ? Weight::BurnedAttacker : Weight::Burned, 1); break;
+            case Status::Paralysis: if (m.ability != Ability::quickfeet) out.addForMon(Weight::Paralyzed, 1); break;
+            case Status::Poison: if (!likesPoison && ab != Ability::marvelscale) out.addForMon(Weight::Poisoned, 1); break;
+            case Status::Toxic: if (!likesPoison) out.addForMon(Weight::BadlyPoisoned, 1); break;
             case Status::Sleep: out.addForMon(m.resting ? Weight::Resting : Weight::Asleep, 1); break;
             case Status::Freeze: out.addForMon(Weight::Frozen, 1); break;
             case Status::None: break;
@@ -259,6 +271,15 @@ static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
 }
 
 template <class Sink>
+static void describeStyles(const GamePlan& plan, const State& s, Sink& mine, Sink& theirs) {
+    const std::array<StyleFacts::Facts, 2> facts = plan.styles().look(s);
+    for (size_t i = 0; i < StyleFacts::Count; i++) {
+        mine.add(static_cast<Weight>(kStyleBegin + i), facts[0][i]);
+        theirs.add(static_cast<Weight>(kStyleBegin + i), facts[1][i]);
+    }
+}
+
+template <class Sink>
 static void describePlans(const GamePlan& plan, const State& s, Sink& mine, Sink& theirs) {
     const std::array<GamePlan::Facts, 2> facts = plan.look(s);
     // A sweep is close when few Pokemon are left: 0 with two full teams, almost 1 in a duel.
@@ -290,6 +311,7 @@ double evaluate(const Dex& dex, const State& s, const Weights& weights, double s
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
+    if (plan && weights.usesStyles()) describeStyles(*plan, s, mine, theirs);
     return 1.0 / (1.0 + std::exp(-(mine.total - theirs.total) / scale));
 }
 
@@ -298,6 +320,7 @@ Features featuresOf(const Dex& dex, const State& s, const Weights& weights, cons
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
+    if (plan) describeStyles(*plan, s, mine, theirs);
     for (size_t i = 0; i < kWeights; i++) mine.total[i] -= theirs.total[i];
     return mine.total;
 }
@@ -331,6 +354,7 @@ double evaluate(const Dex& dex, const State& s, const TeamJudge& judge, double s
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
+    if (plan && (judge.ours.usesStyles() || judge.theirs.usesStyles())) describeStyles(*plan, s, mine, theirs);
     return 1.0 / (1.0 + std::exp(-(mine.total + valueOfPokemon(s, 0, judge) - theirs.total - valueOfPokemon(s, 1, judge)) / scale));
 }
 
@@ -339,6 +363,7 @@ std::array<Features, 2> featuresOfSides(const Dex& dex, const State& s, const We
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
+    if (plan) describeStyles(*plan, s, mine, theirs);
     return {mine.total, theirs.total};
 }
 
@@ -352,6 +377,7 @@ static std::array<SideSummary, 2> summarizeWith(const Dex& dex, const State& s, 
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
+    if (plan && (ours.usesStyles() || other.usesStyles())) describeStyles(*plan, s, mine, theirs);
     out[0].points = mine.total;
     out[1].points = theirs.total;
     return out;

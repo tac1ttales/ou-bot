@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 
 #include "move_network.h"
 #include "network_trainer.h"
@@ -23,18 +25,35 @@ int main(int argc, char** argv) {
     Rng rng(5);
 
     // Some positions from a real practice battle.
-    Player player;
+    HumanModel people;
+    people.load(dex, root + "/data/human/gen9ou/human_model.txt");
+    SearchOptions player;
+    player.threads = 1;
+    player.scout = 4;
     player.iterations = 64;
-    std::vector<Example> examples;
-    duelBattle(sim, sets.randomTeam(rng), sets.randomTeam(rng), player, player, 0.1, 0, 3, &examples);
+    player.judgeFor = [&](const State&, std::shared_ptr<const TeamJudge>) { return [&](const State& x) { return evaluate(dex, x, Weights(), 90); }; };
+    NetworkPractice practice;
+    practice.study = 0.7;
+    practice.studySteps = 512;
+    Harvest harvest;
+    hiddenBattle(sim, sets, people, sets.randomTeam(rng), sets.randomTeam(rng), {player, player}, practice, 0, 3, &harvest);
+    CHECK(harvest.choices.size() > 10);
+    for (const MoveLesson& lesson : harvest.choices) {      // shares of the search's tries add up to 1
+        float total = 0;
+        for (const float share : lesson.share) total += share;
+        CHECK(std::abs(total - 1) < 1e-4);
+    }
+    const std::vector<Example>& examples = harvest.positions;
+    for (const Example& e : examples) CHECK(e.value >= 0 && e.value <= 1);
     CHECK(examples.size() > 10);
 
     Network net;
-    net.formula = Weights();
+    Weights early, late;
+    late.points[static_cast<size_t>(Weight::Alive)] += 30;           // endgames are judged differently
+    net.setFormula(early, &late);
     net.knowsLocks = true;
-    for (size_t i = kFirstFact + kFormulaFacts; i < kWeights; i++) net.formula.points[i] = 0;
     for (const Example& e : examples)      // a new network has nothing to add to the formula
-        CHECK(std::abs(net.evaluate(dex, e.state, Matchups(dex, e.state)) - evaluate(dex, e.state, net.formula, net.scale)) < 1e-4);
+        CHECK(std::abs(net.evaluate(dex, e.state, Matchups(dex, e.state)) - evaluate(dex, e.state, net.formula(e.state.sides[0].aliveCount() + e.state.sides[1].aliveCount()), net.scale)) < 1e-4);
 
     float* numbers = reinterpret_cast<float*>(&net.table);
     for (size_t i = 0; i < Network::kNumbers; i++) numbers[i] = static_cast<float>((rng.unit() - 0.5) * 0.3);
@@ -82,10 +101,40 @@ int main(int argc, char** argv) {
         const Matchups matchups(dex, e.state);
         CHECK(std::abs(net.evaluate(dex, e.state, matchups) - again.evaluate(dex, e.state, matchups)) < 1e-3);
     }
+
+    // A network that was trained before the formula got its last weight still loads. That weight then counts 0.
+    {
+        constexpr size_t last = kFormulaFacts - 1;
+        std::ifstream in(path);
+        std::ofstream old(path + ".old");
+        std::string line;
+        while (std::getline(in, line) && line != "table") {
+            std::string name;
+            std::istringstream(line) >> name;
+            if (name == "size") old << "size " << Network::kNumbers - 2 * kHidden << "\n";
+            else if (name != weightName(kWeights - 1)) old << line << "\n";
+        }
+        old << "table\n";
+        const size_t rows = static_cast<size_t>(&net.table.hidden[0][0] - numbers);
+        for (size_t i = 0; i < Network::kNumbers; i++) {
+            const size_t row = i < rows ? 0 : (i - rows) / kHidden;
+            const bool removed = i >= rows && (row == 2 * kMonOutputs + last || row == kSideInputs + 2 * kMonOutputs + last);
+            if (removed) numbers[i] = 0;
+            else old << numbers[i] << "\n";
+        }
+        old.close();
+        early.points[kWeights - 1] = late.points[kWeights - 1] = 0;
+        net.setFormula(early, &late);
+        const Network older = Network::load(path + ".old");
+        for (const Example& e : examples) {
+            const Matchups matchups(dex, e.state);
+            CHECK(std::abs(net.evaluate(dex, e.state, matchups) - older.evaluate(dex, e.state, matchups)) < 1e-3);
+        }
+        std::filesystem::remove(path + ".old");
+    }
     std::filesystem::remove(path);
+
     // The move network: starts as the human guide, and its slopes are right too.
-    HumanModel people;
-    people.load(dex, root + "/data/human/gen9ou/human_model.txt");
     MoveNetwork moves;
     float* moveNumbers = reinterpret_cast<float*>(&moves.table);
     std::vector<MoveLesson> lessons;

@@ -14,7 +14,8 @@
 //
 // Files written:
 //   usage.json   how often each Pokemon was used, month by month
-//   latest.json  details for the newest month: moves, items, partners, counters
+//   latest.json  details for the newest month: moves, items, partners, counters; also what was
+//                banned since ("banned") and what is allowed but wasn't used then ("back")
 //   sets.json    hand-written sets, from this tier and the ones below it
 //   teams.json   Smogon's sample teams, used as practice opponents
 'use strict';
@@ -32,9 +33,13 @@ const monthsWanted = Number(process.argv[4] || 12);
 // Where hand-written sets come from, best source first. Everything legal in a
 // lower tier is also legal in OU, and that is where the unusual picks live.
 const SET_SOURCES = {
-    gen9ou: ['gen9ou', 'gen9uu', 'gen9ru', 'gen9nu', 'gen9pu', 'gen9zu'],
+    // Ubers comes last: it helps on the day when something from there is allowed in OU again.
+    gen9ou: ['gen9ou', 'gen9uu', 'gen9ru', 'gen9nu', 'gen9pu', 'gen9zu', 'gen9ubers'],
     gen9championsou: ['championsou'],
 };
+// Last month's statistics can't know a Pokemon that has been allowed only since then. Until next month,
+// the ones from the tier it comes from say what it holds and which moves it uses.
+const HIGHER_TIER = {gen9ou: 'gen9ubers'};
 if (!SET_SOURCES[format]) throw new Error(`unknown format ${format}; known: ${Object.keys(SET_SOURCES).join(', ')}`);
 
 // ---------------------------------------------------------------- git
@@ -124,24 +129,34 @@ save('usage.json', usage);
 // Last month's favorites can be banned today, and the bot makes up new sets from these lists.
 const legalOnly = (type, values) => Object.fromEntries(Object.entries(values || {}).filter(([name]) => !rules.isBanned(`${type}:${toId(name)}`)));
 const newestMonth = history[history.length - 1][2];
-const details = {month: newestMonth, battles: latest.battles, banned: [], pokemon: {}};
+const details = {month: newestMonth, battles: latest.battles, banned: [], back: [], pokemon: {}};
+const describe = (name, p, usage) => ({
+    name,
+    usage,
+    abilities: table(legalOnly('ability', p.abilities), 3),
+    items: table(legalOnly('item', p.items), 12),
+    tera: table(p.teraTypes, 8),
+    moves: table(legalOnly('move', p.moves), 16),
+    spreads: Object.fromEntries(Object.entries(p.spreads).sort((a, b) => b[1] - a[1]).slice(0, 5)),
+    teammates: table(p.teammates, 40, 0.002),
+    // counters: how often the other Pokemon knocked this one out or forced
+    // it to leave, and in how many (weighted) meetings that was seen
+    counters: Object.fromEntries(Object.entries(p.counters || {}).filter(([, c]) => c[0] >= 20)
+        .map(([other, [meetings, fainted, left]]) => [toId(other), [Math.round(meetings), Number((fainted + left).toFixed(3))]])),
+});
 for (const [name, p] of Object.entries(latest.pokemon)) {
     if (p.usage.weighted < 0.0005) continue;
-    if (!speciesAllowed(toId(name))) { details.banned.push(toId(name)); continue; }   // banned since that month
-    details.pokemon[toId(name)] = {
-        name,
-        usage: p.usage.weighted,
-        abilities: table(legalOnly('ability', p.abilities), 3),
-        items: table(legalOnly('item', p.items), 12),
-        tera: table(p.teraTypes, 8),
-        moves: table(legalOnly('move', p.moves), 16),
-        spreads: Object.fromEntries(Object.entries(p.spreads).sort((a, b) => b[1] - a[1]).slice(0, 5)),
-        teammates: table(p.teammates, 40, 0.002),
-        // counters: how often the other Pokemon knocked this one out or forced
-        // it to leave, and in how many (weighted) meetings that was seen
-        counters: Object.fromEntries(Object.entries(p.counters || {}).filter(([, c]) => c[0] >= 20)
-            .map(([other, [meetings, fainted, left]]) => [toId(other), [Math.round(meetings), Number((fainted + left).toFixed(3))]])),
-    };
+    if (!speciesAllowed(toId(name))) details.banned.push(toId(name));   // banned since that month
+    else details.pokemon[toId(name)] = describe(name, p, p.usage.weighted);
+}
+if (HIGHER_TIER[format]) {
+    for (const [name, p] of Object.entries(readJson('main', `stats/${HIGHER_TIER[format]}.json`).pokemon)) {
+        const id = toId(name);
+        if (p.usage.weighted < 0.005 || details.pokemon[id] || !speciesAllowed(id)) continue;
+        // Nobody knows yet how popular it will be here, so its usage is 0 until recent.json has seen it.
+        details.pokemon[id] = {...describe(name, p, 0), teammates: {}, counters: {}};
+        details.back.push(id);
+    }
 }
 // Display names, so that exported teams read "Good as Gold" and not "goodasgold".
 details.abilityNames = Object.fromEntries(dex.abilities.all().map(a => [a.id, a.name]));
@@ -201,4 +216,5 @@ save('teams.json', goodTeams.map(t => ({
 console.log(`${format}: ${history.length} months up to ${newestMonth}, ${latest.battles} battles in the newest`);
 console.log(`${Object.keys(details.pokemon).length} Pokemon, sets for ${Object.keys(sets).length}, ${goodTeams.length} of ${sampleTeams.length} sample teams still legal`);
 console.log(`banned since ${newestMonth}: ${details.banned.join(', ') || 'nothing'}`);
+if (details.back.length) console.log(`allowed, but not used in ${newestMonth}: ${details.back.join(', ')}`);
 if (rejected.length) console.log(`${rejected.length} sets left out because Showdown rejects them, for example:\n  ${rejected.slice(0, 5).join('\n  ')}`);

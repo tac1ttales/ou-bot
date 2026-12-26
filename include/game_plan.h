@@ -8,15 +8,19 @@
 #pragma once
 #include <array>
 #include <string>
+#include <vector>
 
 #include "damage.h"
 #include "evaluation.h"
+#include "style_facts.h"
 
 class GamePlan {
 public:
     // Compares the two teams as they are in this position. Takes well under a millisecond.
     // priority: whether a slower Pokemon can finish a duel with a move that goes first, such as Bullet Punch.
-    GamePlan(const Dex& dex, const State& start, bool priority = true, bool weakOnes = true);
+    // otherFields: also prepare for each weather and terrain that a living Pokemon could bring, so that the
+    // search sees what switching in Pelipper would change.
+    GamePlan(const Dex& dex, const State& start, bool priority = true, bool weakOnes = true, bool otherFields = true);
 
     // The long-term facts about a position from the same battle, one per side.
     struct Facts {
@@ -39,12 +43,18 @@ public:
         double weakHelps = 0;   // how many can help in another way: status, hazards or their removal, Healing Wish, pivoting
         double weakStuck = 0;   // how many would faint to entry hazards. Those count nowhere else
     };
-    std::array<Facts, 2> look(const State& s) const;
+    std::array<Facts, 2> look(const State& s) const { return fieldOf(s).lookHere(s); }
+
+    // What weather, terrain, Regenerator and other strong team styles are worth here, see style_facts.h.
+    const StyleFacts& styles() const { return styles_; }
 
     // One line for the battle log: who should win this late, and what is in the way.
     std::string describe(const State& s, int side) const;
 
 private:
+    const GamePlan& fieldOf(const State& s) const;
+    std::array<Facts, 2> lookHere(const State& s) const;
+
     enum Kind { kPhysical, kSpecial };
     struct Fighter {
         int16_t species = -1;                   // as it was at the start
@@ -102,6 +112,10 @@ private:
     void lookAtWeak(const State& s, int side, const std::array<Shape, 2>& shapes, const std::array<Six, 6>& damage, const std::array<Six, 6>& quick, Facts& f) const;
 
     const Dex& dex_;
+    StyleFacts styles_;
+    Weather weather_;
+    Terrain terrain_;
+    std::vector<GamePlan> others_;              // the same position with another weather or terrain
     std::array<std::array<Fighter, 6>, 2> fighters_{};
     // Usual damage per turn of the best move, before boosts:
     // [attacking side][attacker], and then see Damage

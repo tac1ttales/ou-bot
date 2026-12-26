@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "legal.h"
 #include "json.h"
 #include "set_predictor.h"
 #include "style_stats.h"
@@ -80,6 +81,7 @@ private:
     std::vector<PokemonStats> ranking_;
     std::vector<std::string> banned_;
     std::vector<Shares> history_;   // one table per month, oldest first
+    Legal legal_;
     std::vector<Candidate> candidates_;
     std::vector<SampleTeam> sampleTeams_, tournamentTeams_, recentTeams_;
     std::map<std::string, int> knownSets_;   // to skip sets we already have; the number is the candidate's

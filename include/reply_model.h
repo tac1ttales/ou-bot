@@ -26,7 +26,7 @@ struct Past {
 
 class ReplyModel {
 public:
-    static constexpr int kHidden = 64, kSecond = 32;     // how many cells each layer has
+    static constexpr int kHidden = 192, kSecond = 64;    // how many cells each layer has
     static constexpr int kOptionExtras = 16;             // numbers about one choice, on top of HumanModel's
     static constexpr int kSituation = 40;                // numbers about the position, the same for every choice
     static constexpr int kOption = kChoiceFeatures + kOptionExtras;

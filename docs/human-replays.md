@@ -35,6 +35,26 @@ moves, weaker ones show mistakes. To download more than the weekly script does:
 node scripts/update_replays.js gen9ou 60 1000 9000      # 60 days, rated 1000 and up, at most 9000 battles
 ```
 
+### Watching games that nobody uploads
+
+Most battles are never saved as a replay. With `--watch`, the bot sits in the audience of a few others
+while it plays, and saves them in the same folder:
+
+```
+./build/oubot ladder --public yes --name YOUR_BOT_NAME --watch 5
+```
+
+- It asks the server once a minute for the public battles where both players are rated 1700 or more
+  (`--watch-rating`), and joins at most one every 10 seconds. It never chats.
+- It uses the bot's own connection, because an account can only be logged in once. Your games come
+  first: watching only means keeping the text that arrives, so it takes no thinking time.
+- It skips private battles and battles of the person it is playing. When you stop the bot, the ones it is still watching are not saved.
+- Names stay in the file, because a replay has them too. Keep these files to yourself, like the rest of
+  `build/replays`. Chat is not saved.
+- Off by default. Showdown's staff has to be fine with it, so ask them first.
+
+The program is `src/watcher.cpp`. `tests/test_watcher.cpp` shows what it does without a server.
+
 ## Step 2: rebuild every position
 
 A replay shows only what a spectator saw. If Gholdengo uses Trick in turn 20, a spectator doesn't

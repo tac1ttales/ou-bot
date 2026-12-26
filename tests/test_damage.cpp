@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
         s.terrain = t.at(f[5]);
         s.sides[1].reflect = static_cast<uint8_t>(std::stoi(f[6]));
         s.sides[1].lightScreen = static_cast<uint8_t>(std::stoi(f[7]));
+        s.sides[1].turnsActive = 1;      // the calculator leaves out Stakeout, which only counts right after a switch
         // Psychic Terrain blocking priority is the simulator's job, not the damage formula's.
         if (s.terrain == Terrain::Psychic && move.priority > 0) continue;
         HitContext ctx;

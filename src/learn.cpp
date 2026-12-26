@@ -123,6 +123,8 @@ template <class Work> void together(int threads, Work work) {
     for (std::thread& t : others) t.join();
 }
 
+constexpr double kGoOnRate = 0.0002;
+
 struct ReplyScore { double surprise = 0, right = 0, switchSurprise = 0; };   // switchSurprise: only "stay or switch?"
 
 ReplyScore examine(const ReplyModel& model, const std::vector<ReplyLesson>& exam, int threads) {
@@ -147,10 +149,13 @@ ReplyScore examine(const ReplyModel& model, const std::vector<ReplyLesson>& exam
     return all;
 }
 
-// Adam again, with the work of each batch shared between threads.
-ReplyModel fitReplies(const Dex& dex, const std::vector<ReplyLesson>& lessons, int rounds, int threads, uint64_t seed) {
+// Adam again, with the work of each batch shared between threads. With `from`, learning goes on from that
+// network, in one round of small steps: it keeps what it knows and only picks up what is new.
+ReplyModel fitReplies(const Dex& dex, const std::vector<ReplyLesson>& lessons, int rounds, int threads, uint64_t seed, const ReplyModel* from = nullptr) {
     ReplyModel model;
-    model.reset(dex, seed);
+    if (from) { model = *from; rounds = 1; }
+    else model.reset(dex, seed);
+    const double boldest = from ? kGoOnRate : 0.0015;
     const size_t N = model.numbers.size(), team = static_cast<size_t>(threads);
     std::vector<float> mean(N), spread(N);
     std::vector<std::vector<float>> slopes(team, std::vector<float>(N));
@@ -171,7 +176,7 @@ ReplyModel fitReplies(const Dex& dex, const std::vector<ReplyLesson>& lessons, i
             });
             step++;
             // Small steps at first, while the averages are still unreliable, and again at the end.
-            const float rate = static_cast<float>(0.0015 * std::min(1.0, static_cast<double>(step) / 500) * std::max(0.03, 1 - static_cast<double>(step) / steps));
+            const float rate = static_cast<float>(boldest * std::min(1.0, static_cast<double>(step) / 500) * std::max(0.03, 1 - static_cast<double>(step) / steps));
             const float young = static_cast<float>(1 / (1 - std::pow(0.9, step))), youngSpread = static_cast<float>(1 / (1 - std::pow(0.999, step)));
             together(threads, [&](int id) {
                 for (size_t i = N * static_cast<size_t>(id) / team; i < N * static_cast<size_t>(id + 1) / team; i++) {
@@ -372,31 +377,35 @@ int learnFromReplays(const Simulator& sim, const SetPredictor& sets, const Learn
         std::move(replies[i].begin(), replies[i].end(), std::back_inserter(to));
         replies[i] = {};
     }
-    const ReplyModel network = fitReplies(sim.dex(), replyLessons, options.rounds, options.threads, options.seed);
+    const std::string replyFile = options.out + "/reply_model.txt";
+    ReplyModel old;
+    bool goOn = false;                           // the saved network learned from far more battles than are here
+    for (const std::string& file : {replyFile, options.known + "/reply_model.txt"}) {
+        if (goOn || !fs::exists(file)) continue;
+        try { old.load(sim.dex(), file); goOn = true; }
+        catch (const std::runtime_error& e) { std::printf("%s\n", e.what()); }        // from an older version of the code
+    }
+    const ReplyModel network = fitReplies(sim.dex(), replyLessons, options.rounds, options.threads, options.seed, goOn ? &old : nullptr);
     const ReplyScore score = examine(network, replyExam, options.threads);
     std::printf("network that expects the opponent's choice: right %.1f%% of the time, surprise %.3f, and %.3f for only \"stay or switch?\"\n", 100 * score.right, score.surprise, score.switchSurprise);
-    const std::string replyFile = options.out + "/reply_model.txt";
     keep = true;
-    if (fs::exists(replyFile)) {
-        try {
-            ReplyModel old;
-            old.load(sim.dex(), replyFile);
-            const ReplyScore previous = examine(old, replyExam, options.threads);
-            keep = score.surprise < previous.surprise;
-            std::printf("the saved one has surprise %.3f on the same exam, so the %s one stays\n", previous.surprise, keep ? "new" : "saved");
-        } catch (const std::runtime_error& e) { std::printf("%s\n", e.what()); }
+    if (goOn) {
+        const ReplyScore previous = examine(old, replyExam, options.threads);
+        keep = score.surprise < previous.surprise;
+        std::printf("the saved one has surprise %.3f on the same exam, so the %s one stays\n", previous.surprise, keep ? "new" : "saved");
     }
     if (keep) {
-        // Getting to know a player builds on the network, so the two are learned and kept together. The two
-        // halves of the battles are predicted by networks that learned from the other half.
+        // Getting to know a player builds on the network, so the two are learned and kept together. Its
+        // lessons are predictions for battles that the network didn't learn from: by the saved network, which
+        // knows each battle too little to matter, or by two networks that learned from the other half.
         std::array<ReplyModel, 2> halves;
-        for (size_t half = 0; half < 2; half++) {
+        for (size_t half = 0; !goOn && half < 2; half++) {
             std::vector<ReplyLesson> part;
             for (const ReplyLesson& l : replyLessons) if (l.battle % 2 == half) part.push_back(l);
             halves[half] = fitReplies(sim.dex(), part, options.rounds, options.threads, options.seed);
         }
         std::map<std::string, Traits> players;
-        const auto lessonsByPlayer = performances(replyLessons, [&](size_t battle) -> const ReplyModel& { return halves[1 - battle % 2]; }, players, options.threads);
+        const auto lessonsByPlayer = performances(replyLessons, [&](size_t battle) -> const ReplyModel& { return goOn ? old : halves[1 - battle % 2]; }, players, options.threads);
         const auto examByPlayer = performances(replyExam, [&](size_t) -> const ReplyModel& { return network; }, players, options.threads);
         const HabitModel habits = fitHabits(lessonsByPlayer, 2, options.threads, options.seed);
         std::printf("getting to know each player lowers the surprise from %.4f to %.4f\n", score.surprise, surpriseOf(habits, examByPlayer, options.threads));

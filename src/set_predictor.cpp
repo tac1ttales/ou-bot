@@ -1,4 +1,5 @@
 #include "set_predictor.h"
+#include "legal.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -38,6 +39,7 @@ Mon buildMon(const Dex& dex, const FullSet& set) {
     for (int i = 0; i < 2; i++) m.types[i] = m.baseTypes[i] = sp.types[i];
     if (dex.rules().gimmick == rules::Gimmick::Terastallize) m.teraType = set.tera == Type::None ? sp.types[0] : set.tera;
     m.canEvolve = sp.nfe;
+    m.gender = sp.gender;
     m.weight = static_cast<uint16_t>(sp.weight * 10 + 0.5);
     m.ability = abilityFromId(set.ability);
     if (const ItemData* item = dex.item(set.item)) {
@@ -49,9 +51,20 @@ Mon buildMon(const Dex& dex, const FullSet& set) {
                        (sp.base == "ogerpon" && set.item.ends_with("mask")) ||
                        (m.item == Item::boosterenergy && (contains(sp.abilities, "protosynthesis") || contains(sp.abilities, "quarkdrive")));
     }
-    if (sp.id == "aegislash") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("aegislashblade"));
-    if (sp.id == "aegislashblade") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("aegislash"));
-    if (m.altSpecies >= 0) m.altStats = statsOf(dex.species(m.altSpecies));
+    // The other forme of Pokemon that change during a battle.
+    static const std::map<std::string, std::string> others = {
+        {"aegislash", "aegislashblade"}, {"aegislashblade", "aegislash"}, {"eiscue", "eiscuenoice"}, {"eiscuenoice", "eiscue"}, {"palafin", "palafinhero"},
+        {"miniormeteor", "minior"}, {"wishiwashi", "wishiwashischool"}, {"wishiwashischool", "wishiwashi"}, {"terapagos", "terapagosterastal"},
+        {"terapagosterastal", "terapagosstellar"}, {"darmanitan", "darmanitanzen"}, {"darmanitanzen", "darmanitan"}, {"darmanitangalar", "darmanitangalarzen"}, {"darmanitangalarzen", "darmanitangalar"}};
+    if (const auto other = others.find(sp.id); other != others.end()) m.altSpecies = static_cast<int16_t>(dex.speciesIndex(other->second));
+    if (sp.base == "minior" && sp.id != "miniormeteor") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("miniormeteor"));
+    if (m.ability == Ability::powerconstruct && sp.id != "zygardecomplete") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("zygardecomplete"));
+    if ((sp.id == "groudon" && set.item == "redorb") || (sp.id == "kyogre" && set.item == "blueorb")) m.altSpecies = static_cast<int16_t>(dex.speciesIndex(sp.id + "primal"));
+    if (m.altSpecies >= 0) {
+        const SpeciesData& other = dex.species(m.altSpecies);
+        m.altStats = statsOf(other);
+        if (other.stats[0] != sp.stats[0]) m.altMaxhp = static_cast<int16_t>(dex.rules().stat(rules::HP, other.stats[0], set.evs[0], nature, set.ivs[0]));
+    }
     for (size_t i = 0; i < 4 && i < set.moves.size(); i++) {
         const int id = dex.moveIndex(set.moves[i]);
         if (id >= 0) m.moves[i] = {static_cast<int16_t>(id), static_cast<int8_t>(dex.move(id).pp), false};
@@ -82,10 +95,20 @@ SetPredictor::Template SetPredictor::readTemplate(const Json& j) {
     return t;
 }
 
+SetPredictor::Template SetPredictor::withoutBanned(Template t, const Legal& legal) {
+    const auto banned = [&](const std::string& move) { return !legal.move(move); };
+    std::erase_if(t.pool, banned);
+    for (auto& slot : t.slots) std::erase_if(slot, banned);
+    std::erase_if(t.slots, [](const auto& slot) { return slot.empty(); });
+    return t;
+}
+
 SetPredictor::SetPredictor(const Dex& dex, bool useLadder) : dex_(dex) {
     const Json sets = Json::parseFile(dex.dataDir() + "/sets.json");
+    const Legal legal("data/meta/" + std::string(dex.rules().format));
     for (const auto& [id, list] : sets.fields()) {
-        for (const Json& j : list.items()) templates_[id].push_back(readTemplate(j));
+        if (!legal.pokemon(id)) continue;
+        for (const Json& j : list.items()) templates_[id].push_back(withoutBanned(readTemplate(j), legal));
         // Greninja-Bond is an event Pokemon with fixed IVs that these sets do not follow.
         if (templates_[id][0].fromOu && id != "greninjabond") ouSpecies_.push_back(id);
     }

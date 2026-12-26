@@ -130,7 +130,7 @@ StyleStats loadStyles(const std::string& path) {
 }
 
 void saveStyles(const StyleStats& stats, const std::string& path) {
-    std::ofstream out(path);
+    std::ofstream out(path + ".new");      // then its real name, so that nobody ever reads half a file
     char text[128];
     auto record = [&](const StyleStats::Record& r) { std::snprintf(text, sizeof text, "[%.0f,%.4f]", r.battles, r.edge); return std::string(text); };
     out << "{\"from\":\"" << stats.from << "\",\"to\":\"" << stats.to << "\",\"battles\":" << stats.battles << ",\n\"styles\":{";
@@ -142,4 +142,6 @@ void saveStyles(const StyleStats& stats, const std::string& path) {
         out << "}}";
     }
     out << "\n}}\n";
+    out.close();
+    std::filesystem::rename(path + ".new", path);
 }

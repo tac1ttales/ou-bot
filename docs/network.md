@@ -26,8 +26,12 @@ by 0. That last bit matters: without it, the whole network would only be a longe
 - It starts as an exact copy of the formula and only learns what the formula gets wrong.
 - It learns from the search as well as from who won. The search looks ahead, so its opinion is
   better than any quick glance, and there is one for every position instead of one per battle.
-- Practice also saves positions that the search only imagined. Those are most of what the network
-  has to judge in a real game.
+- Practice also saves positions that the search only imagined, and several guesses at the hidden sets.
+  Those are most of what the network has to judge in a real game.
+
+Besides HP, status and hazards, it sees how much PP the healing and attacking moves have left, how many of a
+Pokémon's moves nobody has seen yet, and what the [long-term plan](game-plan.md) says. When the bot plays a team that
+it has [practiced](mastery.md), or a [stall team](stall.md), the network corrects that knowledge instead of the formula.
 
 ## Try it
 
@@ -35,23 +39,27 @@ by 0. That last bit matters: without it, the whole network would only be a longe
 ./build/oubot arena --vs search --team teams/smogon --vs-team teams/smogon --games 100 --parallel 2 --threads 1 --ms 300 --network on --vs-network off
 ```
 
-While the network is on, the weights are not used at all, so nothing counts twice.
+Add `--moves on --vs-moves human` to use the second network as well (see below).
 
 ## Train it yourself
 
 ```
-./build/nettool practice --games 7000 --network on --explore 10 --out positions.bin
-./build/nettool learn --from positions.bin --out my-network.txt
-./build/nettool duel --network my-network.txt --explore 10 --vs-explore 10 --ms 20 --games 1000
+./build/nettool rounds --rounds 4 --games 3000 --out rounds
+./build/nettool duel --network rounds/4-network.txt --moves rounds/4-moves.txt --ms 20 --games 1000
 ```
 
-- `practice` plays battles in our own simulator and saves every position. It uses all processor
-  threads and saves as it goes. 7,000 battles take about 1 GB of disk and, while learning, 4 GB of memory.
-- `learn` keeps every tenth battle aside and reports how wrong the network is on those.
-- `duel` gives both players the same *time*. The network needs longer per position, so the
-  formula gets to look at more of them. The network has to be worth that. Both sides see
-  everything here. Gains measured that way shrink a lot in real battles, where teams are hidden,
-  so an arena match has the last word.
+`rounds` repeats one loop. **The search teaches the networks, and the networks guide the search:**
+
+1. The bot plays itself. Both sides have to guess the other's sets, as in real battles. Most choices take 800 search
+   steps, but every third one takes 5,000, and those are kept: how good was the position, and which choices did the
+   search spend its tries on?
+2. Both networks learn to say that at a glance.
+3. The next round plays with the new networks, so its games and its long searches are better.
+
+A round of 3,000 battles takes about half an hour on 4 processor threads, 2 GB of disk, and up to 11 GB of memory
+while learning. Fewer battles need less. `practice`, `learn` and `moves` do single steps of it. `duel` gives both players the same
+*time*: the networks need longer per position, so the formula gets to look at more of them. The networks have to be
+worth that.
 
 ## The second network: what to think about first
 
@@ -60,14 +68,9 @@ people do (`--guide 30`, see [human replays](human-replays.md)). `--moves on` sw
 small network. It starts as an exact copy of the human guide, then learns from the bot's own long
 searches where the guide points the wrong way.
 
-It learned from 200,000 positions that the first network's practice had already produced, so it cost
-no extra battles. It clearly beats having no guide (585 to 415), but not the human guide (1,521 to
-1,471), so it is off. See [the experiment](experiments/2026-12-24-move-network.md).
-
-```
-./build/nettool moves --from positions.bin --out my-moves.txt
-./build/oubot arena --vs search --team teams/smogon --vs-team teams/smogon --games 100 --parallel 2 --threads 1 --ms 300 --moves my-moves.txt --vs-moves human
-```
+The first version learned from 200,000 positions. It clearly beat having no guide (585 to 415), but not the human
+guide (1,521 to 1,471); see [that experiment](experiments/2026-12-24-move-network.md). Today's version comes from
+[four rounds](experiments/2026-12-25-network-rounds.md) and was only tested together with the first network.
 
 It needs the human guide's file, so it works for Gen 9 OU only.
 
@@ -78,6 +81,7 @@ It needs the human guide's file, so it works for Gen 9 OU only.
 | `include/network.h` | what the network sees, and its shape |
 | `src/network.cpp` | judging a position. Runs a few hundred thousand times per second, so it is written for speed |
 | `src/network_trainer.cpp` | practice battles and learning. `addSlopes` is the heart of it |
+| `src/fog.cpp` | what a player in a practice battle has seen of the other team |
 | `src/network_main.cpp` | the `nettool` program |
 | `tests/test_network.cpp` | swapping the sides must turn the answer around, and the slopes must be right |
 | `src/move_network.cpp` | the second network: asking it, and teaching it |

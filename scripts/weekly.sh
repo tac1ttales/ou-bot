@@ -52,9 +52,13 @@ missed() { echo "$1 not updated"; complete=no; }    # a website that is down sho
 # The npm package that docs/local-server.md installs can be months behind.
 showdown=build/showdown
 {
-    if [ -d $showdown/.git ]; then git -C $showdown pull -q --depth 1 --rebase; else git clone -q --depth 1 https://github.com/smogon/pokemon-showdown $showdown; fi
+    # npm changes a file in there, and "git pull" refuses to touch changed files. So this throws our changes away.
+    if [ -d $showdown/.git ]; then git -C $showdown fetch -q --depth 1 origin && git -C $showdown reset -q --hard FETCH_HEAD
+    else git clone -q --depth 1 https://github.com/smogon/pokemon-showdown $showdown; fi &&
     (cd $showdown && npm install --omit=dev --omit=optional --no-audit --no-fund --silent && node build > /dev/null)
 } || missed "Showdown's rules"
+# What everything is and does, and what is allowed today. Tells what changed since the last time.
+if [ -d $showdown/dist/sim ]; then node scripts/update_rules.js $showdown "$format" || missed "What the bot knows about the game"; fi
 
 # The last 14 days, so a missed week is made up for. At most 5000 battles.
 node scripts/update_replays.js "$format" 14 1000 5000 || missed "Saved battles"
@@ -73,7 +77,7 @@ if [ -d $showdown/dist/sim ]; then
     node scripts/update_recent.js $showdown "$format" || missed "What is popular now"
 fi
 if [ $complete = yes ]; then date +%F > "$stamp"; echo "The metagame data is up to date."; fi
-if [ $data_only = yes ]; then exit 0; fi
+if [ $data_only = yes ]; then [ $complete = yes ]; exit; fi      # fails when something was not updated
 
 # ---------------------------------------------------------------- part 2: learning
 

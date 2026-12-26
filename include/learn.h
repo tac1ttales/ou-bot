@@ -9,6 +9,7 @@
 struct LearnOptions {
     std::string folder;          // with the .jsonl files of scripts/update_replays.js
     std::string out;             // folder for what it learned: human_model.txt, reply_model.txt, habit_model.txt and weights.txt
+    std::string known;           // folder with the reply_model.txt that came with the code, to go on from the first time
     std::string idea;            // new weights go here too, for `oubot train` to test; empty = don't
     Weights start;               // where to begin; what the replays can't tell stays as it is
     int rounds = 6;              // how often to go through all choices

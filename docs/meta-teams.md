@@ -199,6 +199,59 @@ A build takes one to two minutes. Add `--format gen9championsou` for Champions O
 The files are in Showdown's export format, so you can also paste one into
 Showdown's own teambuilder and play it yourself.
 
+## Themes
+
+A playstyle says how a team wants to win. A theme is an idea it is built around, and a team can have several:
+balance with Regenerator and pivots, for example. `include/themes.h` lists them, and `src/themes.cpp` has the numbers.
+
+| Theme (`--theme`) | A team has it with | Share of good teams |
+| --- | --- | --- |
+| `hazardstack` | two kinds of hazards: Stealth Rock, Spikes, Toxic Spikes | 42% |
+| `futuresight` | Future Sight | 15% |
+| `setup` | four Pokémon that raise their own stats | 12% |
+| `trapping` | a move or ability that stops switching, such as Magnet Pull | 8% |
+| `fatcore` | four Pokémon that heal themselves with a move | 7% |
+| `regenerator` | two Pokémon with Regenerator, which heals a third of their HP when they leave | 6% |
+| `stickyweb` | Sticky Web | 6% |
+| `boots` | four pairs of Heavy-Duty Boots | 5% |
+| `wishregenerator` | Wish, and another Pokémon with Regenerator | 5% |
+| `grassyterrain` | Grassy Terrain | 3.5% |
+| `pivots` | four Pokémon with U-turn, Volt Switch or a similar move | 3.5% |
+| `hex` | Hex or a similar attack, and two Pokémon that spread status | 3.4% |
+| `screens` | Reflect and Light Screen | 3.3% |
+| `knockoff` | three Pokémon with Knock Off | 2.2% |
+| `auroraveil` | snow and Aurora Veil | 2% |
+| `paralysis` | two Pokémon that paralyze | 1.7% |
+| `toxic` | two Pokémon with Toxic | 1.2% |
+| `sametype`, `electricterrain`, `psychicterrain`, `mistyterrain`, `tailwind` | three attackers of one type, or the terrain or move | under 1% each |
+
+"Good teams" are the ones in 15,501 saved battles whose player was rated 1500 or higher or played in a
+tournament. We had to guess the sets they didn't show, so the shares are rough.
+
+This looks for the best team with a theme and saves the best two in `ideas/`:
+
+```
+./build/oubot grow --theme regenerator --rounds 1
+```
+
+With `--invent yes`, the team must also be original: at most three Pokémon shared with any team we know.
+
+It starts with teams of good players that have the theme and with built teams. In those, it swaps one
+Pokémon at a time for one that brings the theme closer. The rest works as for original teams: six generations of
+practice and changed copies, then the exam.
+
+## When one Pokémon keeps losing
+
+Sometimes a team is fine except for one Pokémon, or that Pokémon's set. This looks for something better in its place:
+
+```
+build/oubot grow --fix data/masters/gen9ou/teams/cinderace_3.txt --slot tinglu --save build/fixes
+```
+
+It tries 12 other sets and 12 other Pokémon, and all of them must fit the team. They play practice battles, and after each round the weaker half is dropped. The last three play new battles next to the old team. The new teams are saved in `build/fixes`, best first, and `fixes.txt` lists how often each of them won.
+
+Nothing in use changes. The simulator can't judge small differences, so play a match on a local server before you use a new team.
+
 ## Staying up to date
 
 The metagame moves within weeks, and Smogon publishes its statistics only once a month. So the bot looks at
@@ -240,6 +293,29 @@ bash scripts/weekly.sh                        # the data, then learning and new 
 
 The script keeps its own copy of Showdown in `build/showdown`, straight from Showdown's makers. The version from
 `docs/local-server.md` does not change, so it would not know about new bans.
+
+### What exists and what is allowed
+
+The bot keeps these two apart, because they change for different reasons:
+
+| Question | File | Changes when |
+| --- | --- | --- |
+| What does this Pokémon, move or item do? | `data/gen9/*.json` | the game or Showdown's copy of it changes |
+| May it be used in this format today? | `data/meta/<format>/legal.json` | Smogon bans something, or allows it again |
+
+Every update runs `scripts/update_rules.js`, which writes both again from the newest Showdown and compares them with
+the old ones. It prints what is new, and adds it to `data/meta/<format>/changes.txt`. The new files only replace
+the old ones when nothing big is missing and the bot can start with them.
+
+What the bot does with each kind of change:
+
+- **Banned:** see below.
+- **Allowed again:** last month's statistics know nothing about it. So the bot takes its sets and usual moves from
+  Ubers, the tier it comes from, until enough battles have shown how people use it here.
+- **Changed stats, power and so on:** the simulator uses the new numbers from the next start on.
+- **A new Pokémon:** the bot knows its types, stats, abilities and moves right away. It builds with it once there are published sets.
+- **A new move, item or ability with an effect of its own:** the simulator has to learn that effect in C++. The update only
+  tells you about it.
 
 ### Bans
 
@@ -311,6 +387,9 @@ were right. Expect less for real players, because those test teams used sets tha
 
 | File | What it does |
 | --- | --- |
+| `scripts/update_rules.js` | brings the game data and the list of bans up to date, and says what changed |
+| `include/legal.h`, `src/legal.cpp` | reads the list of bans, so that no banned set gets into our teams or our guesses |
+| `include/themes.h`, `src/themes.cpp` | the themes a team can be built around |
 | `scripts/update_meta.js` | downloads statistics, sets and sample teams, and drops what is banned |
 | `scripts/replay_teams.js` | reads both teams from the log of a battle, and marks what is a guess |
 | `scripts/update_tournaments.js` | finds and downloads tournament battles and published teams |

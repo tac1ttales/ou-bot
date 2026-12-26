@@ -1,6 +1,8 @@
 #include "settings.h"
 
+#include <cstdio>
 #include <filesystem>
+#include <stdexcept>
 
 #include "battle_view.h"
 
@@ -21,7 +23,9 @@ std::shared_ptr<const PeopleModels> loadPeople(const Dex& dex, const std::string
     for (const std::string& folder : {"training/" + format + "/human/", dataFolder + "/human/" + format + "/"}) {
         if (!std::filesystem::exists(folder + "reply_model.txt")) continue;
         auto models = std::make_shared<PeopleModels>();
-        models->replies.load(dex, folder + "reply_model.txt");
+        // One that you trained with an older version may have another size. Then take the one that came with the code.
+        try { models->replies.load(dex, folder + "reply_model.txt"); }
+        catch (const std::runtime_error& e) { std::printf("%s\n", e.what()); continue; }
         if (std::filesystem::exists(folder + "habit_model.txt")) {      // learned together, so from the same folder
             auto habits = std::make_shared<HabitModel>();
             habits->load(folder + "habit_model.txt");

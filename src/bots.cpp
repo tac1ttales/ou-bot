@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "bot.h"
+#include "circles.h"
 #include "game_plan.h"
 #include "human_model.h"
 #include "mastery.h"
@@ -101,11 +102,25 @@ public:
             const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
             o.milliseconds = std::max(o.milliseconds / 2, o.milliseconds - static_cast<int>(spent));
         }
-        const SearchResult result = pace_.think(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o, stakes, fewLeft(view), pace_.limitFor(view.timer));
+        const int before = options_.leaveCircles && !view.preview() ? circles_.visit(view) : 0;
+        SearchResult result = pace_.think(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o, stakes, fewLeft(view), pace_.limitFor(view.timer));
+        bool leftCircle = false;
+        if (before > 0 && !result.actions.empty() && Circles::stuck(before, result.actions[0])) {
+            const Choice usual = result.actions[0].choice;
+            std::erase_if(o.rootChoices, [&](Choice c) { return !Circles::insteadOf(before, usual, c); });
+            if (!o.rootChoices.empty()) {
+                o.milliseconds /= 2;
+                SearchResult other = search(sim_, [&](Rng& rng) { return view.sampleWorld(sets_, rng); }, o);
+                if (!other.actions.empty() && Circles::worthIt(before, result.actions[0], other.actions[0])) {
+                    result = std::move(other);
+                    leftCircle = true;
+                }
+            }
+        }
         const State guess = view.sampleWorld(sets_, rng_);
         view.rememberSpeeds(guess);
 
-        lastThought = "searched " + std::to_string(result.iterations) + " positions:";
+        lastThought = (leftCircle ? "leaving a circle, " : "") + ("searched " + std::to_string(result.iterations)) + " positions:";
         for (size_t i = 0; i < result.actions.size(); i++) {
             for (const auto& option : options) {
                 if (!(option.choice == result.actions[i].choice)) continue;
@@ -136,7 +151,7 @@ public:
         return 0;
     }
 
-    void finished(double result) override { for (const auto& influence : influences_) influence->finished(result); }
+    void finished(double result) override { circles_ = Circles(); for (const auto& influence : influences_) influence->finished(result); }
 
 private:
     // " | Tera: 17% that they Terastallize now. Type if they do: Steel 82%, Fire 11%." For the log.
@@ -321,6 +336,7 @@ private:
     std::vector<std::string> judgedTeam_;
     std::shared_ptr<const TeamJudge> teamJudge_;
     std::vector<std::shared_ptr<Influence>> influences_;
+    Circles circles_;
     Rng rng_;
 };
 

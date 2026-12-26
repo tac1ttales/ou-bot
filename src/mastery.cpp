@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <thread>
 
+#include "fog.h"
 #include "game_plan.h"
 #include "search.h"
 
@@ -335,50 +336,6 @@ static State flipped(State s) {
     if (s.pendingSide >= 0) s.pendingSide = static_cast<int8_t>(1 - s.pendingSide);
     return s;
 }
-
-// What one player has seen of the other team, by slot. A simpler version of BattleView for practice.
-class Fog {
-public:
-    Fog(const Dex& dex, const SetPredictor& sets) : dex_(dex), sets_(sets) {}
-
-    // Call with every choice of the watched side, before it happens.
-    void watch(const Side& side, Choice c) {
-        if (side.active < 0 || !c.isMove() || c.code == Choice::kStruggle) return;
-        used_[static_cast<size_t>(side.active)][static_cast<size_t>(c.slot())] = true;
-    }
-    // The position as it might be: moves we saw, HP and status are real, the rest is a guess.
-    State guess(State s, Rng& rng) const {
-        for (size_t i = 0; i < 6; i++) {
-            Mon& m = s.sides[1].mons[i];
-            if (m.species < 0 || !m.alive()) continue;
-            Evidence seen;
-            seen.species = dex_.species(m.species).id;
-            for (size_t k = 0; k < 4; k++) if (used_[i][k] && m.moves[k].id >= 0) seen.moves.push_back(dex_.move(m.moves[k].id).id);
-            seen.itemGone = m.item == Item::None;
-            if (m.terastallized) seen.tera = m.teraType;
-            const Mon guess = buildMon(dex_, sets_.sample(seen, rng));
-            if (guess.species != m.species) continue;           // it has changed its forme
-            m.hp = static_cast<int16_t>(std::max(1, m.hp * guess.maxhp / m.maxhp));
-            m.maxhp = guess.maxhp;
-            m.stats = guess.stats;
-            m.ability = guess.ability;
-            if (m.item != Item::None) { m.item = guess.item; m.berry = guess.berry; }
-            if (!m.terastallized) m.teraType = guess.teraType;
-            size_t next = 0;
-            for (size_t k = 0; k < 4; k++) {
-                if (used_[i][k]) continue;
-                while (next < 4 && std::any_of(m.moves.begin(), m.moves.end(), [&](const MoveSlot& x) { return &x != &m.moves[k] && used_[i][static_cast<size_t>(&x - m.moves.data())] && x.id == guess.moves[next].id; })) next++;
-                m.moves[k] = next < 4 ? guess.moves[next++] : MoveSlot{};
-            }
-        }
-        return s;
-    }
-
-private:
-    const Dex& dex_;
-    const SetPredictor& sets_;
-    std::array<std::array<bool, 4>, 6> used_{};
-};
 
 // How many separate searches share the steps of one choice. When scouting, one search holds all the
 // guesses at the other team. Otherwise each guess gets its own, unless nothing is hidden.
