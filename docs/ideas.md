@@ -71,6 +71,7 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | [Expect the opponent to repeat old choices](experiments/2026-12-25-old-choices.md) | made the bot weaker: 144 of 300 with it, 186 of 300 without |
 | [Play the best three choices out to the end before clicking](experiments/2026-12-25-sacrifices.md#part-3-playing-it-out-before-clicking) | clearly weaker, for example 27 won, 53 lost |
 | Trust the prediction of their next move completely | 273 won, 326 lost, 1 tied. It waited for mistakes that never came |
+| [Correct the formula with patterns from long games](experiments/2026-12-26-long-games.md) | the patterns are clear, for example status and used-up attacks decide even games, but correcting the formula with them won 962, lost 1,035 and tied 3 |
 | [Separate plans for each outcome of the dice](experiments/2026-12-25-luck.md) | 94 to 106 and 102 to 98; 86 to 113 and 1 tie with more time |
 | The Cresselia master team | 35 of 99 games won, so it had to leave |
 | Pick the choice with the best chance to win instead of the most tried one | 48 of 100, no gain |

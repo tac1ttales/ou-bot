@@ -4,6 +4,7 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-26 | [What decides long games?](2026-12-26-long-games.md) | Clear patterns in 38,035 long battles between people, but correcting the bot's formula with them doesn't win more: 962 won, 1,035 lost, 3 tied. Not used |
 | 2026-12-26 | [Can the bot beat strong teams it has never seen? Is version 2026-12-26.1 stronger?](2026-12-26-unseen-teams.md) | It wins about 70% against them, with the new and the old version alike. Stall is the hardest. The new version is as strong as the old one, not stronger |
 | 2026-12-26 | [Does the bot see through Zoroark's disguise?](2026-12-26-disguise.md) | Yes. When it is at least 90% sure, it is right 98% of the time. 170 won, 128 lost, 2 tied with a Zoroark on both teams |
 | 2026-12-26 | [Does the bot know abilities that work in stages?](2026-12-26-stage-abilities.md) | Now yes: 86% of 42,887 special turns were right, now 99.9%. Matches are even: 155 won, 155 lost, 2 tied |
