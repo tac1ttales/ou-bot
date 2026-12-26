@@ -201,4 +201,6 @@ Built with help from Claude, Anthropic's AI assistant. The bots and papers this 
 - The tournament teams come from public Showdown replays and Smogon's forums.
 - The usage statistics, the Champions sets and Smogon's sample teams come from [pkmn/smogon](https://github.com/pkmn/smogon) (MIT). So does the sample Champions team, "AoA Mega Latios Offense" by clt125 and ultraman1.
 
+The licences of the projects whose data is included are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 This is an unofficial fan project. It is not affiliated with Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown.

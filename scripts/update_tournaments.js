@@ -156,8 +156,8 @@ async function main() {
         const team = completeTeam(side.pokemon, sets, stats, dex, oneOfEachItem);
         const problems = !team ? ['no known set for one of them'] : problemsOf(team);
         if (problems) { leftOut++; if (process.env.VERBOSE) console.log(`  left out: ${side.player}, ${problems[0]}`); continue; }
-        // Ladder players did not sign up to be named, so only tournament teams keep their player.
-        teams.push({event: isTournament(replay.id) ? 'Smogon tournament' : `ladder, rated ${replay.rating}`, player: isTournament(replay.id) ? side.player : '', battles: played, wins, date: new Date(replay.uploadtime * 1000).toISOString().slice(0, 10),
+        // Players did not sign up to be named here, so the name stays out. The link shows where a team is from.
+        teams.push({event: isTournament(replay.id) ? 'Smogon tournament' : `ladder, rated ${replay.rating}`, player: '', battles: played, wins, date: new Date(replay.uploadtime * 1000).toISOString().slice(0, 10),
             link: `https://replay.pokemonshowdown.com/${replay.id}`, exact: false, pokemon: team});
     }
     let complete6 = 0;
@@ -168,7 +168,7 @@ async function main() {
         const team = fromExport(Teams.import(paste.paste) || []);
         if (team.length !== 6 || problemsOf(team)) { leftOut++; continue; }
         complete6++;
-        teams.push({event: 'posted by its player', player: paste.author || '', battles: 0, wins: 0, date: '', link: `https://pokepast.es/${id}`, exact: true, pokemon: team});
+        teams.push({event: 'posted by its player', player: '', battles: 0, wins: 0, date: '', link: `https://pokepast.es/${id}`, exact: true, pokemon: team});
     }
 
     const table = Object.fromEntries(Object.entries(usage).sort((a, b) => b[1].teams - a[1].teams));
