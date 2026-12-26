@@ -22,8 +22,8 @@ New numbers don't replace old ones just because they are new:
 | What people do (`human_model.txt`) | when it predicts the newest battles better. It never learned from those |
 | How much each fact about a position is worth (`idea.txt`) | when it passes the quiz and the exam of [`oubot train`](training.md), which tests it the next time you run it |
 
-It also counts the [playstyles](meta-teams.md#playstyles) in those battles, and gets new usage statistics
-and tournament teams when it finds your Showdown folder.
+It also counts the [playstyles](meta-teams.md#playstyles) in those battles, gets new usage statistics and
+tournament teams, and looks for better teams: see [Staying up to date](meta-teams.md#staying-up-to-date).
 
 ## Step 1: download
 
@@ -56,6 +56,8 @@ turns a hit into a knockout.
 
 Every common move also has its own weight, because people like some moves more than their damage
 explains.
+
+Terastallizing has more numbers of its own (`terafact` and `terauser` in the file). [tera.md](tera.md) explains them.
 
 Each weight has a second part for the player's rating, so the model can answer "what would someone
 rated 1200 do?"

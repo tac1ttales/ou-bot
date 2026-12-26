@@ -41,7 +41,7 @@ constexpr int kBoosts = 7;
     X(embodyaspectteal) X(embodyaspectwellspring) X(fairyaura) X(filter) X(firemane) X(flamebody) X(flashfire) X(fluffy) X(fullmetalbody) X(furcoat) \
     X(galewings) X(galvanize) X(goodasgold) X(gooey) X(grassysurge) X(grimneigh) X(guarddog) X(guts) X(hadronengine) X(heatproof) X(heavymetal) \
     X(hospitality) X(hugepower) X(hustle) X(hydration) X(hypercutter) X(icebody) X(iceface) X(icescales) X(immunity) X(infiltrator) X(innerfocus) X(insomnia) \
-    X(intimidate) X(intrepidsword) X(ironbarbs) X(ironfist) X(justified) X(keeneye) X(levitate) X(libero) X(lightningrod) X(limber) \
+    X(intimidate) X(intrepidsword) X(ironbarbs) X(ironfist) X(justified) X(keeneye) X(klutz) X(levitate) X(libero) X(lightningrod) X(limber) \
     X(liquidvoice) X(longreach) X(magicbounce) X(magicguard) X(magnetpull) X(marvelscale) X(megalauncher) X(megasol) X(minus) X(mirrorarmor) X(mistysurge) \
     X(moldbreaker) X(motordrive) X(moxie) X(multiscale) X(myceliummight) X(naturalcure) X(neuroforce) X(neutralizinggas) X(noguard) \
     X(oblivious) X(opportunist) X(orichalcumpulse) X(overcoat) X(overgrow) X(owntempo) X(parentalbond) X(pastelveil) X(piercingdrill) X(pixilate) X(plus) X(poisonheal) \
@@ -67,7 +67,12 @@ constexpr int kBoosts = 7;
     X(sharpbeak) X(twistedspoon) X(silverpowder) X(hardstone) X(spelltag) X(dragonfang) X(blackglasses) X(metalcoat) X(fairyfeather) \
     X(chilanberry) X(occaberry) X(passhoberry) X(wacanberry) X(rindoberry) X(yacheberry) X(chopleberry) X(kebiaberry) X(shucaberry) \
     X(cobaberry) X(payapaberry) X(tangaberry) X(chartiberry) X(kasibberry) X(habanberry) X(colburberry) X(babiriberry) X(roseliberry) \
-    X(custapberry) X(ejectbutton) X(ejectpack) X(mirrorherb) X(quickclaw) X(razorclaw) X(stickybarb)
+    X(custapberry) X(ejectbutton) X(ejectpack) X(mirrorherb) X(quickclaw) X(razorclaw) X(stickybarb) \
+    X(abilityshield) X(absorbbulb) X(adrenalineorb) X(apicotberry) X(aspearberry) X(bigroot) X(bindingband) X(blunderpolicy) X(cellbattery) \
+    X(cheriberry) X(enigmaberry) X(figyberry) X(floatstone) X(focusband) X(ganlonberry) X(gripclaw) X(jabocaberry) X(keeberry) X(kingsrock) \
+    X(laggingtail) X(lansatberry) X(leppaberry) X(liechiberry) X(luminousmoss) X(marangaberry) X(metronome) X(micleberry) X(normalgem) \
+    X(oranberry) X(pechaberry) X(persimberry) X(petayaberry) X(powerweight) X(rawstberry) X(ringtarget) X(roomservice) X(rowapberry) \
+    X(salacberry) X(snowball) X(starfberry) X(zoomlens)
 
 #define X(name) name,
 enum class Ability : uint8_t { None, Other, OUBOT_ABILITIES(X) };
@@ -83,14 +88,14 @@ enum class Vol : uint8_t {
     None, Substitute, LeechSeed, Confusion, Taunt, Encore, Disable, Yawn, LockedMove, MustRecharge, Charging,
     Protect, SpikyShield, BanefulBunker, BurningBulwark, SilkTrap, KingsShield, Endure, Flinch, PartialTrap, SaltCure, FlashFire,
     Paradox, Unburden, NoRetreat, GlaiveRush, DestinyBond, Charge, FocusEnergy, Perish, MagnetRise, HealBlock, ThroatChop,
-    TarShot, SyrupBomb, Ingrain, AquaRing, Curse, SmackDown, ProteanUsed, TypeChanged, Torment, Roost, Count
+    TarShot, SyrupBomb, Ingrain, AquaRing, Curse, SmackDown, ProteanUsed, TypeChanged, Torment, Roost, Micle, GastroAcid, Trapped, Count
 };
 Vol volFromId(std::string_view id);
 
 enum MoveFlag : uint32_t {
     F_CONTACT = 1u << 0, F_PROTECT = 1u << 1, F_BYPASSSUB = 1u << 2, F_SOUND = 1u << 3, F_BULLET = 1u << 4, F_PUNCH = 1u << 5,
     F_BITE = 1u << 6, F_SLICING = 1u << 7, F_WIND = 1u << 8, F_PULSE = 1u << 9, F_POWDER = 1u << 10, F_REFLECTABLE = 1u << 11,
-    F_HEAL = 1u << 12, F_CHARGE = 1u << 13, F_FUTURE = 1u << 14, F_CANTUSETWICE = 1u << 15, F_DEFROST = 1u << 16,
+    F_HEAL = 1u << 12, F_CHARGE = 1u << 13, F_FUTURE = 1u << 14, F_CANTUSETWICE = 1u << 15, F_DEFROST = 1u << 16, F_GRAVITY = 1u << 17,   // F_GRAVITY: a jump, which Gravity forbids
 };
 
 // Moves whose behaviour is not described by the data fields below.
@@ -106,7 +111,8 @@ enum MoveFlag : uint32_t {
     X(superfang) X(naturesmadness) X(switcheroo) X(synthesis) X(temperflare) X(stompingtantrum) X(terablast) X(terastarstorm) X(thunder) X(thunderclap) X(throatchop) X(tidyup) \
     X(transform) X(trick) X(tripleaxel) X(triattack) X(upperhand) X(venoshock) X(waterspout) X(weatherball) X(wish) X(grassyglide) \
     X(hydrosteam) X(hardpress) X(crushgrip) X(flail) X(reversal) X(payback) X(assurance) X(takeheart) X(aromatherapy) X(shellsidearm) X(burningjealousy) X(alluringvoice) X(struggle) \
-    X(beatup) X(diamondstorm) X(fling) X(junglehealing) X(lunarblessing) X(skillswap) X(stockpile) X(ficklebeam)
+    X(beatup) X(diamondstorm) X(fling) X(junglehealing) X(lunarblessing) X(skillswap) X(stockpile) X(ficklebeam) \
+    X(worryseed) X(simplebeam) X(entrainment) X(doodle) X(roleplay) X(soak) X(magicpowder) X(corrosivegas) X(thief) X(covet) X(dreameater) X(terrainpulse)
 #define X(name) name,
 enum class Special : uint8_t { None, OUBOT_SPECIAL_MOVES(X) };
 #undef X
@@ -139,6 +145,7 @@ struct MoveData {
     bool bodyPress = false, foulPlay = false, hitsDefense = false;   // Psyshock-style
     bool selfdestruct = false, multiAccuracy = false;
     bool sureInRain = false;          // Bleakwind Storm and its kind
+    bool doubledThere = false;        // and hits twice as hard there
     uint8_t hidesIn = 0, reaches = 0; // Fly 1, Dig 2, Dive 4, Phantom Force 8: where the user is while charging, and who can still hit it there
     int levelDamage = 0;              // Seismic Toss, Night Shade
     int pivot = 0;                    // 1 U-turn style, 2 Shed Tail, 3 Baton Pass
@@ -149,7 +156,7 @@ struct MoveData {
     SideCond sideCond = SideCond::None;
     Weather weather = Weather::None;
     Terrain terrain = Terrain::None;
-    bool trickRoom = false, healingWish = false;
+    bool trickRoom = false, gravity = false, magicRoom = false, healingWish = false;
     bool hasBoosts = false, hasSelfBoosts = false;
     Boosts boosts{}, selfBoosts{};
     std::vector<SecondaryEffect> secondaries;
@@ -191,6 +198,7 @@ public:
     size_t speciesCount() const { return species_.size(); }
     size_t moveCount() const { return moves_.size(); }
     const ItemData* item(std::string_view id) const;
+    const std::vector<ItemData>& items() const { return items_; }
     rules::Nature nature(std::string_view id) const;   // neutral when unknown
     double effectiveness(Type attack, Type defend) const { return chart_[int(attack)][int(defend)]; }
     const std::string& dataDir() const { return dataDir_; }

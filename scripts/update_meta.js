@@ -67,7 +67,9 @@ function save(name, value) {
     fs.mkdirSync(dir, {recursive: true});
     // One line per top-level entry keeps the files readable and easy to compare.
     const lines = Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`);
-    fs.writeFileSync(path.join(dir, name), Array.isArray(value) ? `[\n${value.map(v => JSON.stringify(v)).join(',\n')}\n]\n` : `{\n${lines.join(',\n')}\n}\n`);
+    const file = path.join(dir, name);
+    fs.writeFileSync(file + '.new', Array.isArray(value) ? `[\n${value.map(v => JSON.stringify(v)).join(',\n')}\n]\n` : `{\n${lines.join(',\n')}\n}\n`);
+    fs.renameSync(file + '.new', file);      // so that nobody ever reads half a file
 }
 
 // ---------------------------------------------------------------- what is legal today
@@ -119,6 +121,8 @@ for (const [, commit, month] of history) {
 }
 save('usage.json', usage);
 
+// Last month's favorites can be banned today, and the bot makes up new sets from these lists.
+const legalOnly = (type, values) => Object.fromEntries(Object.entries(values || {}).filter(([name]) => !rules.isBanned(`${type}:${toId(name)}`)));
 const newestMonth = history[history.length - 1][2];
 const details = {month: newestMonth, battles: latest.battles, banned: [], pokemon: {}};
 for (const [name, p] of Object.entries(latest.pokemon)) {
@@ -127,10 +131,10 @@ for (const [name, p] of Object.entries(latest.pokemon)) {
     details.pokemon[toId(name)] = {
         name,
         usage: p.usage.weighted,
-        abilities: table(p.abilities, 3),
-        items: table(p.items, 12),
+        abilities: table(legalOnly('ability', p.abilities), 3),
+        items: table(legalOnly('item', p.items), 12),
         tera: table(p.teraTypes, 8),
-        moves: table(p.moves, 16),
+        moves: table(legalOnly('move', p.moves), 16),
         spreads: Object.fromEntries(Object.entries(p.spreads).sort((a, b) => b[1] - a[1]).slice(0, 5)),
         teammates: table(p.teammates, 40, 0.002),
         // counters: how often the other Pokemon knocked this one out or forced

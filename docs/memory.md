@@ -11,7 +11,8 @@ they start. For each player the bot then knows:
 - **their teams:** the six Pokémon, and every move, item, ability and Tera type they showed
 - **their leads:** which Pokémon they sent out first
 - **how they act:** what they did when the same two Pokémon faced each other before, and how
-  often they switch at all
+  often they switch at all. The bot keeps this but doesn't act on it, see
+  [below](#why-it-doesnt-expect-old-choices-again)
 - **how carefully they play**, and what they do too often or too rarely, with any team:
   [skill.md](skill.md)
 
@@ -79,9 +80,18 @@ first test had looked better (91 of 150).
 Nobody has tested it after many games against the same person. The arena opponents
 always bring the same team again, which people don't.
 
-Predicting moves is harder than predicting sets. When the same two Pokémon met again, the
-opponent (our own bot) did the same thing about half the time, so one earlier game only counts as
-a weak hint.
+## Why it doesn't expect old choices again
+
+The bot used to expect that an opponent repeats their choices. If they used Earthquake the last time these
+two Pokémon met, some of its guesses allowed nothing but Earthquake. The more often the two had met, the more
+guesses did that: 1 in 6 after one meeting, 2 in 3 after ten.
+
+That sounds sensible, but it made the bot weaker ([experiment](experiments/2026-12-25-old-choices.md)). A choice
+depends on much more than the two names: how much HP is left, what the opponent knows by now, who else is still
+alive. An old choice also hides the danger of all the others.
+
+`--habits yes` turns it back on. The bot still remembers sets and leads. For predicting choices there is a better
+way that looks at the whole position: [predicting-opponents.md](predicting-opponents.md).
 
 ## Being harder to learn
 
@@ -97,6 +107,7 @@ a weak hint.
 | --- | --- | --- |
 | `--logs DIR` | where games are saved | `logs/games`, or `logs/ladder` |
 | `--memory DIR` | folder to remember from, or `off` | `logs` |
+| `--habits yes` | expect opponents to repeat what they did in earlier games | off |
 | `--known-teams off` | don't recognize published teams | on |
 
 The arena keeps the memory off unless you ask for it. Most of its teams are published, so the

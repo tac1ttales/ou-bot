@@ -1,0 +1,59 @@
+Garganacl @ Leftovers
+Ability: Purifying Salt
+Tera Type: Water
+EVs: 252 HP / 252 Def / 4 SpD
+Impish Nature
+- Salt Cure
+- Recover
+- Protect
+- Iron Defense
+
+Hippowdon @ Heavy-Duty Boots
+Ability: Sand Stream
+Tera Type: Dragon
+EVs: 252 HP / 252 SpD / 4 Def
+Careful Nature
+- Stealth Rock
+- Slack Off
+- Earthquake
+- Whirlwind
+
+Skarmory @ Rocky Helmet
+Ability: Sturdy
+Tera Type: Dragon
+EVs: 252 HP / 252 Def / 4 SpD
+Impish Nature
+- Spikes
+- Iron Defense
+- Roost
+- Body Press
+
+Gliscor @ Toxic Orb
+Ability: Poison Heal
+Tera Type: Water
+EVs: 244 HP / 12 Def / 252 SpD
+Careful Nature
+- Earthquake
+- Toxic
+- Knock Off
+- Protect
+
+Toxapex @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Steel
+EVs: 248 HP / 8 Def / 252 SpD
+Calm Nature
+- Toxic
+- Haze
+- Recover
+- Surf
+
+Clodsire @ Heavy-Duty Boots
+Ability: Unaware
+Tera Type: Steel
+EVs: 248 HP / 8 Def / 252 SpD
+Careful Nature
+- Recover
+- Spikes
+- Earthquake
+- Poison Jab

@@ -56,15 +56,43 @@ In the reading:
 - **Pressure, Toxic, Fake Out, Destiny Bond:** PP, poison counters and "is this its first turn?" were sometimes off by one.
 - **Weather and screens:** if they last longer than 5 turns, the bot now knows that they last 8.
 
+## Who touches the ground?
+
+Earthquake, Spikes, terrains and Arena Trap only work on a Pokémon that touches the ground. That sounds simple, but many things
+lift a Pokémon up or pull it down, and they can happen at the same time. Random turns rarely meet these mixtures, so
+`scripts/ground_cases.js` sets them up on purpose: about 60 situations, each hit by about 24 different moves.
+
+This is what the bot knows:
+
+| Situation | Touches the ground? |
+| --- | --- |
+| Flying type, Levitate, Air Balloon, Magnet Rise | no |
+| Flying type after **Roost** | yes, until the turn ends. It also loses the Flying type for that turn, so Electric, Ice and Rock moves hurt less |
+| A Pokémon that is only Flying after Roost | yes, and it counts as Normal for that turn |
+| Roost with full HP | it fails, so nothing changes |
+| Roost after Terastallizing | it stays what its Tera type says. With Tera Flying, it stays in the air |
+| Roost by the slower Pokémon | too late for this turn: Earthquake has already missed |
+| **Levitate** against Mold Breaker, or under Neutralizing Gas or Gastro Acid | yes |
+| **Air Balloon** after any damaging hit, or after Knock Off | yes. Behind a Substitute the balloon survives |
+| Air Balloon under Magic Room, or held by a Pokémon with Klutz | yes: the item does nothing |
+| Iron Ball, Ingrain, Smack Down, Thousand Arrows, Gravity | yes, whatever else is going on |
+
+A Flying type that is pulled down is still a Flying type. Earthquake can hit it, but Electric moves still hurt it twice as much. Only Roost takes the type away.
+
+The bot also draws conclusions from silence. Showdown announces an Air Balloon the moment its holder comes in.
+So if nothing was said, there is no balloon. In the same way, a Pokémon that was hurt by Earthquake doesn't have Levitate.
+
+The numbers are in [the experiment](experiments/2026-12-25-roost-levitate-balloon.md).
+
 ## What is still different
 
 All of these are rare in OU, so we left them:
 
-- Tera Stellar's extra power works once for each type. We always give it.
-- Block and similar moves that only trap, Imprison, Gravity, Thief, Spite, and what Lunar Dance does to PP.
+- With Tera Stellar, a move whose type an ability changed (Pixilate and the like) counts as its old type.
+- Imprison, Spite, and what Lunar Dance does to PP.
 - Moves that copy others: Transform, Copycat, Metronome. Illusion isn't in this test either.
 - Temper Flare after a status move failed. It should be twice as strong.
-- Abilities that Skill Swap changed: the simulator swaps them, but the reader doesn't remember it afterwards.
+- Twister against a Pokémon that is up in the air with Fly or Bounce: the damage is off by 1 or 2 HP.
 
 ## Try it yourself
 
@@ -86,5 +114,8 @@ node scripts/make_turn_cases.js ~/showdown 100 1 --views > views.jsonl
 ./build/test_views . views.jsonl
 ```
 
-Small versions of both run with the other tests (`tests/turns.jsonl`, `tests/views.jsonl`). When Showdown changes a rule,
+Add `--ground` to either command for the situations about touching the ground (the number then limits how many turns it plays, so use 30000),
+or `--mostly-ground` for random battles full of those moves, abilities and items.
+
+Small versions of both run with the other tests (`tests/turns.jsonl`, `tests/views.jsonl`, `tests/ground_turns.jsonl`, `tests/ground_views.jsonl`). When Showdown changes a rule,
 make new ones and see what differs.

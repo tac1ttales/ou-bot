@@ -124,7 +124,7 @@ Foul Play is a searching bot too, so we don't expect it to have human habits.
 Bots don't have human habits, so only games against people can tell whether the prediction wins more. For that there is a trial:
 
 ```
-./build/oubot ladder --public yes --registered yes --games 0 --reply-trial 50
+./build/oubot ladder --public yes --games 0 --reply-trial 50
 ```
 
 The bot then uses the prediction in a random half of its games, and plays the other half as before. Everything else is the same in both halves: the

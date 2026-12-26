@@ -4,6 +4,15 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-25 | [Is version 2026-12-25.2 better than 2026-12-25.1?](2026-12-25-second-update.md) | With its own teams yes: 143 won, 108 lost, thanks to two stall teams. With the same teams about even: 123 to 114 |
+| 2026-12-25 | [How has each version done on the ladder?](2026-12-25-ladder-by-version.md) | 82 won, 28 lost, then 138 won, 37 lost. Highest rating 1894 |
+| 2026-12-25 | [Should the bot expect opponents to repeat old choices?](2026-12-25-old-choices.md) | No: 186 of 300 without that, 144 of 300 with it. Turned off |
+| 2026-12-25 | [Can the bot learn to play stall?](2026-12-25-stall.md) | Yes: 201 won, 78 lost, 1 tied on a server with 14 stall teams. Before: 107 won, 50 lost, 3 tied |
+| 2026-12-25 | [Does the bot understand why a move didn't work?](2026-12-25-surprises.md) | Yes, and it guesses hidden items better. No gain shown in battles: 153 won, 146 lost, 1 tied |
+| 2026-12-25 | [Does the bot expect the opponent's Terastallization?](2026-12-25-tera.md) | Clearly better than before, but matches are even: 603 won, 596 lost, 1 tied |
+| 2026-12-25 | [Does the bot know who touches the ground?](2026-12-25-roost-levitate-balloon.md) | Now yes: 88% of 21,442 special turns were right, now 99.99%. No proven gain: 170 won, 148 lost, 2 tied |
+| 2026-12-25 | [Does the bot give Pokémon up, and set up, at the right moment?](2026-12-25-sacrifices.md) | Setting up mostly, sacrifices less often. A new calculation shows no gain: 407 won, 389 lost, 4 tied. Off |
+| 2026-12-25 | [What if Zamazenta were banned?](2026-12-25-pretend-ban.md) | The bot replaced its teams in about ten minutes. The new ones won 211 of 400 against sample teams |
 | 2026-12-25 | [Is the completed version better than the one on the ladder?](2026-12-25-completed-version.md) | With its own teams yes: 126 won, 74 lost. With the same teams about even: 168 to 152, 1 tied |
 | 2026-12-25 | [Are teams that fit together as strong?](2026-12-25-teamwork.md) | Yes, but not stronger: 495 of 1,000 against the old teams |
 | 2026-12-25 | [How did the next 55 ladder games go?](2026-12-25-more-ladder-games.md) | 42 won, 13 lost. Two losses came from misreading the battle, both fixed |

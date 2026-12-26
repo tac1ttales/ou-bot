@@ -9,16 +9,24 @@
 #include <optional>
 #include <string>
 
+#include "damage.h"
 #include "set_predictor.h"
 #include "state.h"
 
-struct DamageClue {
+// The photo of the battle that a clue belongs to.
+struct ClueScene {
     // Side 0 is us, known exactly. Of their active Pokemon only HP, status, types and the like are real.
     std::shared_ptr<const State> before;
     std::string species;                // their forme at that moment
     std::optional<std::string> item;    // what it held then, if we know; "" = nothing
     double hp = 1;                      // its share of HP then
     bool newTypes = false;              // its types had been changed, so the photo has them
+
+    // Puts a guessed set on their Pokemon in a copy of the photo. False when we don't know the species.
+    bool dress(const Dex& dex, const FullSet& guess, State& photo) const;
+};
+
+struct DamageClue : ClueScene {
     bool theyHit = false;               // they attacked us, otherwise we attacked them
     int move = -1;
     int hit = 1;                        // which hit of a multi-hit move
@@ -27,6 +35,11 @@ struct DamageClue {
 
     // How well a guessed set explains this hit, from almost 0 to about 1.
     double chance(const Dex& dex, const FullSet& guess) const;
+    // The damage that we expect against a guessed set, as a share of the target's full HP.
+    double expected(const Dex& dex, const FullSet& guess) const;
+
+private:
+    std::optional<std::pair<DamageResult, double>> work(const Dex& dex, const FullSet& guess) const;    // and the target's full HP
 };
 
 // Moves whose damage depends on things the photo doesn't show, such as earlier damage this turn.

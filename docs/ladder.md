@@ -26,7 +26,7 @@ one for the bot. They must have different names.
 4. Enter the bot's name, and your own account's name as the contact.
 5. Wait until the staff confirms it.
 
-Read the policy yourself before you start, because the rules can change.
+Read the policy yourself before you start, because the rules can change. The program doesn't check whether your bot is registered.
 
 ## 2. Install the encryption library
 
@@ -43,7 +43,7 @@ cmake --build build -j
 ## 3. Play one game
 
 ```
-./build/oubot ladder --public yes --registered yes --name YOUR_BOT_NAME --games 1
+./build/oubot ladder --public yes --name YOUR_BOT_NAME --games 1
 ```
 
 It asks for the password. Nothing appears while you type, which is normal. The program sends it
@@ -72,9 +72,11 @@ The bot then searches with one of its own teams, and prints an address where you
 | --- | --- | --- |
 | `--games N` | games to play | 1 |
 | `--parallel N` | games at the same time, 1 to 5 (Showdown's own limit is 5) | 1 |
+| `--challengers N` | places for people who challenge the bot, on top of `--parallel`; see [below](#let-anyone-challenge-the-bot) | 1 in public |
 | `--pause N` | seconds between two searches; at least 15, as Showdown allows 12 in 3 minutes | 20 |
 | `--ms N` | thinking time per choice, in milliseconds. It thinks shorter when the battle clock runs low | 8000 for one game at a time, 4000 each for two, 3000 each for more |
-| `--click-delay N` | on N% of its choices, wait a moment before clicking; 0 = never. See [below](#waiting-before-it-clicks) | 35 in public, 0 locally |
+| `--click-delay N` | on N% of its choices, wait a moment before clicking; 0 = never. See [below](#waiting-before-it-clicks) | 50 in public, 0 locally |
+| `--long-pause N` | on N% of its choices, pause for 10 to 30 seconds when the clock allows it; 0 = never. See [below](#long-pauses) | 3 in public, 0 locally |
 | `--logs DIR` | where the games are saved | `logs/ladder` |
 | `--memory DIR` | where it remembers opponents from; see [memory.md](memory.md) | `logs` |
 
@@ -86,7 +88,7 @@ because it waited for four games that still had plenty.
 
 ## Waiting before it clicks
 
-A person who has decided still needs a moment to click. In public games, the bot does the same on about 35 of
+A person who has decided still needs a moment to click. In public games, the bot does the same on about 50 of
 100 choices: it has chosen, then waits before it sends the choice.
 
 - **How long:** a random time, usually 1.5 to 5 seconds, at least 1 and at most 8.
@@ -95,11 +97,21 @@ A person who has decided still needs a moment to click. In public games, the bot
 - **The battle clock comes first.** It waits at most a tenth of the time it has above one minute: 8 seconds with a full
   clock, 4 seconds with 100 seconds left, and nothing below 70. After a lost connection it answers at once.
 - **Several games:** the others go on while one waits. The program notes when the choice is due and comes back to it.
-- **Cost:** none with up to three games at once. With five, the clock is already tight, and the bot thinks about 6%
-  shorter (2.12 instead of 2.25 seconds per choice in a calculation with 40-turn games). Use `--click-delay 0` to avoid that.
+- **Cost:** none with up to three games at once. With five, the clock is already tight, and the bot thinks roughly 9%
+  shorter (estimated from a calculation with 40-turn games, where 35 of 100 choices cost 6%). Use `--click-delay 0` to avoid that.
 - Every wait is in the battle's log, as `## waited 2.4 s before clicking`. The saved thinking time doesn't include it.
 
-It is off in the arena, in training and on a local server, where it would only slow the tests down. The code is
+### Long pauses
+
+On about 3 of 100 choices, roughly once per game, the bot pauses much longer: a random time from 10 to 30 seconds.
+It never does so when time could become a problem:
+
+- After the pause, at least 100 of the 150 seconds of a full clock must be left, and a minute of the time for this turn. With 115
+  seconds on the clock, the pause is at most 15 seconds, and below 110 there is none.
+- Other games at the same time go on while one pauses.
+- `--long-pause 0` turns it off, and `--long-pause 10` makes it more frequent.
+
+Both kinds of waiting are off in the arena, in training and on a local server, where they would only slow the tests down. The code is
 in `src/click_delay.cpp` (how long) and `src/battle_room.cpp` (holding the choice back).
 
 ## Challenge one account
@@ -108,7 +120,7 @@ in `src/click_delay.cpp` (how long) and `src/battle_room.cpp` (holding the choic
 needs the same registration, encryption library and password as the ladder:
 
 ```
-./build/oubot challenge --public yes --registered yes --user THEIR_NAME --games 1
+./build/oubot challenge --public yes --user THEIR_NAME --games 1
 ```
 
 Only challenge accounts whose owner said that challenges are welcome. For example, the author of
@@ -128,23 +140,34 @@ With `accept --public yes`, the bot waits online and anybody on Showdown can cha
 Gen 9 OU game. They don't need `/allowbots`, which is only for the ladder:
 
 ```
-./build/oubot accept --public yes --registered yes --name YOUR_BOT_NAME
+./build/oubot accept --public yes --name YOUR_BOT_NAME
 ```
 
-It stays open until you press Ctrl+C. The same account can't be logged in twice, so to play rated games
-at the same time, open the ladder to challengers instead:
+It stays open until you press Ctrl+C.
+
+**You don't need it while the ladder runs.** `ladder --public yes` accepts challenges too, on the same
+account, which can't be logged in twice. It keeps one place free for a challenger, on top of the rated games:
 
 ```
-./build/oubot ladder --public yes --registered yes --name YOUR_BOT_NAME --challenges yes --parallel 3 --games 0
+./build/oubot ladder --public yes --name YOUR_BOT_NAME --games 0
 ```
 
-`--games 0` means until Ctrl+C. Challengers go first: when all places are taken by games and a search, the
-bot takes the search back and plays the challenger.
+This plays one rated game and one challenger at a time, until Ctrl+C. `--challengers 2` keeps two places free, and
+`--challenges no` turns this off. Rated games and challengers never take each other's places. With `--games 10`, the bot still takes challengers
+during the last rated game, finishes those games too, and then stops. Together they can be at most 5.
+With `--parallel 5` there is no place left for a challenger, and the bot says so when it starts.
+
+**What it costs your rated games:** little. The games take turns to think, so a rated game may have to wait
+for the challenger's choice. To keep that short, the bot thinks at most 3 seconds per choice against challengers. The
+rated game still gets 8 seconds. When the battle clock runs lower because of the waiting, that shrinks to about 7,
+and it is back to normal when the challenger has gone. (That is a calculation where the bot has to wait on
+every single turn. `tests/test_pace.cpp` does it. In a real game of 14 turns next to a challenger who
+answered at once, it was 7.9 seconds on average and never below 7.8.)
 
 What to tell people: **"Search for the user YOUR_BOT_NAME on Showdown, click Challenge, choose [Gen 9] OU and
 one of your teams."** It only works while the program runs, and your laptop is awake.
 
-- It plays at most `--parallel` games at once (3 for `accept`, at most 5), and one at a time with each person.
+- `accept` plays at most `--parallel` games at once (3 unless you say otherwise, at most 5). Each person gets one at a time.
 - It refuses other formats, custom rules, and challenges when it is full or stopping. It sends the person a
   private message with the reason, at most once a minute.
 - It starts at most 10 games and searches in 3 minutes, because Showdown stops at 12. More challengers wait a moment.

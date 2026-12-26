@@ -62,6 +62,10 @@ Mastery loadMastery(const std::string& path) {
         if (kind == "team") {
             while (words >> name) m.species.push_back(name);
             std::sort(m.species.begin(), m.species.end());
+        } else if (kind == "style") {
+            const int style = words >> name ? playstyleFromId(name) : kPlaystyles;
+            fine = style < kPlaystyles;
+            m.style = static_cast<Playstyle>(style);
         } else if (kind == "games") {
             fine = static_cast<bool>(words >> m.games);
         } else if (kind == "lessons") {
@@ -79,14 +83,19 @@ Mastery loadMastery(const std::string& path) {
         }
         if (!fine) throw std::runtime_error(path + ": line not understood: " + line);
     }
-    if (m.species.empty()) throw std::runtime_error(path + ": no team in it");
+    if (m.species.empty() && !m.style) throw std::runtime_error(path + ": no team in it");
     return m;
 }
 
 void saveMastery(const std::string& path, const Mastery& m) {
     std::ofstream out(path + ".new");
-    out << "# Extra points when the bot plays this team, on top of the general weights. See docs/mastery.md.\nteam";
-    for (const std::string& name : m.species) out << ' ' << name;
+    out << "# Extra points when the bot plays this team, on top of the general weights. See docs/mastery.md.\n";
+    if (m.style) {
+        out << "style " << playstyleId(*m.style);
+    } else {
+        out << "team";
+        for (const std::string& name : m.species) out << ' ' << name;
+    }
     out << "\ngames " << m.games << "\nlessons " << m.lessons << "\n";
     char line[120];
     auto weights = [&](const char* kind, const std::array<double, kWeights>& extra) {
@@ -119,6 +128,15 @@ std::vector<Mastery> loadMasteries(const std::string& folder) {
     std::sort(files.begin(), files.end());
     for (const std::string& file : files) out.push_back(loadMastery(file));
     return out;
+}
+
+const Mastery* findMastery(const Dex& dex, const std::vector<Mastery>& all, const std::vector<FullSet>& team) {
+    const std::vector<std::string> species = speciesOf(dex, team);
+    for (const Mastery& m : all) if (!m.style && m.species == species) return &m;
+    if (std::none_of(all.begin(), all.end(), [](const Mastery& m) { return m.style.has_value(); })) return nullptr;
+    const Playstyle style = playstyleOf(dex, team);
+    for (const Mastery& m : all) if (m.style == style) return &m;
+    return nullptr;
 }
 
 // ---------------------------------------------------------------- learning
@@ -404,19 +422,20 @@ double masteryGame(const Simulator& sim, const std::vector<FullSet>& ours, const
     return s.over() ? s.result() : 0.5;   // still going after 400 steps: call it a draw
 }
 
-Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::vector<FullSet>& team, const std::vector<std::vector<FullSet>>& field,
-                     const SearchOptions& search, const PracticeOptions& o) {
+// Plays with one team or with several in turn. result: says which, and gets what was learned.
+static Mastery practice(const Simulator& sim, Mastery result, const std::vector<std::vector<FullSet>>& teams, const std::vector<std::vector<FullSet>>& field,
+                        const SearchOptions& search, const PracticeOptions& o) {
     const Dex& dex = sim.dex();
-    // Rare opponents teach too little to be worth a number: fewer than 1 in 100 teams.
-    std::map<std::string, size_t> count;
-    std::set<std::string> foes;
-    for (const auto& other : field) for (const std::string& species : speciesOf(dex, other)) count[species]++;
-    for (const auto& [species, times] : count) if (times * 100 >= field.size()) foes.insert(species);
-
-    Mastery result;
-    result.name = name;
-    result.species = speciesOf(dex, team);
-    const Unknowns unknowns(result.species, foes);
+    // Rare Pokemon teach too little to be worth a number: fewer than 1 in 100 teams.
+    auto common = [&](const std::vector<std::vector<FullSet>>& from) {
+        std::map<std::string, size_t> count;
+        for (const auto& team : from) for (const std::string& species : speciesOf(dex, team)) count[species]++;
+        std::set<std::string> out;
+        for (const auto& [species, times] : count) if (times * 100 >= from.size()) out.insert(species);
+        return out;
+    };
+    const std::set<std::string> mine = common(teams), foes = common(field);
+    const Unknowns unknowns({mine.begin(), mine.end()}, foes);
     const std::vector<double> start = unknowns.generalPoints(search.weights);
     std::vector<Example> examples;
     for (int round = 0; round < o.rounds; round++) {
@@ -432,7 +451,7 @@ Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::v
                 Rng rng(seed);
                 std::vector<State> positions;
                 std::vector<Moment> moments;
-                const double won = masteryGame(sim, team, field[static_cast<size_t>(rng.below(static_cast<int>(field.size())))], round ? &soFar : nullptr, search, seed, o.sets, &positions, &moments);
+                const double won = masteryGame(sim, teams[static_cast<size_t>(game) % teams.size()], field[static_cast<size_t>(rng.below(static_cast<int>(field.size())))], round ? &soFar : nullptr, search, seed, o.sets, &positions, &moments);
                 if (o.sets) {
                     // In a real battle the judge sees guesses, so it must learn to work with those.
                     positions.clear();
@@ -474,9 +493,25 @@ Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::v
         if (o.say) {
             char text[240];
             std::snprintf(text, sizeof text, "%s, round %d: won %.1f%% of %d practice games, studied %ld turning points. Error when predicting winners: %.4f before, %.4f after.",
-                          name.c_str(), round + 1, 100 * wins / played, played, studied, errorOf(examples, start, search.evalScale), errorOf(examples, points, search.evalScale));
+                          result.name.c_str(), round + 1, 100 * wins / played, played, studied, errorOf(examples, start, search.evalScale), errorOf(examples, points, search.evalScale));
             o.say(text);
         }
     }
     return result;
+}
+
+Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::vector<FullSet>& team, const std::vector<std::vector<FullSet>>& field,
+                     const SearchOptions& search, const PracticeOptions& options) {
+    Mastery fresh;
+    fresh.name = name;
+    fresh.species = speciesOf(sim.dex(), team);
+    return practice(sim, fresh, {team}, field, search, options);
+}
+
+Mastery practiceStyle(const Simulator& sim, Playstyle style, const std::vector<std::vector<FullSet>>& teams, const std::vector<std::vector<FullSet>>& field,
+                      const SearchOptions& search, const PracticeOptions& options) {
+    Mastery fresh;
+    fresh.name = playstyleId(style);
+    fresh.style = style;
+    return practice(sim, fresh, teams, field, search, options);
 }

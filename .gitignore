@@ -27,6 +27,9 @@ server/
 # Teams the bot builds when it starts
 teams/built/
 
+# The pool before new teams replaced it
+teams/pool/*.before/
+
 # Teams given to the advisor
 teams/advisor/
 

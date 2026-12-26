@@ -17,16 +17,20 @@ struct ServerAddress {
 struct LadderPlan {
     int games = 1;                // 0 = until the user stops it. Doesn't count the challenges accepted between searches
     bool search = true;           // false: start no games ourselves, only accept challenges
-    bool acceptChallenges = false;   // from anyone, one game per person at a time. They go before searches
     int startsAllowed = 0;        // most searches and accepted challenges in 3 minutes, 0 = any number
-    int parallel = 1;             // battles at the same time
+    int parallel = 1;             // battles at the same time that we searched for or sent a challenge for
+    int challengers = 0;          // so many more at the same time against people who challenge us, one per person.
+                                  // The two never take each other's places. 0 = challenges get no answer
     int pauseSeconds = 0;         // at least this long between two searches or challenges
     std::string opponent;         // challenge this account instead of searching; "" = search
     int answerSeconds = 120;      // how long the opponent may take to answer a challenge
     int clickDelay = 0;           // percent of the choices that wait a moment before they are sent, see click_delay.h
+    int longPause = 0;            // percent of the choices with a pause of 10 to 30 seconds, when the clock allows it
     int statusSeconds = 300;      // say what is going on when nothing else was printed for this long
     std::function<std::vector<FullSet>(const std::string& opponent)> nextTeam;   // "" = not known yet
-    std::function<std::unique_ptr<Bot>(const std::string& room)> nextBot;
+    // The server does not allow this team, for example because of a ban since our last update. True: go on with another one.
+    std::function<bool(const std::vector<FullSet>& team, const std::string& reason)> onRefusedTeam;
+    std::function<std::unique_ptr<Bot>(const std::string& room, bool challenged)> nextBot;
     std::function<bool()> stopping;                    // true: start no more games
     std::function<void(BattleRecord&)> onFinish;
     const RunningGames* running = nullptr;   // where to note the running battles; those of an earlier run are continued

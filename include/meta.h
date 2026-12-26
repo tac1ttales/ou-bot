@@ -16,9 +16,10 @@ using Shares = std::map<std::string, double, std::less<>>;
 // What the ladder statistics say about one Pokemon.
 struct PokemonStats {
     std::string id, name;
-    double usage = 0;             // share of teams it appears on, on the ladder
+    double usage = 0;             // share of teams it appears on, on the ladder, in the last full month
+    double now = 0;               // the same in the last days; equal to usage when we have no recent battles
     double tournament = 0;        // the same, in the tournaments we follow
-    double weight = 0;            // both together: how much to prepare for it
+    double weight = 0;            // now and tournament together: how much to prepare for it
     Shares abilities, items, moves, tera, teammates;
     struct Counter { double meetings = 0, rate = 0; };
     std::map<std::string, Counter, std::less<>> counters;   // who forced it out or knocked it out, and how often
@@ -36,6 +37,7 @@ struct SampleTeam {
     std::string name, author;
     bool exact = true;            // false: read from a replay, with the hidden parts guessed
     std::vector<FullSet> pokemon;
+    std::string date;             // the day it was played, "2026-12-24"; empty: not told
 };
 
 class Meta {
@@ -56,6 +58,10 @@ public:
     const std::vector<SampleTeam>& sampleTeams() const { return sampleTeams_; }
     // Teams from tournaments; empty until scripts/update_tournaments.js has run.
     const std::vector<SampleTeam>& tournamentTeams() const { return tournamentTeams_; }
+    // Teams that strong ladder players used in the last two weeks; empty until scripts/update_recent.js has run.
+    const std::vector<SampleTeam>& recentTeams() const { return recentTeams_; }
+    int recentSides() const { return recentSides_; }           // how many teams the recent numbers count, 0 = we have none
+    const std::string& recentUntil() const { return recentUntil_; }          // "2026-12-24"
     int tournamentSides() const { return tournamentSides_; }   // how many teams the tournament numbers count
     // Which playstyles people bring, and which win. Empty until "metatool styles" has measured it.
     const StyleStats& styles() const { return styles_; }
@@ -66,6 +72,7 @@ public:
 private:
     void addCandidate(const Dex& dex, const std::string& id, const Json& set);
     int addSet(Candidate c);
+    void loadRecent(const Dex& dex, const std::string& path);
     void loadTournaments(const Dex& dex, const std::string& path);
     double howCommon(const Candidate& c) const;
 
@@ -74,9 +81,10 @@ private:
     std::vector<std::string> banned_;
     std::vector<Shares> history_;   // one table per month, oldest first
     std::vector<Candidate> candidates_;
-    std::vector<SampleTeam> sampleTeams_, tournamentTeams_;
+    std::vector<SampleTeam> sampleTeams_, tournamentTeams_, recentTeams_;
     std::map<std::string, int> knownSets_;   // to skip sets we already have; the number is the candidate's
-    int tournamentSides_ = 0;
+    int tournamentSides_ = 0, recentSides_ = 0;
+    std::string recentUntil_;
     StyleStats styles_;
     std::map<std::string, std::string> abilityNames_;
 };

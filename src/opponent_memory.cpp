@@ -51,11 +51,16 @@ int OpponentMemory::load(const std::string& folder) {
             Game game;
             game.date = j["date"].asString();
             game.ourTeam = j["team"].asString();
+            std::vector<std::string> tricks;       // items that our team can give away: "Gholdengo||choicescarf|goodasgold|trick,..."
+            for (const std::string& ours : splitString(game.ourTeam, ']'))
+                if (const auto part = splitString(ours, '|'); part.size() > 4 && (part[4].find("trick,") != std::string::npos || part[4].ends_with("trick") || part[4].find("switcheroo") != std::string::npos)) tricks.push_back(toId(part[2]));
             for (const Json& mon : j["opponent_seen"].items()) {
                 Evidence e;
                 e.species = mon["species"].asString();
                 for (const Json& move : mon["moves"].items()) e.moves.push_back(move.asString());
                 e.item = mon["item"].asString();
+                // Older records have the item that it held last. That can be ours, after a Trick.
+                if (!mon["first_item"].asBool() && std::find(tricks.begin(), tricks.end(), e.item) != tricks.end()) e.item.clear();
                 e.ability = mon["ability"].asString();
                 if (!mon["tera"].asString().empty()) e.tera = typeFromName(mon["tera"].asString());
                 game.team.push_back(e);
@@ -106,7 +111,8 @@ int OpponentMemory::loadPublished(const std::string& folder) {
         }
     };
     if (std::filesystem::exists(folder + "/teams.json")) addTeams(Json::parseFile(folder + "/teams.json"));
-    if (std::filesystem::exists(folder + "/tournament.json")) addTeams(Json::parseFile(folder + "/tournament.json")["teams"]);
+    for (const char* file : {"/tournament.json", "/recent.json"})
+        if (std::filesystem::exists(folder + file)) addTeams(Json::parseFile(folder + file)["teams"]);
     return static_cast<int>(published_.size());
 }
 

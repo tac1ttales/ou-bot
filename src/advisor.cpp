@@ -254,7 +254,8 @@ Advice Advisor::advise() {
         view_->expectation().update(options_, view_->theirPlay());
         view_->expectation().guide(o, sim_, view_->theirPast());
     }
-    if (options_.readDamage) view_->studyDamage(sets_, rng_);
+    view_->followHabits = options_.surprises;
+    view_->studyClues(sets_, rng_, {options_.readDamage, options_.surprises});
     const SearchResult result = search(sim_, [&](Rng& rng) { return view_->sampleWorld(sets_, rng); }, o);
     if (now == Waiting::Move) view_->expectation().expect(o, sim_, view_->theirPast(), result);
     for (const ActionResult& action : result.actions)

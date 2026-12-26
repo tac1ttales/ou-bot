@@ -1,7 +1,7 @@
 # Building teams around the metagame
 
 "The metagame" is what people are playing right now. `metatool` reads it from
-Smogon's monthly ladder statistics and builds teams for it, in two styles:
+recent battles, tournaments and Smogon's statistics, and builds teams for it, in two styles:
 
 - **strong**: popular Pokémon that are proven to work together
 - **wacky**: at least three Pokémon that are on fewer than 2% of teams, chosen
@@ -151,6 +151,7 @@ or "Sand" come out as their authors call them.
 ```
 ./build/metatool styles                                      # what was measured last time
 ./build/metatool styles --replays build/replays/gen9ou       # measure again
+./build/metatool tera --replays build/replays/gen9ou         # which Tera types people really use, see tera.md
 ```
 
 This is what 23,330 public battles from 14 November to 24 December 2026 say:
@@ -198,20 +199,65 @@ A build takes one to two minutes. Add `--format gen9championsou` for Champions O
 The files are in Showdown's export format, so you can also paste one into
 Showdown's own teambuilder and play it yourself.
 
-## Get new statistics
+## Staying up to date
 
-Smogon publishes a month's statistics in the first days of the next month.
-Update your Showdown folder first (`git pull`, then `node build`), because its
-rules say what is banned today:
+The metagame moves within weeks, and Smogon publishes its statistics only once a month. So the bot looks at
+four sources, and the freshest ones count most:
+
+| Source | How fresh | What the bot uses it for |
+| --- | --- | --- |
+| Saved ladder battles of players rated 1500 or higher | the last days; a battle from a week ago counts half, from two weeks ago a quarter | which Pokémon to prepare for |
+| Teams of players rated 1600 or higher | the last 14 days | opponents to practice against, and teams to recognize |
+| Tournament teams | the last 90 days, the newest come first in practice | the same |
+| Smogon's statistics and sample teams | last month; the sample teams change every week or two | details such as items and moves, sets to build with |
+
+**Is fresher really better?** We checked it with 40 days of battles. For three different weeks we guessed what
+players rated 1500 or higher would bring, using only what was known before that week. The error is
+how much of six Pokémon we got wrong, in points out of 100. Lower is better.
+
+| Guess from | Error |
+| --- | --- |
+| last month's statistics | 15.1 |
+| one week of battles that is two weeks old | 15.7 |
+| the last 7 days | 13.1 |
+| all battles, where a week ago counts half (**what the bot does**) | 12.2 |
+
+So a week that is two weeks old is no better than the monthly numbers. A part of every error is luck, because
+those weeks only had 700 to 2,700 teams each. Tournament usage changes more slowly: there, 90 days
+predicted the next two weeks as well as shorter windows did, so all 90 days count.
+
+### How it updates
+
+When the bot starts to play in public and its data is a week old, it starts the update by itself. That
+runs in the background, takes a few minutes to a quarter of an hour, and counts from the next start on. `--refresh no` turns this off.
+What it did is in `build/weekly.log`. You can also do it by hand:
 
 ```
-node scripts/update_meta.js ../pokemon-showdown gen9ou
-node scripts/update_meta.js ../pokemon-showdown gen9championsou
-node scripts/validate_teams.js ../pokemon-showdown gen9ou teams/meta/gen9ou/*/*.txt
+bash scripts/weekly.sh gen9ou --data-only     # only the data
+bash scripts/weekly.sh                        # the data, then learning and new teams: takes hours
+./build/metatool report                       # "now" is the last days, "month" is last month
 ```
 
-The ban check matters. Roaring Moon was on 25% of teams in November 2026 and
-has been banned since, so the tool leaves it out.
+The script keeps its own copy of Showdown in `build/showdown`, straight from Showdown's makers. The version from
+`docs/local-server.md` does not change, so it would not know about new bans.
+
+### Bans
+
+When Smogon bans a Pokémon, item or move, this happens:
+
+1. **At once.** Showdown refuses a team with something banned on it. The bot plays on with its other teams, and
+   starts an update right away. When no master team is left, it plays the pool.
+2. **At the update.** `scripts/drop_banned.js` asks Showdown about every team of the pool and every master team. The
+   illegal ones move to `retired/` or `former/`. Banned Pokémon, items and moves also leave the data that new
+   teams are built from.
+3. **New teams.** `oubot grow` fills the empty places. With fewer than six teams left, it starts a new
+   knockout between 48 built teams and the published ones, instead of adding one team per round.
+
+`scripts/weekly.sh` does all of this. Then the new teams must prove themselves: `scripts/try_new_teams.sh` changes only a
+copy of the pool, lets the copy play 1,000 battles against the old pool on a local server, and keeps it
+only if it wins at least half.
+
+[This experiment](experiments/2026-12-25-pretend-ban.md) bans a Pokémon that half of our teams had.
 
 ## Tournaments and top players
 
@@ -232,10 +278,10 @@ higher on the ladder. To follow another tournament, add links to that file.
 
 What the builder does with it:
 
-- **Which Pokémon to prepare for:** ladder and tournament usage each count for half, once at least
+- **Which Pokémon to prepare for:** usage on the ladder in the last days and tournament usage each count for half, once at least
   100 tournament teams are known.
 - **Which sets to use:** sets from teams that players published whole are added to the choices.
-- **Who to practise against:** tournament teams join Smogon's sample teams.
+- **Who to practise against:** tournament teams join Smogon's sample teams and the recent ladder teams.
 
 **Certain or guessed?** A replay always shows all six Pokémon, but only the moves, items and
 abilities that were used. `scripts/replay_teams.js` fills the rest with the known set that fits best

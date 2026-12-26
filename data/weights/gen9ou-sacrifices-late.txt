@@ -1,0 +1,10 @@
+# used with --sacrifices yes, for the end of a battle: learned from 9,000 battles against itself while all other weights stayed as they were
+plan_free_entry         17.10
+plan_ready_sweep         3.18
+plan_active_sweep        6.99
+plan_setup              18.07
+weak_ones              -15.29
+weak_strike             40.37
+weak_heals              16.82
+weak_helps               5.35
+weak_stuck             -13.22

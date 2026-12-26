@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     {   // Five battles take turns. One has far less time than the others, and must not run out while they think.
         const auto clocks = std::make_shared<SharedClock>();
         std::vector<std::unique_ptr<Pace>> games;
-        for (int i = 0; i < 5; i++) games.push_back(std::make_unique<Pace>(PaceOptions{false, false, 5, clocks}));
+        for (int i = 0; i < 5; i++) games.push_back(std::make_unique<Pace>(PaceOptions{false, false, clocks}));
         std::array<double, 5> left{45, 150, 150, 150, 150};
         double lowest = 150;
         for (int turn = 1; turn <= 300; turn++) {
@@ -53,7 +53,9 @@ int main(int argc, char** argv) {
             for (double& x : left) { x -= round; lowest = std::min(lowest, x); }
         }
         CHECK(lowest > 3);                                                 // 300 turns without any time back
+        CHECK(clocks->playing() == 5);
         games.erase(games.begin());                                        // that battle is over
+        CHECK(clocks->playing() == 4);
         CHECK(games[0]->limitFor({true, 150, 150}) > 0);
         SharedClock two;
         two.set(&left, 30);
@@ -61,11 +63,33 @@ int main(int argc, char** argv) {
         two.forget(&left);
         CHECK(two.lowest(1e9) == 90);
     }
+    {   // A rated game thinks 8 seconds. A challenger's game next to it, with 3 seconds, costs it little, and
+        // nothing any more once it is over.
+        const auto clocks = std::make_shared<SharedClock>();
+        Pace rated({false, false, clocks});
+        CHECK(rated.limitFor({true, 150, 150}) > 15000);
+        double left = 150, lowest = 150, least = 8000;
+        {
+            Pace challenger({false, false, clocks});
+            for (int turn = 1; turn <= 100; turn++) {
+                const double other = std::min(3000.0, challenger.limitFor({true, 150, 300}));   // we have to wait for it every turn
+                left -= other / 1000;
+                const double own = std::min(8000.0, rated.limitFor({true, left, left}));
+                left -= own / 1000;
+                least = std::min(least, own);
+                lowest = std::min(lowest, left);
+                left = std::min(150.0, left + 10);
+            }
+        }
+        std::printf("next to a challenger, a rated game thinks at least %.1f of 8 seconds, and has at least %.0f seconds left\n", least / 1000, lowest);
+        CHECK(least > 6000 && lowest > 90);
+        CHECK(rated.limitFor({true, 150, 150}) > 15000);
+    }
     {   // Over a battle's worth of positions, thinking takes no longer than without pacing.
         SearchOptions o;
         o.threads = 1;
         o.milliseconds = 40;
-        Pace pace({true, true, 1, nullptr});
+        Pace pace({true, true, nullptr});
         const int positions = 40;
         const auto start = std::chrono::steady_clock::now();
         for (int i = 0; i < positions; i++) {

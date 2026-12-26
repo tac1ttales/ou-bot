@@ -15,8 +15,8 @@ Every decision and result is recorded, including the ones that don't work out.
 | Research on existing bots | First pass done, see [existing bots](docs/research/existing-bots.md) |
 | C++ bot that finishes local OU battles | Done |
 | Win rates against simple bots | Done |
-| Public ladder | First 31 games: [24 won, 7 lost](docs/experiments/2026-12-24-first-ladder-games.md). Next 55: [42 won, 13 lost](docs/experiments/2026-12-25-more-ladder-games.md) |
-| Its own teams | Three well-practiced [master teams](docs/masters.md), and a pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
+| Public ladder | Version 2026-12-25.1: [138 won, 37 lost](docs/experiments/2026-12-25-ladder-by-version.md) in its saved games. Highest rating so far: 1894 |
+| Its own teams | Five well-practiced [master teams](docs/masters.md), and a pool that it [improves by itself](docs/meta-teams.md#teams-that-get-better-the-pool), with original teams in it |
 | Battles against Foul Play, a strong open bot | Ahead: 71 won and 29 lost with the newest version tested |
 | Battles against Kakuna, a large neural network | Ahead: 72 won and 28 lost with the newest version tested |
 | Learns from its own games | Done, see [training](docs/training.md) |
@@ -25,7 +25,7 @@ Every decision and result is recorded, including the ones that don't work out.
 | Builds its own strong and wacky teams | Done, see [team building](docs/meta-teams.md) |
 | Remembers opponents between games | Done, see [opponent memory](docs/memory.md) |
 | Suggests moves for a game you play yourself | Done, not tried on public Showdown, see [the advisor](docs/advisor.md) |
-| Predicts the opponent's next move | Built, but off until [a trial on the ladder](docs/predicting-opponents.md#the-real-test-a-trial-on-the-ladder) |
+| Predicts the opponent's next move | Built, but off during [a trial on the ladder](docs/predicting-opponents.md#the-real-test-a-trial-on-the-ladder) |
 | Pokémon Champions bot | Plays full local battles in [Champions OU](docs/champions-ou.md), with [its own training](docs/experiments/2026-12-24-champions-training.md) |
 
 The full plan is in the [roadmap](docs/roadmap.md).
@@ -49,7 +49,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-The bot is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Those matches used the evening version of December 24. The newest version, 2026-12-25.1, has only played against that one: [126 won, 74 lost](docs/experiments/2026-12-25-completed-version.md) with its own teams, and about even with the same teams. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. The [ladder games](docs/experiments/2026-12-25-more-ladder-games.md) do.
+The bot is ahead of Foul Play: it won 71%, with a likely range (95%) of 61% to 79%. The version of that morning won 67%, so this doesn't show that it got better against Foul Play. Those matches used the evening version of December 24. Since then there are two newer versions, which have only been compared with the one before. 2026-12-25.1 [won 126 and lost 74](docs/experiments/2026-12-25-completed-version.md) with its own teams, and 2026-12-25.2 [won 143 and lost 108](docs/experiments/2026-12-25-second-update.md). With the same teams on both sides, both were about even. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. For that, see the [ladder games](docs/experiments/2026-12-25-ladder-by-version.md).
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -115,6 +115,8 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `src/pace.cpp` | thinking time and the battle clock |
 | `src/set_predictor.cpp` | guesses hidden sets, makes random teams |
 | `src/damage_clues.cpp` | checks guessed sets against the damage seen so far |
+| `src/outcome_clues.cpp`, `src/surprises.cpp` | notice when a move does something unexpected, and look for the reason; see [docs/surprises.md](docs/surprises.md) |
+| `src/tera_types.cpp` | which types people really Terastallize into; see [docs/tera.md](docs/tera.md) |
 | `src/battle_view.cpp` | follows a real battle from its log |
 | `src/bots.cpp` | the three players: search, maxdamage, random |
 | `src/connection.cpp`, `src/websocket.cpp` | the connection to the server, encrypted or not |
@@ -172,6 +174,9 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | [Team building](docs/meta-teams.md) | How does it build its own teams? |
 | [Master teams](docs/masters.md) | Which teams does it play, and how were they chosen? |
 | [Predicting opponents](docs/predicting-opponents.md) | How does it guess the next move, and does that help? |
+| [Surprises](docs/surprises.md) | What does it do when a move doesn't work? |
+| [Terastallization](docs/tera.md) | How does it expect and use Tera? |
+| [Playing stall](docs/stall.md) | How does it win slowly? |
 | [Frameworks](docs/frameworks.md) | How does it read the plan of the opponent's whole team? |
 | [Battle rules](docs/showdown-rules.md) | Does the bot know Showdown's rules, and how is that checked? |
 | [Opponent memory](docs/memory.md) | What does it remember about players, and does that help? |
@@ -182,7 +187,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 
 ## Playing fair
 
-Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder`, `challenge` or `accept` with `--public yes`, and that refuses to start until you confirm that the bot is registered under [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
+Showdown allows bots on the public ladder only if they are registered. This program only connects to a local server unless you run `ladder`, `challenge` or `accept` with `--public yes`. It doesn't check the registration, so register your bot first and read [Smogon's bot policy](https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/).
 
 The [advisor](docs/advisor.md) is for unrated games against a friend who knows about it and agrees. It is never for the ladder, tournaments or strangers. It only reads text that you paste, and has no connection to Showdown.
 

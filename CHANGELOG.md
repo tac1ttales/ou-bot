@@ -2,9 +2,39 @@
 
 Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [2026-12-25.2]
 
-Version 2026-12-25.1 contains everything below.
+### Added
+
+- Stall: 14 stall teams (`teams/stall`), extra knowledge that helps with every stall team, and two stall teams among the master teams ([stall.md](docs/stall.md)). `--style-practice no` turns the knowledge off.
+- When a move does something unexpected, the bot looks for the reason among every item and ability. If it finds none, it stops counting on that move. It also stops repeating a choice that changes nothing (`--surprises`, [surprises.md](docs/surprises.md)).
+- Every item that does something in Gen 9 OU, 41 more than before.
+- The bot expects the opponent's Terastallization better, and the log shows a forecast each turn ([tera.md](docs/tera.md)).
+- Fresh data: the last days count more than last month's statistics, and the bot starts an update by itself when its data is a week old (`--refresh`, [meta-teams.md](docs/meta-teams.md#staying-up-to-date)).
+- Bans: the bot goes on with another team when Showdown refuses one, drops teams that are no longer allowed, and fills the empty places ([meta-teams.md](docs/meta-teams.md#bans)).
+- In public games, the bot now and then pauses for 10 to 30 seconds before it clicks, when the clock has plenty left (`--long-pause`, [ladder.md](docs/ladder.md#long-pauses)).
+- The long-term plan can calculate what a badly hurt Pokémon is still worth. Off by default (`--sacrifices`, [experiment](docs/experiments/2026-12-25-sacrifices.md)).
+- Two more tests against the real Showdown, `ground_turns` and `ground_views`, for everything about touching the ground.
+- New teams only join the pool after a match on a local server (`scripts/try_new_teams.sh`).
+
+### Changed
+
+- The bot no longer expects opponents to repeat what they did in earlier games, because that made it weaker (`--habits`, [experiment](docs/experiments/2026-12-25-old-choices.md)).
+- `ladder` in public now accepts challenges too, and keeps a place free for them (`--challengers`, `--challenges no`).
+- In public games, the bot waits a moment before clicking on 50% of its choices instead of 35%.
+- `--public yes` works without `--registered yes`. Showdown still requires bots to be registered.
+- The long-term plan knows Unaware, and which Pokémon can hold out by healing.
+
+### Fixed
+
+- After a Trick, the bot remembered our own item as theirs.
+- Gravity, Magic Room, Gastro Acid, Smack Down, Block and moves that change an ability or a type now work as in Showdown ([experiment](docs/experiments/2026-12-25-roost-levitate-balloon.md)).
+- A Pokémon that is only Flying becomes Normal for the rest of the turn after Roost. The bot thought it had no type at all.
+- After a Sitrus Berry, a terrain seed or a Mirror Herb was used up, the bot could think that the Pokémon still held it.
+- The opponent's moves with no uses left counted as having one left.
+- When a screen lasts longer than five turns, the bot knows that its user holds Light Clay.
+
+## [2026-12-25.1]
 
 ### Added
 

@@ -154,3 +154,36 @@ the results, so a fresh match has to show whether the remaining three are really
 **The fresh match:** with three masters the new version won **126 and lost 74** (63%, likely range 56 to 70%) against 5ff71f2
 with its own pool. It was planned for 600 games and stopped at 200. With the same teams on both sides, the new version won
 168, lost 152 and tied 1, so most of the gain comes from the teams and the practice with them, not from better play in general.
+
+## A mistake in the exam: stall needs time to think
+
+The stall team had failed the exam: 52.8% without practice, "too far behind". But on the server, at 0.1 seconds per
+choice and with its practice, it did as well as the masters or better:
+
+| Stall team against | Listed first | Listed second | Together |
+| --- | --- | --- | --- |
+| The bot's own pool | 78 of 120 | 78 of 120 | 156 of 240, 65% (59 to 71%) |
+| The bot's own pool, an earlier match | 40 of 60 | | |
+| The 22 strong built teams | 49 of 60 | | |
+
+The four masters had won 56% against that pool. The exam gave both sides 2,048 positions per choice, and
+on the server the bot searched about 13,700. So we tried other settings in the simulator, always with practice,
+200 battles against the strong built teams (each give or take 7 points):
+
+| Positions per choice | Human guide | Stall | great_tusk_by_moltres_scl |
+| --- | --- | --- | --- |
+| 2,048 | off | 56.5% (59.0% with the endgame numbers) | |
+| 8,192 | off | 60.0% | |
+| 2,048 | on | 65.0% | 73.8% |
+| 10,000 | on | 69.8% | 71.5% |
+
+At real depth the two teams are about even. Each step here is small compared with the uncertainty, but all point
+the same way. Stall plans over many turns, so a shallow search hurts it more. Since then the exam
+uses 8,192 positions and the guide, and the stall team is a master. Its score in `masters.txt` (64.6%) comes
+from an exam with the guide but only 2,048 positions. The next run of `oubot masters` tests all of them again.
+
+We had looked at the stall team again only because someone asked for its logs. Other teams that failed the old exam
+may have been misjudged too, slow ones most of all.
+
+**The stall team on our server:** alone against the pool of 5ff71f2 (0.2 s per choice, both seats), it won **111 and lost 37** (75%, likely range
+67 to 81%). The three other masters together won 126 of 200 against the same pool. Its games lasted 78 turns on average, and 161 at most.

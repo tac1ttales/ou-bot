@@ -52,6 +52,7 @@ struct Mon {
     Type baseTypes[2] = {Type::None, Type::None};   // restored when it switches out
     Type teraType = Type::None;
     bool terastallized = false;
+    uint32_t stellarUsed = 0;     // Tera Stellar strengthens each type once: one bit for each type that was
     bool canEvolve = false;       // for Eviolite
     bool itemLocked = false;      // Knock Off and Trick cannot remove it
     int16_t hp = 0, maxhp = 1;
@@ -59,6 +60,8 @@ struct Mon {
     Ability ability = Ability::None;
     Ability ownAbility = Ability::None;   // the one it gets back when it leaves, after Skill Swap or Trace
     Item item = Item::None;
+    Item sleepingItem = Item::None;   // held, but Magic Room or Klutz keeps it from working; `item` is None meanwhile
+    Item heldItem() const { return sleepingItem != Item::None ? sleepingItem : item; }
     bool berry = false;
     Status status = Status::None;
     uint8_t statusTurns = 0;      // toxic counter, or turns already slept
@@ -71,6 +74,11 @@ struct Mon {
     // second stance of Aegislash. -1 = none. See changeForme().
     int16_t altSpecies = -1;
     std::array<int16_t, 5> altStats{};
+    // A move that has turned out weaker against this Pokemon than our rules say, and we don't know why; see surprises.md.
+    enum class Odd : uint8_t { No, NoExtras, NoEffect };
+    int16_t oddMove = -1;
+    Odd odd = Odd::No;
+    uint16_t oddDamage = 4096;    // in 1/4096ths of what we expect
     bool alive() const { return hp > 0; }
 };
 
@@ -93,6 +101,7 @@ struct Side {
     int8_t choiceLock = -1;       // slot
     int8_t paradoxStat = -1;
     uint8_t protectStreak = 0;
+    uint8_t sameMoves = 0;        // how often in a row it repeated its last move, for the item Metronome
     uint8_t turnsActive = 0;
     uint8_t actions = 0;          // turns it has acted since entering; Fake Out needs the first
     uint8_t fallen = 0;           // Supreme Overlord count, fixed on entry
@@ -149,7 +158,7 @@ struct State {
     std::array<Side, 2> sides{};
     Weather weather = Weather::None;
     Terrain terrain = Terrain::None;
-    uint8_t weatherTurns = 0, terrainTurns = 0, trickRoom = 0;   // turns left
+    uint8_t weatherTurns = 0, terrainTurns = 0, trickRoom = 0, gravity = 0, magicRoom = 0;   // turns left
     // Set when a U-turn style switch interrupts a turn.
     bool turnOpen = false;
     int8_t pendingSide = -1;

@@ -22,18 +22,17 @@ bool damageIsClear(const MoveData& move) {
     }
 }
 
-double DamageClue::chance(const Dex& dex, const FullSet& guess) const {
+bool ClueScene::dress(const Dex& dex, const FullSet& guess, State& photo) const {
     FullSet then = guess;
     then.species = species;
     if (item) then.item = *item;
     const int index = dex.speciesIndex(species);
-    if (index < 0) return 1;
+    if (index < 0) return false;
     // Another forme often has another ability, as after a Mega Evolution.
     const auto& abilities = dex.species(index).abilities;
     if (guess.species != species && !abilities.empty() && std::find(abilities.begin(), abilities.end(), then.ability) == abilities.end()) then.ability = abilities[0];
 
-    State s = *before;
-    Side& theirs = s.sides[1];
+    Side& theirs = photo.sides[1];
     const Mon seen = theirs.mon();
     Mon mon = buildMon(dex, then);
     mon.hp = static_cast<int16_t>(std::max(1.0, std::round(hp * mon.maxhp)));
@@ -42,14 +41,29 @@ double DamageClue::chance(const Dex& dex, const FullSet& guess) const {
     mon.timesHit = seen.timesHit;
     if (newTypes) for (int i = 0; i < 2; i++) mon.types[i] = seen.types[i];
     theirs.mon() = mon;
+    return true;
+}
 
+std::optional<std::pair<DamageResult, double>> DamageClue::work(const Dex& dex, const FullSet& guess) const {
+    State s = *before;
+    if (!dress(dex, guess, s)) return std::nullopt;
     HitContext context;
     context.crit = crit;
     context.hit = hit;
     context.fullHpAtStart = hit == 1;
     context.attackerMovesLast = movedLast;
-    const DamageResult result = calcDamage(dex, s, theyHit ? 1 : 0, dex.move(move), context);
-    const double full = theyHit ? s.sides[0].mon().maxhp : mon.maxhp;
+    return std::pair{calcDamage(dex, s, theyHit ? 1 : 0, dex.move(move), context), double(s.sides[theyHit ? 0 : 1].mon().maxhp)};
+}
+
+double DamageClue::expected(const Dex& dex, const FullSet& guess) const {
+    const auto worked = work(dex, guess);
+    return worked ? worked->first.at(92) / worked->second : 0;
+}
+
+double DamageClue::chance(const Dex& dex, const FullSet& guess) const {
+    const auto worked = work(dex, guess);
+    if (!worked) return 1;
+    const auto& [result, full] = *worked;
     int exact = 0;
     double near = 0;
     for (int roll = 85; roll <= 100; roll++) {

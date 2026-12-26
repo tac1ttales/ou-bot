@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <set>
 
 #include "teambuilder.h"
@@ -122,10 +123,36 @@ static void checkFormat(const std::string& root, const rules::Rules& ruleset, co
     std::printf("%s: %zu sets, %zu threats checked\n", format.c_str(), meta.candidates().size(), builder.threats().size());
 }
 
+// With a small invented recent.json next to the real statistics: the last days must count, but how much
+// depends on how many teams there are, and old battles must not count at all.
+static void checkRecent(const std::string& root) {
+    const Dex dex(root + "/data/gen9");
+    const auto folder = std::filesystem::temp_directory_path() / "oubot_test_recent";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    for (const char* file : {"latest.json", "usage.json", "sets.json", "teams.json"})
+        std::filesystem::copy_file(root + "/data/meta/gen9ou/" + file, folder / file);
+    auto metaWith = [&](const std::string& until, int teams) {
+        std::ofstream(folder / "recent.json") << "{\"from\":\"2000-01-01\",\"to\":\"" << until << "\",\"sides\":" << teams << ",\"weight\":" << teams
+            << ",\"usage\":{\"greattusk\":1.0},\"teams\":[]}";
+        return Meta(dex, folder.string());
+    };
+    const Meta many = metaWith("2099-01-01", 9900), few = metaWith("2099-01-01", 100), old = metaWith("2001-01-01", 9900);
+    const PokemonStats *a = many.find("greattusk"), *b = few.find("greattusk"), *c = old.find("greattusk");
+    CHECK(a && b && c);
+    if (!a || !b || !c) return;
+    CHECK(a->now > 0.98 && a->weight == a->now);
+    CHECK(std::abs(b->now - (1 + b->usage) / 2) < 1e-9);       // a hundred teams count half
+    CHECK(c->now == c->usage && old.recentSides() == 0);
+    CHECK(many.find("gholdengo")->now < 0.01);                 // nobody in the invented battles had one
+    std::filesystem::remove_all(folder);
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) std::filesystem::current_path(argv[1]);   // the ladder statistics are looked up from here
     const std::string root = ".";
     checkPlaystyles(root);
+    checkRecent(root);
     checkFormat(root, rules::kGen9OU, "gen9ou");
     checkFormat(root, rules::kChampionsOU, "gen9championsou");
     std::printf("%s\n", failures ? "FAILED" : "all passed");

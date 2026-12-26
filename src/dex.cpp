@@ -75,14 +75,18 @@ Ability abilityFromId(std::string_view id) {
 }
 Item itemFromId(std::string_view id) {
     if (id.empty()) return Item::None;
-    // A Plate does the same for its type as the older item, for example Earth Plate and Soft Sand.
-    static const std::unordered_map<std::string_view, Item> plates = {
+    // Items that do the same share one code. A Plate works like the older item of its type, for example
+    // Earth Plate and Soft Sand. The five berries that heal a third differ only in who dislikes the taste.
+    static const std::unordered_map<std::string_view, Item> twins = {
         {"flameplate", Item::charcoal}, {"splashplate", Item::mysticwater}, {"zapplate", Item::magnet}, {"meadowplate", Item::miracleseed},
         {"icicleplate", Item::nevermeltice}, {"fistplate", Item::blackbelt}, {"toxicplate", Item::poisonbarb}, {"earthplate", Item::softsand},
         {"skyplate", Item::sharpbeak}, {"mindplate", Item::twistedspoon}, {"insectplate", Item::silverpowder}, {"stoneplate", Item::hardstone},
         {"spookyplate", Item::spelltag}, {"dracoplate", Item::dragonfang}, {"dreadplate", Item::blackglasses}, {"ironplate", Item::metalcoat},
-        {"pixieplate", Item::fairyfeather}};
-    if (const auto plate = plates.find(id); plate != plates.end()) return plate->second;
+        {"pixieplate", Item::fairyfeather},
+        {"aguavberry", Item::figyberry}, {"iapapaberry", Item::figyberry}, {"magoberry", Item::figyberry}, {"wikiberry", Item::figyberry},
+        {"poweranklet", Item::powerweight}, {"powerband", Item::powerweight}, {"powerbelt", Item::powerweight}, {"powerbracer", Item::powerweight},
+        {"powerlens", Item::powerweight}, {"razorfang", Item::kingsrock}};
+    if (const auto twin = twins.find(id); twin != twins.end()) return twin->second;
     return lookup(kItemIds, id, Item::Other);
 }
 const char* abilityId(Ability a) { return a == Ability::static_ ? "static" : kAbilityIds[int(a)]; }
@@ -99,7 +103,7 @@ Vol volFromId(std::string_view id) {
         {"destinybond", Vol::DestinyBond}, {"charge", Vol::Charge}, {"focusenergy", Vol::FocusEnergy}, {"dragoncheer", Vol::FocusEnergy},
         {"magnetrise", Vol::MagnetRise}, {"healblock", Vol::HealBlock}, {"throatchop", Vol::ThroatChop}, {"tarshot", Vol::TarShot},
         {"syrupbomb", Vol::SyrupBomb}, {"ingrain", Vol::Ingrain}, {"aquaring", Vol::AquaRing}, {"curse", Vol::Curse},
-        {"smackdown", Vol::SmackDown}, {"torment", Vol::Torment}, {"roost", Vol::Roost}};
+        {"smackdown", Vol::SmackDown}, {"torment", Vol::Torment}, {"roost", Vol::Roost}, {"micleberry", Vol::Micle}, {"gastroacid", Vol::GastroAcid}, {"trapped", Vol::Trapped}};
     auto it = table.find(std::string(id));
     return it == table.end() ? Vol::None : it->second;
 }
@@ -129,7 +133,7 @@ static uint32_t flagFromId(const std::string& f) {
         {"contact", F_CONTACT}, {"protect", F_PROTECT}, {"bypasssub", F_BYPASSSUB}, {"sound", F_SOUND}, {"bullet", F_BULLET},
         {"punch", F_PUNCH}, {"bite", F_BITE}, {"slicing", F_SLICING}, {"wind", F_WIND}, {"pulse", F_PULSE}, {"powder", F_POWDER},
         {"reflectable", F_REFLECTABLE}, {"heal", F_HEAL}, {"charge", F_CHARGE}, {"futuremove", F_FUTURE},
-        {"cantusetwice", F_CANTUSETWICE}, {"defrost", F_DEFROST}};
+        {"cantusetwice", F_CANTUSETWICE}, {"defrost", F_DEFROST}, {"gravity", F_GRAVITY}};
     auto it = table.find(f);
     return it == table.end() ? 0 : it->second;
 }
@@ -173,6 +177,7 @@ static MoveData readMove(const Json& j, const rules::Rules& ruleset) {
     m.hidesIn = oneOf({"fly", "bounce"}) ? 1 : m.id == "dig" ? 2 : m.id == "dive" ? 4 : oneOf({"phantomforce", "shadowforce"}) ? 8 : 0;
     m.reaches = oneOf({"thunder", "hurricane", "gust", "twister", "skyuppercut", "smackdown", "thousandarrows"}) ? 1 :
                 oneOf({"earthquake", "magnitude"}) ? 2 : oneOf({"surf", "whirlpool"}) ? 4 : 0;
+    m.doubledThere = oneOf({"gust", "twister", "earthquake", "magnitude", "surf", "whirlpool"});
     m.multiAccuracy = j["multiacc"].asBool();
     if (j["damage"].asString() == "level") m.levelDamage = 1;
     if (j["selfSwitch"].asBool()) m.pivot = 1;
@@ -188,11 +193,14 @@ static MoveData readMove(const Json& j, const rules::Rules& ruleset) {
     m.heal = fraction(j["heal"]);
     m.status = statusFromId(j["status"].asString());
     m.vol = volFromId(j["volatile"].asString());
+    if (oneOf({"block", "meanlook"})) m.vol = Vol::Trapped;
     m.selfVol = volFromId(j["selfVolatile"].asString());
     m.sideCond = sideCondFromId(j["side"].asString());
     m.weather = weatherFromId(j["weather"].asString());
     m.terrain = terrainFromId(j["terrain"].asString());
     m.trickRoom = j["pseudoWeather"].asString() == "trickroom";
+    m.gravity = j["pseudoWeather"].asString() == "gravity";
+    m.magicRoom = j["pseudoWeather"].asString() == "magicroom";
     m.healingWish = j["slot"].asString() == "healingwish" || j["slot"].asString() == "lunardance";
     m.hasBoosts = readBoosts(j["boosts"], m.boosts);
     m.hasSelfBoosts = readBoosts(j["selfBoosts"], m.selfBoosts);

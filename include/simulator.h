@@ -15,12 +15,19 @@ public:
     // replacement, the step ends there and the next step takes the switch.
     void step(State& s, Choice first, Choice second, Rng& rng) const;
 
+    // Only this move, as if nothing kept the user from making it. Used to compare with what a move really did.
+    void performMove(State& s, int side, int moveId, bool movesLast, Rng& rng) const;
+
     // Hidden costs of leaving: what a switch does to the incoming Pokemon.
-    void sendOut(State& s, int side, int slot, Rng& rng) const;
+    // broken: Mold Breaker dragged it in, so its ability doesn't help against entry hazards.
+    void sendOut(State& s, int side, int slot, Rng& rng, bool broken = false) const;
 
     const Dex& dex() const { return dex_; }
 
+    bool neverMisses = false;       // to see what moves do once they hit
+
 private:
+    struct Broken;
     void leave(State& s, int side, bool keepBoosts) const;
     void onEntry(State& s, int side, Rng& rng) const;
     void enterHazards(State& s, int side, Rng& rng) const;
@@ -34,12 +41,16 @@ private:
     void gasGone(State& s, int side, Rng& rng) const;
     void changeTypeToMove(State& s, int side, const MoveData& move) const;
     void swapAbilities(State& s, int side, Rng& rng) const;
+    void giveAbility(State& s, int side, Ability to, Rng& rng) const;
+    bool outOfReach(const Side& side) const;
+    bool knockDown(State& s, int side) const;
     void ejectAfterDrop(State& s) const;
     bool actsEarly(State& s, int side, Choice c, Rng& rng) const;
     void useMove(State& s, int side, int moveId, bool movesLast, Rng& rng, bool bounced = false) const;
     void damagingMove(State& s, int side, const MoveData& move, bool movesLast, Rng& rng) const;
     void statusMove(State& s, int side, const MoveData& move, Rng& rng, bool bounced) const;
     void secondaryEffects(State& s, int side, const MoveData& move, bool hitSub, Rng& rng) const;
+    bool blocksExtras(const State& s, int side, const MoveData& move) const;
     void contactEffects(State& s, int side, const MoveData& move, Rng& rng) const;
     void endOfTurn(State& s, Rng& rng) const;
     void askForReplacements(State& s) const;
@@ -49,6 +60,7 @@ private:
     void heal(State& s, int side, int amount) const;
     void checkBerries(State& s, int side) const;
     void loseItem(State& s, int side) const;
+    void useAndBoost(State& s, int side, Boosts by) const;
     void boost(State& s, int side, const Boosts& by, bool fromFoe) const;
     bool setStatus(State& s, int side, Status st, int source, Rng& rng) const;
     void addVol(State& s, int side, Vol v, int source, Rng& rng) const;
@@ -58,7 +70,7 @@ private:
     void useSeed(State& s, int side) const;
     void useGimmick(State& s, int side, Rng& rng) const;
     bool inBladeForme(const Mon& mon) const;
-    void forceOut(State& s, int side, Rng& rng) const;
+    void forceOut(State& s, int side, Rng& rng, bool breaks = false) const;
 
     const Dex& dex_;
 };

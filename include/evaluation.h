@@ -24,10 +24,14 @@ enum class Weight : uint8_t {
     Reflect, LightScreen, AuroraVeil, Tailwind, WishComing, HealingWish, FutureSightComing, CanTerastallize,
     // These start at 0. Only training gives them a value.
     ActiveHp, Faster, TypeAdvantage, OutspeedsTeam, LastPokemon, MustReplace, TeamTypeAdvantage, BoostWhenHealthy, BoostWhenFaster,
-    // The long-term plan, see game_plan.h. While all of these are 0, no plan is made.
+    // The long-term plan, see game_plan.h. While these and the ones for sacrifices below are 0, no plan is made.
     PlanDuels, PlanAnswers, PlanLateSweep, PlanActiveDuel,
     // Moves of living Pokemon that have no PP left, and those with one or two uses (attacks) or up to three (healing).
     AttackEmpty, AttackLow, HealingEmpty, HealingLow,
+    // Giving something up for more, and setting up. Also from the plan. Weak means 35% HP or less.
+    PlanFreeEntry, PlanReadySweep, PlanActiveSweep, PlanSetup, WeakOnes, WeakStrike, WeakHeals, WeakHelps, WeakStuck,
+    // Also from the plan: how many foes one of ours can hold out against by healing.
+    PlanHolds, PlanHoldsEasily,
     Count
 };
 constexpr size_t kWeights = static_cast<size_t>(Weight::Count);
@@ -40,6 +44,8 @@ struct Weights {
     bool operator==(const Weights&) const = default;
     bool usesPlan() const;
     void dropPlan();                                             // back to judging without one
+    bool usesSacrifices() const;
+    void takeSacrifices(const Weights& from);                    // copies only the numbers from PlanFreeEntry to WeakStuck
 };
 const char* weightName(size_t index);
 
@@ -85,3 +91,4 @@ struct SideSummary {
     Features facts{};
 };
 std::array<SideSummary, 2> summarize(const Dex& dex, const State& s, const Weights& weights, const GamePlan* plan = nullptr);
+std::array<SideSummary, 2> summarize(const Dex& dex, const State& s, const TeamJudge& judge, const GamePlan* plan = nullptr);

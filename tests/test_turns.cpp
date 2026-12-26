@@ -49,15 +49,17 @@ static void compare(const Dex& dex, const State& got, const State& want, Differe
         const Side &a = got.sides[static_cast<size_t>(side)], &b = want.sides[static_cast<size_t>(side)];
         for (size_t i = 0; i < 6; i++) {
             const Mon &x = a.mons[i], &y = b.mons[i];
+            if (y.species < 0) continue;   // a smaller team
             const std::string who = " of " + dex.species(y.species).id;
             if (x.hp != y.hp) note(side, (std::abs(x.hp - y.hp) <= 2 && x.hp && y.hp ? "hp slightly" : "hp") + who, x.hp, y.hp);
             if (!y.alive()) continue;
             if (x.status != y.status) note(side, "status" + who, int(x.status), int(y.status));
             else if (x.status != Status::None && x.statusTurns != y.statusTurns && x.status != Status::Freeze && x.status != Status::Paralysis && x.status != Status::Burn && x.status != Status::Poison) note(side, "statusTurns" + who, x.statusTurns, y.statusTurns);
-            if (x.item != y.item) note(side, std::string("item ") + itemId(x.item) + "/" + itemId(y.item) + who, int(x.item), int(y.item));
+            if (x.heldItem() != y.heldItem()) note(side, std::string("item ") + itemId(x.heldItem()) + "/" + itemId(y.heldItem()) + who, int(x.heldItem()), int(y.heldItem()));
             if (x.ability != y.ability) note(side, std::string("ability ") + abilityId(x.ability) + "/" + abilityId(y.ability) + who, int(x.ability), int(y.ability));
             if (x.types[0] != y.types[0] || x.types[1] != y.types[1]) note(side, "types" + who, int(x.types[0]), int(y.types[0]));
             if (x.terastallized != y.terastallized) note(side, "tera" + who, x.terastallized, y.terastallized);
+            if (x.stellarUsed != y.stellarUsed) note(side, "stellarUsed" + who, static_cast<int>(x.stellarUsed), static_cast<int>(y.stellarUsed));
             if (x.stats != y.stats) note(side, "stats" + who, x.stats[0], y.stats[0]);
             if (x.timesHit != y.timesHit) note(side, "timesHit" + who, x.timesHit, y.timesHit);
             for (size_t k = 0; k < 4; k++) if (y.moves[k].id >= 0 && x.moves[k].pp != y.moves[k].pp) note(side, "pp " + dex.move(y.moves[k].id).id, x.moves[k].pp, y.moves[k].pp);
@@ -78,6 +80,8 @@ static void compare(const Dex& dex, const State& got, const State& want, Differe
     if (got.weatherTurns != want.weatherTurns) note(2, "weatherTurns", got.weatherTurns, want.weatherTurns);
     if (got.terrain != want.terrain) note(2, "terrain", int(got.terrain), int(want.terrain));
     if (got.terrainTurns != want.terrainTurns) note(2, "terrainTurns", got.terrainTurns, want.terrainTurns);
+    if (got.gravity != want.gravity) note(2, "gravity", got.gravity, want.gravity);
+    if (got.magicRoom != want.magicRoom) note(2, "magicRoom", got.magicRoom, want.magicRoom);
     if (got.trickRoom != want.trickRoom) note(2, "trickRoom", got.trickRoom, want.trickRoom);
 }
 

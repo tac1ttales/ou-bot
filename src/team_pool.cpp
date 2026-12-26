@@ -181,7 +181,7 @@ public:
             (it->second ? examField_ : practiceField_).push_back(opponent.team);
         }
         if (examField_.empty()) throw std::runtime_error("no teams to play against in data/meta/" + std::string(sim.dex().rules().format));
-        field_ = meta_.month() + ", " + std::to_string(forExams.size()) + " different teams, playstyles until " + meta_.styles().to;
+        field_ = meta_.month() + ", " + std::to_string(forExams.size()) + " different teams, playstyles until " + meta_.styles().to + ", usage until " + meta_.recentUntil();
     }
 
     void run() {
@@ -195,6 +195,8 @@ public:
             if (stopped()) return;
             for (size_t i = 0; i < pool_.size(); i++) { pool_[i].games = o_.examGames; pool_[i].wins = wins[i]; }
         }
+        // A ban can take several teams at once. One new team per round would leave us with too few for weeks.
+        if (!pool_.empty() && pool_.size() < kFewestTeams) start();
         for (int round = 1; !stopped() && (!o_.rounds || round <= o_.rounds); round++) {
             countRealGames(sim_.dex(), o_.games, pool_);
             const bool versions = o_.onlyVersions || (!o_.onlyInvent && !o_.playstyle && round % kVersionsEvery == 2);
@@ -297,7 +299,7 @@ private:
         std::vector<Entrant> field;
         for (const BuiltTeam& t : builder_->build(Style::Strong, 48, rng_.next())) field.push_back({t.members, "built"});
         for (const auto& [members, origin] : published_) if (meshes(members)) field.push_back({members, origin});
-        say("Starting a new pool from " + std::to_string(field.size()) + " teams: 48 built, the rest published by good players.");
+        say(std::string(pool_.empty() ? "Starting a new pool from " : "Filling the empty places from ") + std::to_string(field.size()) + " teams: 48 built, the rest published by good players.");
         for (int games = o_.practiceGames; field.size() > 3 * static_cast<size_t>(o_.size); games *= 2) {
             std::vector<Team> teams;
             for (const Entrant& e : field) teams.push_back(setsOf(e.members));

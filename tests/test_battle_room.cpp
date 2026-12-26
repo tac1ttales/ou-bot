@@ -121,6 +121,17 @@ int main(int argc, char** argv) {
         revived.handleLine(line);
     check(!revived.side(1).mons[1].fainted && revived.side(1).mons[1].hp == 0.5, "Revival Blessing brings a Pokemon back");
 
+    // --- a screen that lasts longer than five turns means Light Clay, and then the other one lasts longer too ---
+    BattleView screens(dex);
+    for (const char* line : {"|poke|p1|Klefki|", "|poke|p2|Zapdos|", "|start", "|switch|p1a: Klefki|Klefki|100/100", "|switch|p2a: Zapdos|Zapdos|100/100", "|turn|1",
+                             "|move|p1a: Klefki|Light Screen|p1a: Klefki", "|-sidestart|p1: A|move: Light Screen", "|upkeep", "|turn|2",
+                             "|move|p1a: Klefki|Reflect|p1a: Klefki", "|-sidestart|p1: A|Reflect", "|upkeep", "|turn|3", "|upkeep", "|turn|4", "|upkeep", "|turn|5"})
+        screens.handleLine(line);
+    const SideView& klefki = screens.side(0);
+    check(klefki.live.lightScreen == 1 && klefki.live.reflect == 2 && klefki.mons[0].seen.item.empty(), "screens are expected to last five turns");
+    for (const char* line : {"|upkeep", "|turn|6"}) screens.handleLine(line);
+    check(klefki.live.lightScreen == 3 && klefki.live.reflect == 4 && klefki.mons[0].seen.item == "lightclay", "both screens last longer once one of them did");
+
     // --- a guess where the battle is already over must not stop the search ---
     const Simulator sim(dex);
     SearchOptions options;

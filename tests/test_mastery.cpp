@@ -54,6 +54,37 @@ int main(int argc, char** argv) {
         CHECK(speciesOf(dex, a) == speciesOf(dex, mixed));
         CHECK(speciesOf(dex, a) != speciesOf(dex, b));
     }
+    {   // What was learned about a playstyle helps every team of that style, unless the team has its own.
+        const Playstyle style = playstyleOf(dex, a), other = style == Playstyle::Stall ? Playstyle::Rain : Playstyle::Stall;
+        Mastery general, own;
+        general.name = "general";
+        general.style = style;
+        std::vector<Mastery> all{general};
+        CHECK(findMastery(dex, all, a) == &all[0]);
+        all[0].style = other;
+        CHECK(!findMastery(dex, all, a));
+        all[0].style = style;
+        own.name = "own";
+        own.species = speciesOf(dex, a);
+        all.push_back(own);
+        CHECK(findMastery(dex, all, a) == &all[1]);
+        CHECK(!findMastery(dex, {}, a));
+
+        SearchOptions search;
+        search.weights = hand;
+        search.iterations = 64;
+        PracticeOptions o;
+        o.games = 20;
+        o.rounds = 1;
+        o.threads = 1;
+        o.study.turns = 0;
+        const Mastery m = practiceStyle(sim, Playstyle::Stall, {a, b}, {a, b}, search, o);
+        CHECK(m.name == "stall" && m.style == Playstyle::Stall && m.species.empty() && m.games == 20 && m.mine.size() > 6);
+        const std::string path = (folder / "stall.txt").string();
+        saveMastery(path, m);
+        CHECK(loadMastery(path).style == Playstyle::Stall && loadMastery(path).mine.size() == m.mine.size());
+        std::filesystem::remove(path);
+    }
     {   // Practice, saving and loading. The same seed gives the same result.
         SearchOptions search;
         search.weights = hand;

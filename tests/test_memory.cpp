@@ -57,6 +57,28 @@ int main(int argc, char** argv) {
     check(similar.rocksMoved > 0, "somebody has to replace the Stealth Rock user");
     check(memory.recall("Stranger", {"kyurem", "zapdos", "gholdengo", "kingambit", "pecharunt", "ironmoth"}).sets.empty(), "two shared Pokemon mean nothing");
 
+    // In a new battle, Garchomp meets Great Tusk again, where this player once used Stealth Rock.
+    BattleView view(dex);
+    view.setRequest(Json::parse(R"({"side":{"id":"p2","pokemon":[]}})"));
+    for (const char* line : {"|switch|p1a: Chomp|Garchomp, F|100/100", "|switch|p2a: Tusk|Great Tusk|371/371", "|turn|1"}) view.handleLine(line);
+    view.setRecall(recall);
+    State world;
+    world.sides[0].active = world.sides[1].active = 0;
+    world.sides[0].mons[0].species = static_cast<int16_t>(dex.speciesIndex("greattusk"));
+    world.sides[1].mons[0].species = static_cast<int16_t>(dex.speciesIndex("garchomp"));
+    ChoiceList legal;
+    for (int slot = 0; slot < 2; slot++) {
+        world.sides[1].mons[0].moves[slot].id = static_cast<int16_t>(dex.moveIndex(slot ? "earthquake" : "stealthrock"));
+        legal.add(Choice::move(slot));
+    }
+    Rng rng(1);
+    int limited = 0;
+    for (int i = 0; i < 200; i++) limited += view.expected(world, legal, rng).count > 0;
+    check(limited == 0, "earlier choices don't limit what the opponent may do now");
+    view.oldHabits = true;
+    for (int i = 0; i < 200; i++) limited += view.expected(world, legal, rng).count > 0;
+    check(limited > 20, "unless --habits asks for it");
+
     if (!failures) std::printf("memory: all checks passed\n");
     return failures ? 1 : 0;
 }

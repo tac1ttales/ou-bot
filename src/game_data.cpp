@@ -73,13 +73,13 @@ static std::string toJson(const Dex& dex, const BattleRecord& r, const GameInfo&
     out << "],\"more\":[";
     for (size_t i = 0; i < r.traits.more.size(); i++) out << (i ? "," : "") << round3(r.traits.more[i]);
     out << "]}";
-    // Only what the battle showed. An empty item or ability means it was never seen.
+    // Only what the battle showed. The item is the one that it started with. An empty item or ability means it was never seen.
     out << ",\"opponent_seen\":[";
     for (size_t i = 0; i < r.theirs.size(); i++) {
         const SeenMon& mon = r.theirs[i];
         out << (i ? "," : "") << "{\"species\":" << quoted(mon.seen.species) << ",\"came_in\":" << (mon.revealed ? "true" : "false") << ",\"moves\":[";
         for (size_t m = 0; m < mon.seen.moves.size(); m++) out << (m ? "," : "") << quoted(mon.seen.moves[m]);
-        out << "],\"item\":" << quoted(mon.seen.item) << ",\"ability\":" << quoted(mon.seen.ability)
+        out << "],\"first_item\":true,\"item\":" << quoted(mon.seen.item) << ",\"ability\":" << quoted(mon.seen.ability)
             << ",\"tera\":" << quoted(mon.seen.tera == Type::None ? "" : std::string(typeName(mon.seen.tera)))
             << ",\"min_speed\":" << mon.seen.minSpeed << ",\"max_speed\":" << mon.seen.maxSpeed << "}";
     }

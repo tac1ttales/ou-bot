@@ -14,7 +14,20 @@ double longestWait(const BattleView::Timer& timer) {
     return most < kShortest ? 0 : std::min(most, kLongest);   // too short to notice is not worth it
 }
 
+// 100 seconds must be left after a long pause, and a minute of the time for this turn. The clock
+// gets back 10 seconds per turn at most, and less in long battles, so it has to last.
+static constexpr double kShortestPause = 10000, kLongestPause = 30000;
+double longestPause(const BattleView::Timer& timer) {
+    if (!timer.running) return kLongestPause;
+    const double most = 1000 * std::min(timer.total - 100, timer.turn - 60);
+    return most < kShortestPause ? 0 : std::min(most, kLongestPause);
+}
+
 double ClickDelay::next(const BattleView::Timer& timer) {
+    if (rng_.chance(longPercent_)) {
+        const double most = longestPause(timer);
+        if (most > 0) return kShortestPause + rng_.unit() * (most - kShortestPause);
+    }
     if (!rng_.chance(percent_)) return 0;
     // Reaction times of people look like this: mostly near the usual value, now and then much longer.
     // The first line makes a bell curve out of two even random numbers (the Box-Muller method).

@@ -11,8 +11,9 @@
 MoveQuestion MoveNetwork::ask(const Simulator& sim, const HumanModel& people, const State& s, int side, const ChoiceList& choices) {
     MoveQuestion q;
     q.count = choices.count;
-    const std::vector<ChoiceVector> described = describeChoices(sim, s, side, choices);
-    const std::vector<double> usual = people.chances(described, movesOf(s, side, choices), kStrongRating);
+    TeraFacts tera;
+    const std::vector<ChoiceVector> described = describeChoices(sim, s, side, choices, &tera);
+    const std::vector<double> usual = people.chances(described, movesOf(s, side, choices), kStrongRating, &tera);
     ChoiceVector average{};
     for (const ChoiceVector& f : described) for (size_t i = 0; i < f.size(); i++) average[i] += f[i] / static_cast<float>(described.size());
 

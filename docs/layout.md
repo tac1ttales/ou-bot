@@ -11,7 +11,7 @@ Where things go, so that new files end up in the right place.
 ├── src/                the bot's C++ source
 ├── tests/              automated tests
 ├── data/               game data the bot needs, one folder per ruleset
-├── teams/              OU teams, in Showdown's export format
+├── teams/              OU teams, in Showdown's export format (teams/stall: stall teams to learn from)
 ├── scripts/            helpers that export data, make test cases and build replays
 └── docs/
     ├── ideas.md        every idea we tried, and its result

@@ -27,7 +27,8 @@ become one. `--from FOLDER` takes the teams of another folder instead. Stop it w
 
 1. **Exam without practice.** 1,000 battles in our own simulator, with hidden sets. Half are against teams that
    people bring, half against strong teams that the bot built (`rivals`). A team that is too far behind
-   goes home here.
+   goes home here. Both sides think about as long as in real games. That takes most of the time, but with less
+   thinking a stall team looks much weaker than it is.
 2. **Practice.** 6,000 battles against *other* real teams. The two groups never share the same six
    Pokémon, because beating opponents it already knows would prove little.
 3. **Exam with practice.** The same 1,000 battles again. If practice didn't help, it isn't used.

@@ -61,6 +61,7 @@ int main(int argc, char** argv) {
                 if (a.active < 0 || b.active < 0) { note(side, "active", a.active, b.active); continue; }
                 auto base = [&](const Mon& m) { return dex.species(m.species).base; };
                 for (const Mon& y : b.mons) {
+                    if (y.species < 0) continue;   // a smaller team
                     const Mon* x = nullptr;
                     for (const Mon& m : a.mons) if (m.species >= 0 && base(m) == base(y)) x = &m;
                     const std::string who = " of " + dex.species(y.species).id;
@@ -73,16 +74,17 @@ int main(int argc, char** argv) {
                     if (x->status == Status::Sleep && x->resting != y.resting) note(side, "resting" + who, x->resting, y.resting);
                     if (!y.terastallized && (x->types[0] != y.types[0] || x->types[1] != y.types[1])) note(side, "types" + who, int(x->types[0]), int(y.types[0]));
                     if (x->terastallized != y.terastallized) note(side, "tera" + who, x->terastallized, y.terastallized);
+                    if (x->stellarUsed != y.stellarUsed) note(side, "stellarUsed" + who, static_cast<int>(x->stellarUsed), static_cast<int>(y.stellarUsed));
                     if (x->timesHit != y.timesHit) note(side, "timesHit" + who, x->timesHit, y.timesHit);
                     const SeenMon* seen = nullptr;
                     for (const SeenMon& m : view.side(side).mons) if (const int i = dex.speciesIndex(m.seen.species); i >= 0 && dex.species(i).base == base(y)) seen = &m;
                     if (side == 0 || (seen && (!seen->seen.item.empty() || seen->seen.itemGone)))
-                        if (x->item != y.item) note(side, std::string("item ") + itemId(x->item) + "/" + itemId(y.item) + who, int(x->item), int(y.item));
+                        if (x->heldItem() != y.heldItem()) note(side, std::string("item ") + itemId(x->heldItem()) + "/" + itemId(y.heldItem()) + who, int(x->heldItem()), int(y.heldItem()));
                     if (side == 0 || (seen && !seen->seen.ability.empty()))
                         if (x->ability != y.ability) note(side, std::string("ability ") + abilityId(x->ability) + "/" + abilityId(y.ability) + who, int(x->ability), int(y.ability));
                     for (const MoveSlot& m : x->moves)
                         for (const MoveSlot& n : y.moves)
-                            if (m.id >= 0 && m.id == n.id && m.pp != std::max<int>(1, n.pp)) note(side, "pp " + dex.move(m.id).id, m.pp, n.pp);
+                            if (m.id >= 0 && m.id == n.id && std::max<int>(1, m.pp) != std::max<int>(1, n.pp)) note(side, "pp " + dex.move(m.id).id, m.pp, n.pp);
                 }
                 if (!b.mon().alive()) continue;
                 if (a.mon().species < 0 || base(a.mon()) != base(b.mon())) { note(side, "active", a.active, b.active); continue; }
@@ -110,6 +112,9 @@ int main(int argc, char** argv) {
             else if (!lasts(got.weatherTurns, want.weatherTurns)) note(2, "weatherTurns", got.weatherTurns, want.weatherTurns);
             if (got.terrain != want.terrain) note(2, "terrain", int(got.terrain), int(want.terrain));
             else if (!lasts(got.terrainTurns, want.terrainTurns)) note(2, "terrainTurns", got.terrainTurns, want.terrainTurns);
+            if (got.gravity != want.gravity) note(2, "gravity", got.gravity, want.gravity);
+            if (got.magicRoom != want.magicRoom) note(2, "magicRoom", got.magicRoom, want.magicRoom);
+            if (isGrounded(got, 0) != isGrounded(want, 0) && got.sides[0].mon().alive() && want.sides[0].mon().alive()) note(0, "grounded", isGrounded(got, 0), isGrounded(want, 0));
             if (got.trickRoom != want.trickRoom) note(2, "trickRoom", got.trickRoom, want.trickRoom);
             decisions++;
             right += mistakes.empty();

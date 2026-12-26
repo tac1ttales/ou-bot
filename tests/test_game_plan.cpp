@@ -87,6 +87,45 @@ int main(int argc, char** argv) {
     boosted.sides[0].boosts[ATK] = 2;
     CHECK(plan.look(boosted)[0].sweep > plan.look(plain)[0].sweep);
 
+    // Boosts do nothing against Unaware, unless the attacker breaks abilities.
+    {
+        State wall;
+        FullSet sweeper = kingambit, dondozo = makeSet("dondozo", "unaware", "leftovers", "impish", {252, 0, 252, 0, 4, 0}, {"liquidation", "rest", "sleeptalk", "bodypress"});
+        wall.sides[0].mons[0] = buildMon(dex, sweeper);
+        wall.sides[1].mons[0] = buildMon(dex, dondozo);
+        wall.sides[0].active = wall.sides[1].active = 0;
+        auto duel = [&](const State& x) { return GamePlan(dex, x).look(x)[1].activeDuel; };
+        State up = wall;
+        up.sides[0].boosts[ATK] = 6;
+        CHECK(duel(up) == duel(wall) && duel(wall) > 0);
+        State aware = up;
+        aware.sides[1].mons[0].ability = Ability::oblivious;
+        CHECK(duel(aware) < duel(up));
+        State breaker = up;
+        breaker.sides[0].mons[0].ability = Ability::moldbreaker;
+        CHECK(duel(breaker) < duel(up));
+        // It works the other way round too: Dondozo's attacks ignore their defence boosts.
+        State guarded = wall;
+        guarded.sides[0].boosts[DEF] = 6;
+        CHECK(duel(guarded) == duel(wall));
+    }
+
+    // Holding out: a wall that heals can stay in against a weak attacker for a long time.
+    {
+        State wall;
+        wall.sides[0].mons[0] = buildMon(dex, makeSet("blissey", "naturalcure", "heavydutyboots", "calm", {252, 0, 252, 0, 4, 0}, {"softboiled", "seismictoss", "toxic", "calmmind"}));
+        wall.sides[1].mons[0] = buildMon(dex, gholdengo);
+        const auto special = GamePlan(dex, wall).look(wall);
+        CHECK(special[0].holds > 0.8 && special[0].holdsEasily < special[0].holds);
+        State mixed = wall;
+        mixed.sides[1].mons[1] = buildMon(dex, tusk);       // its Close Combat is too much
+        const auto both = GamePlan(dex, mixed).look(mixed);
+        CHECK(both[0].holds > 0.4 && both[0].holds < 0.8);
+        State empty = wall;
+        empty.sides[0].mons[0].moves[0].pp = 0;             // no healing left
+        CHECK(GamePlan(dex, empty).look(empty)[0].holds == 0);
+    }
+
     // Terastallizing during the search is noticed: the same as making a new plan afterwards.
     FullSet flying = kingambit;
     flying.tera = Type::Flying;
@@ -98,6 +137,83 @@ int main(int argc, char** argv) {
     const double after = teraPlan.look(tera)[0].duels;
     CHECK(std::abs(after - before) > 0.01);
     CHECK(std::abs(after - GamePlan(dex, tera).look(tera)[0].duels) < 1e-5);
+
+    // Is a badly hurt Pokemon still worth keeping? Every time the same position gives the same answer.
+    {
+        const FullSet valiant = makeSet("ironvaliant", "quarkdrive", "lifeorb", "jolly", {0, 252, 0, 0, 4, 252}, {"closecombat", "knockoff"});
+        const FullSet moltres = makeSet("moltres", "flamebody", "leftovers", "bold", {248, 0, 252, 0, 8, 0}, {"flamethrower", "roost"});
+        State weak;
+        weak.sides[0].mons[0] = buildMon(dex, kingambit);
+        weak.sides[0].mons[1] = buildMon(dex, valiant);
+        weak.sides[0].mons[2] = buildMon(dex, slowking);
+        weak.sides[0].mons[3] = buildMon(dex, moltres);
+        weak.sides[1].mons[0] = buildMon(dex, tusk);
+        weak.sides[0].active = weak.sides[1].active = 0;
+        const GamePlan weakPlan(dex, weak);
+        auto with = [&](int slot, auto change) {   // our facts when this Pokemon has 10% HP left
+            State x = weak;
+            x.sides[0].mons[slot].hp = static_cast<int16_t>(x.sides[0].mons[slot].maxhp / 10);
+            change(x);
+            return weakPlan.look(x)[0];
+        };
+        auto nothing = [](State&) {};
+        CHECK(weakPlan.look(weak)[0].weak == 0);
+        CHECK(with(1, nothing).weak == 1);
+        // Iron Valiant is faster than Great Tusk and still gets an attack in. Slowking is not, but gets HP back.
+        CHECK(with(1, nothing).weakStrike > 0.3 && with(2, nothing).weakStrike == 0);
+        CHECK(with(1, nothing).weakHeals == 0 && with(2, nothing).weakHeals == 1);
+        CHECK(with(3, nothing).weakHelps == 0 && with(2, nothing).weakHelps == 1);
+        // A slow one with a priority move gets one in too, but not once it is slower without one.
+        CHECK(with(0, nothing).weakStrike > 0);
+        CHECK(with(1, [](State& x) { x.sides[0].mons[1].status = Status::Paralysis; }).weakStrike == 0);
+        // Stealth Rock: Moltres could never come back in, Slowking wears Heavy-Duty Boots.
+        auto rocks = [](State& x) { x.sides[0].stealthRock = true; };
+        CHECK(with(3, nothing).weakStuck == 0 && with(3, rocks).weakStuck == 1 && with(3, rocks).weakHeals == 0);
+        CHECK(with(2, rocks).weakStuck == 0);
+        // Spikes don't touch Pokemon in the air.
+        CHECK(with(3, [](State& x) { x.sides[0].spikes = 3; }).weakStuck == 0 && with(1, [](State& x) { x.sides[0].spikes = 3; }).weakStuck == 1);
+
+        // After something fainted, the best replacement comes in for free.
+        State sacrificed = weak;
+        sacrificed.sides[0].mons[1].hp = 0;
+        CHECK(weakPlan.look(sacrificed)[0].freeEntry == 0);
+        sacrificed.sides[0].active = 1;
+        CHECK(weakPlan.look(sacrificed)[0].freeEntry > 0);
+        // A sweeper that has to switch in takes a hit first.
+        const auto direct = weakPlan.look(weak)[0];
+        CHECK(direct.sweeper < 0 || direct.readySweep <= direct.sweep);
+        CHECK(direct.activeSweep > 0 && direct.setup > 0);          // Kingambit can use Swords Dance now
+        CHECK(weakPlan.look(weak)[1].setup == 0);                   // Great Tusk has nothing to set up with
+        State waiting = weak;
+        waiting.sides[0].active = 1;
+        CHECK(weakPlan.look(waiting)[0].setup == 0);
+
+        // The same from the other side.
+        State other = weak;
+        other.sides[0].mons[1].hp = 20;
+        const auto here = weakPlan.look(other);
+        std::swap(other.sides[0], other.sides[1]);
+        const auto there = GamePlan(dex, other).look(other);
+        CHECK(std::abs(here[0].weakStrike - there[1].weakStrike) < 1e-5 && std::abs(here[0].setup - there[1].setup) < 1e-5);
+        CHECK(std::abs(here[0].readySweep - there[1].readySweep) < 1e-5);
+        for (int k = 0; k < 2; k++) {
+            State fainted = weak;
+            fainted.sides[0].mons[1].hp = 0;
+            fainted.sides[0].active = 1;
+            if (k) std::swap(fainted.sides[0], fainted.sides[1]);
+            CHECK(std::abs(GamePlan(dex, fainted).look(fainted)[k].freeEntry - weakPlan.look(sacrificed)[0].freeEntry) < 1e-5);
+        }
+
+        Weights only;
+        only[Weight::WeakStrike] = 10;
+        CHECK(only.usesPlan() && only.usesSacrifices() && !Weights().usesSacrifices());
+        Weights copy;
+        copy[Weight::PlanDuels] = 5;
+        copy.takeSacrifices(only);
+        CHECK(copy[Weight::WeakStrike] == 10 && copy[Weight::PlanDuels] == 5);
+        only.takeSacrifices(Weights());
+        CHECK(only == Weights());
+    }
 
     // Weights without a plan judge exactly as before.
     Weights weights;

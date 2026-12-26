@@ -36,9 +36,9 @@ struct Stats {
 };
 
 // All versions of a team together, by what a choice is instead of where it is in the list: the six
-// switches, passing, Struggle, and the moves spread over 2 x 20 places. Now and then two moves get
-// the same place, which only makes this a little less precise.
-using SharedArms = std::array<Arm, 48>;
+// switches, passing, Struggle, 20 places for moves, and 36 for moves together with a Tera type. Now and
+// then two of them get the same place, which only makes this a little less precise.
+using SharedArms = std::array<Arm, 64>;
 
 struct Node {
     // Where the statistics of each player are, for each version of that player's team. A player
@@ -72,7 +72,7 @@ public:
                 bold_.back() = std::min(0.5, options.theirBold * (danger >= 1 ? 2.5 : 0.5));
             }
             if (options.judgeFor) judges_.push_back(options.judgeFor(world));
-            else if (weights_.usesPlan() || (options.team && (options.team->ours.usesPlan() || options.team->theirs.usesPlan()))) plans_.emplace_back(sim.dex(), world, options.planPriority);
+            else if (weights_.usesPlan() || (options.team && (options.team->ours.usesPlan() || options.team->theirs.usesPlan()))) plans_.emplace_back(sim.dex(), world, options.planPriority, weights_.usesSacrifices());
         }
         // Mixed once here, so that judging a position takes no longer than before.
         if (options.lateWeights && !options.team)
@@ -307,7 +307,10 @@ private:
         if (c.isSwitch()) return static_cast<uint8_t>(c.slot());
         if (!c.isMove() || c.code == Choice::kStruggle || active < 0) return c.isMove() ? 7 : 6;
         const uint32_t id = static_cast<uint32_t>(side.mons[active].moves[c.slot()].id + 1);
-        return static_cast<uint8_t>(8 + (id * 2654435761u >> 16) % 20 + (c.gimmick() ? 20 : 0));
+        if (!c.gimmick()) return static_cast<uint8_t>(8 + (id * 2654435761u >> 16) % 20);
+        // Steel may save it where Dark does nothing, so versions with another Tera type have nothing to teach.
+        const uint32_t type = static_cast<uint32_t>(side.mons[active].teraType);
+        return static_cast<uint8_t>(28 + ((id * 32 + type) * 2654435761u >> 16) % 36);
     }
 
     struct Before { int active = -1; Item item = Item::None; bool hurt = false; };

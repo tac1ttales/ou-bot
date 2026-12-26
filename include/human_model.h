@@ -36,8 +36,36 @@ enum ChoiceFeature {
 extern const char* const kChoiceFeatureNames[kChoiceFeatures];
 using ChoiceVector = std::array<float, kChoiceFeatures>;
 
+// More about Terastallizing (or Mega Evolving) together with a move. A choice that doesn't do it has only zeros.
+// These are apart from the numbers above because other models, and saved games, depend on that list.
+#define OUBOT_TERA_FEATURES(X) \
+    X(safer)            /* how much less of its HP the other one's best hit takes, negative = more */ \
+    X(stronger)         /* how much more of the target's HP this move takes, negative = less */ \
+    X(stillDies)        /* the best hit knocks it out all the same */ \
+    X(raises)           /* together with a move that raises its own stats */ \
+    X(raisesSafer)      /* the same, when it also gets safer */ \
+    X(otherStatusMove) \
+    X(afterBoosts)      /* its stats were raised before */ \
+    X(healthy)          /* its HP, from 0 to 1 */ \
+    X(lastPokemon)      /* nobody left to save it for */ \
+    X(otherHasUsed)     /* the other player has no Terastallization left */ \
+    X(justCame)         /* this is its first full turn on the field */
+
+enum TeraFeature {
+#define X(name) TF_##name,
+    OUBOT_TERA_FEATURES(X)
+#undef X
+    kTeraFeatures
+};
+extern const char* const kTeraFeatureNames[kTeraFeatures];
+using TeraVector = std::array<float, kTeraFeatures>;
+struct TeraFacts {
+    int species = -1;                   // who could Terastallize, -1 = nobody can now
+    std::vector<TeraVector> choices;    // one for each choice, in the same order
+};
+
 // Describes every choice in the list, for the player on that side.
-std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, int side, const ChoiceList& choices);
+std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, int side, const ChoiceList& choices, TeraFacts* tera = nullptr);
 
 // The move of every choice: index into Dex, -1 for anything else.
 std::vector<int> movesOf(const State& s, int side, const ChoiceList& choices);
@@ -62,11 +90,15 @@ public:
     // The chance of each choice, in the same order. They add up to 1.
     std::vector<double> chances(const Simulator& sim, const State& s, int side, const ChoiceList& choices, int rating) const;
     // moves: the move of each choice (index into Dex), -1 for a switch.
-    std::vector<double> chances(const std::vector<ChoiceVector>& described, const std::vector<int>& moves, int rating) const;
+    std::vector<double> chances(const std::vector<ChoiceVector>& described, const std::vector<int>& moves, int rating, const TeraFacts* tera = nullptr) const;
 
     static double ratingFactor(int rating);         // 0 for typical, 1 for 300 points more
 
     std::array<double, kChoiceFeatures> weights{}, ratingWeights{};
     // Some moves are more popular than their numbers explain. {weight, rating weight} by move.
     std::vector<std::array<double, 2>> moveWeights;
+    // What the numbers of TeraFacts are worth, and how much rather than others each Pokemon Terastallizes: people
+    // save it for Garganacl, and hardly ever use it on Great Tusk. {weight, rating weight}, the second list by species.
+    std::array<std::array<double, 2>, kTeraFeatures> teraWeights{};
+    std::vector<std::array<double, 2>> teraSpecies;
 };

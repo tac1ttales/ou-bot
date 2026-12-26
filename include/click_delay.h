@@ -5,15 +5,18 @@
 
 class ClickDelay {
 public:
-    // percent: how many of 100 choices wait; 0 = never
-    ClickDelay(int percent, uint64_t seed) : percent_(percent), rng_(seed) {}
-    // Milliseconds to wait before sending this choice, often 0. Never more than longestWait.
+    // percent: how many of 100 choices wait a moment, longPercent: how many get a long pause; 0 = never
+    ClickDelay(int percent, uint64_t seed, int longPercent = 0) : percent_(percent), longPercent_(longPercent), rng_(seed) {}
+    // Milliseconds to wait before sending this choice, often 0. Never more than longestPause for a
+    // long pause, and never more than longestWait for the others.
     double next(const BattleView::Timer& timer);
 
 private:
-    int percent_;
+    int percent_, longPercent_;
     Rng rng_;
 };
 
 // The longest wait that the battle clock allows, in milliseconds. 0 when time gets short.
 double longestWait(const BattleView::Timer& timer);
+// The same for a long pause, which needs a clock that is nearly full.
+double longestPause(const BattleView::Timer& timer);

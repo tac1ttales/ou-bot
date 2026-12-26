@@ -19,7 +19,7 @@ const {execFile} = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const run = require('util').promisify(execFile);
-const {toId, readLog, completeTeam} = require('./replay_teams.js');
+const {toId, readLog, completeTeam, teamChecker} = require('./replay_teams.js');
 
 if (!process.argv[2]) throw new Error('usage: node scripts/update_tournaments.js <pokemon-showdown folder> [format]');
 const {Dex, Teams, TeamValidator} = require(path.resolve(process.argv[2], 'dist', 'sim'));
@@ -78,13 +78,7 @@ const fromExport = team => team.map(s => ({
     species: toId(s.species || s.name), label: '', source: 'tournament', moves: s.moves.map(m => [toId(m)]), abilities: [toId(s.ability)], items: [toId(s.item)],
     natures: [toId(s.nature || 'serious')], evs: [spread(s.evs, 0)], ivs: spread(s.ivs, 31), tera: s.teraType ? [s.teraType] : [], guessed: [],
 }));
-const toShowdown = team => team.map(s => ({
-    name: '', species: dex.species.get(s.species).name, moves: s.moves.map(m => m[0]), ability: s.abilities[0], item: s.items[0], nature: s.natures[0], gender: '',
-    evs: Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, s.evs[0][i]])),
-    ivs: Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, s.ivs[i]])),
-    teraType: s.tera[0], level: dex.formats.getRuleTable(dex.formats.get(format)).adjustLevel || 100,
-}));
-const problemsOf = team => validator.validateTeam(toShowdown(team));
+const problemsOf = teamChecker(dex, validator, format);
 
 const isTournament = id => id.startsWith('smogtours-');   // played on Smogon's tournament server
 
@@ -179,8 +173,11 @@ async function main() {
 
     const table = Object.fromEntries(Object.entries(usage).sort((a, b) => b[1].teams - a[1].teams));
     const lines = list => '[\n' + list.map(x => JSON.stringify(x)).join(',\n') + '\n]';
-    fs.writeFileSync(path.join(metaDir, 'tournament.json'),
+    // First a new file, then its real name, so that a bot that starts right now never reads half of it.
+    const file = path.join(metaDir, 'tournament.json');
+    fs.writeFileSync(file + '.new',
         `{"updated":"${day}","days":${days},"battles":${battles.length},"sides":${entries.size},\n"usage":${JSON.stringify(table)},\n"teams":${lines(teams)}}\n`);
+    fs.renameSync(file + '.new', file);
     const since = new Date(1000 * Math.min(...battles.map(b => b.uploadtime))).toISOString().slice(0, 10);
     const tour = battles.filter(b => isTournament(b.id)).length;
     console.log(`${format}: ${tour} tournament battles and ${battles.length - tour} high ladder battles, the newest of ${found.size} by ${players.size} players since ${since}`);

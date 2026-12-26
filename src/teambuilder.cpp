@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -153,7 +154,7 @@ TeamBuilder::Traits TeamBuilder::describe(const Candidate& c) const {
     const SpeciesData& species = dex.species(dex.speciesIndex(c.set.species));
     Traits t;
     t.base = species.base;
-    if (const PokemonStats* p = meta_.find(c.usageId)) { t.weight = p->weight; t.popularity = std::max(p->usage, p->tournament); }
+    if (const PokemonStats* p = meta_.find(c.usageId)) { t.weight = p->weight; t.popularity = std::max(p->now, p->tournament); }
     t.sturdy = isSturdy(c.set);
     t.role = roleOf(dex, c.set);
     const Weather weather = weatherBroughtBy(dex, c.set);
@@ -484,14 +485,41 @@ std::vector<FullSet> TeamBuilder::sets(const BuiltTeam& team) const {
 
 // The real teams, mixed the way people bring playstyles. We know fewer rain and snow teams than
 // we should meet, so those come around more often.
+// Whole days from one date to another, both like "2026-12-24"
+static double daysBetween(const std::string& from, const std::string& to) {
+    auto dayNumber = [](const std::string& date) {
+        int year = 0, month = 1, day = 1;
+        std::sscanf(date.c_str(), "%d-%d-%d", &year, &month, &day);
+        return std::chrono::sys_days(std::chrono::year(year) / month / day).time_since_epoch().count();
+    };
+    return static_cast<double>(dayNumber(to) - dayNumber(from));
+}
+
+constexpr double kTeamHalfLife = 14;    // days
+
 void TeamBuilder::prepareOpponents() {
     std::array<std::vector<Opponent>, kPlaystyles> byStyle;
     std::vector<Opponent> all;
-    for (const auto* list : {&meta_.sampleTeams(), &meta_.tournamentTeams()})
-        for (const SampleTeam& t : *list) all.push_back({&t, static_cast<int>(playstyleOf(sim_.dex(), t.pokemon))});
-    // Shuffled, so that the short early rounds also meet a fair mix. Always the same order.
-    Rng order(1);
-    for (size_t i = all.size(); i > 1; i--) std::swap(all[i - 1], all[order.below(static_cast<int>(i))]);
+    std::string today;      // the day of the newest team
+    for (const auto* list : {&meta_.sampleTeams(), &meta_.recentTeams(), &meta_.tournamentTeams()})
+        for (const SampleTeam& t : *list) {
+            all.push_back({&t, static_cast<int>(playstyleOf(sim_.dex(), t.pokemon))});
+            today = std::max(today, t.date);
+        }
+    // Shuffled, so that the short early rounds also meet a fair mix. Always the same order. New teams tend
+    // to come first: this is a draw where a team from two weeks ago has half as many tickets as one from
+    // today. Smogon keeps its sample teams up to date, so those and others without a date count as new.
+    Rng draw(1);
+    std::vector<std::pair<double, size_t>> order;
+    for (size_t i = 0; i < all.size(); i++) {
+        const std::string& date = all[i].team->date;
+        const double tickets = date.empty() ? 1 : std::pow(0.5, daysBetween(date, today) / kTeamHalfLife);
+        order.push_back({std::log(draw.unit() + 1e-12) / tickets, i});
+    }
+    std::sort(order.rbegin(), order.rend());
+    std::vector<Opponent> drawn;
+    for (const auto& [ticket, i] : order) drawn.push_back(all[i]);
+    all = std::move(drawn);
     if (!meta_.styles().known()) { opponents_ = all; return; }
 
     for (const Opponent& o : all) byStyle[o.style].push_back(o);

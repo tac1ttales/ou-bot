@@ -33,6 +33,9 @@ team it has practiced, it adds extra points:
 | `ours stealth_rock 4.1` | Stealth Rock on our side hurts this team less than others |
 | `theirs burned -6.0` | a burn on their side is worth more to us than usual |
 
+A file can also hold what was learned about a whole playstyle, such as [stall](stall.md). It starts with
+`style stall` instead of `team`, and helps every team of that style that has no file of its own.
+
 The extra points come on top of the general weights, the long-term plan's included. When those improve,
 the two still fit together. A neural network that judges positions replaces both ([design.md](design.md)).
 

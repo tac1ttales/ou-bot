@@ -55,6 +55,7 @@ inline State readState(const Dex& dex, const Json& j, const Json& sets, std::set
             for (size_t k = 0; k < 2; k++) mon.types[k] = typeAt(m["types"], k);
             for (size_t k = 0; k < 5; k++) mon.stats[k] = static_cast<int16_t>(m["stats"][k].asInt());
             mon.terastallized = m["terastallized"].asBool();
+            for (const Json& type : m["stellarUsed"].items()) mon.stellarUsed |= 1u << static_cast<int>(typeFromName(type.asString()));
             mon.status = statusFromId(m["status"].asString());
             mon.statusTurns = static_cast<uint8_t>(m["statusTurns"].asInt());
             mon.resting = m["resting"].asBool();
@@ -75,7 +76,7 @@ inline State readState(const Dex& dex, const Json& j, const Json& sets, std::set
 #define READ(field) out.field = static_cast<decltype(out.field)>(num(#field))
         READ(confusionTurns); READ(tauntTurns); READ(encoreTurns); READ(disableTurns); READ(yawnTurns); READ(lockedTurns); READ(trapTurns); READ(perishTurns);
         READ(healBlockTurns); READ(throatChopTurns); READ(magnetRiseTurns); READ(syrupTurns); READ(encoreMove); READ(disabledMove); READ(lastMove); READ(choiceLock);
-        READ(paradoxStat); READ(protectStreak); READ(turnsActive); READ(actions); READ(fallen); READ(stealthRock); READ(spikes); READ(toxicSpikes); READ(stickyWeb);
+        READ(paradoxStat); READ(protectStreak); READ(turnsActive); READ(actions); READ(fallen); READ(sameMoves); READ(stealthRock); READ(spikes); READ(toxicSpikes); READ(stickyWeb);
         READ(reflect); READ(lightScreen); READ(auroraVeil); READ(tailwind); READ(safeguard); READ(mist); READ(futureTurns); READ(futureSource); READ(wishTurns); READ(wishHp);
 #undef READ
         out.lastMoveFailed = in["lastMoveFailed"].asBool();
@@ -87,6 +88,9 @@ inline State readState(const Dex& dex, const Json& j, const Json& sets, std::set
     s.weatherTurns = static_cast<uint8_t>(j["weatherTurns"].asInt());
     s.terrainTurns = static_cast<uint8_t>(j["terrainTurns"].asInt());
     s.trickRoom = static_cast<uint8_t>(j["trickRoom"].asInt());
+    s.gravity = static_cast<uint8_t>(j["gravity"].asInt());
+    s.magicRoom = static_cast<uint8_t>(j["magicRoom"].asInt());
     for (const Json& x : j["otherField"].items()) unknown.insert(x.asString());
+    settleItems(s);
     return s;
 }

@@ -146,4 +146,15 @@ function completeTeam(pokemon, sets, stats, dex, oneOfEachItem) {
     return out;
 }
 
-module.exports = {toId, readLog, complete, completeTeam};
+// Gives a function that says what is illegal about a completed team, or null when all is well.
+function teamChecker(dex, validator, format) {
+    const names = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+    const byName = values => Object.fromEntries(names.map((name, i) => [name, values[i]]));
+    const level = dex.formats.getRuleTable(dex.formats.get(format)).adjustLevel || 100;
+    return team => validator.validateTeam(team.map(s => ({
+        name: '', species: dex.species.get(s.species).name, moves: s.moves.map(m => m[0]), ability: s.abilities[0], item: s.items[0], nature: s.natures[0], gender: '',
+        evs: byName(s.evs[0]), ivs: byName(s.ivs), teraType: s.tera[0], level,
+    })));
+}
+
+module.exports = {toId, readLog, complete, completeTeam, teamChecker};

@@ -104,6 +104,18 @@ int main(int argc, char** argv) {
         for (Choice c : sim.legalChoices(s, 0)) if (c.isMove()) { moves++; CHECK(c == Choice::move(3)); }
         CHECK(moves == 1);
     }
+    {   // Tera Stellar strengthens each type once, and a miss or a status move doesn't use it up.
+        State s = makeState(dex, {tusk}, {gambit});
+        sim.step(s, Choice::switchTo(0), Choice::switchTo(0), rng);
+        Mon& mon = s.sides[0].mon();
+        mon.teraType = Type::Stellar;
+        const MoveData &ice = dex.move(dex.moveIndex("icespinner")), &ground = dex.move(dex.moveIndex("headlongrush"));
+        CHECK(calcDamage(dex, s, 0, ground).stab == 6144 && calcDamage(dex, s, 0, ice).stab == 4096);
+        sim.step(s, Choice::move(2, true), Choice::move(2), rng);                        // Stealth Rock
+        CHECK(mon.stellarUsed == 0 && calcDamage(dex, s, 0, ground).stab == 8192 && calcDamage(dex, s, 0, ice).stab == 4915);
+        sim.step(s, Choice::move(3), Choice::move(2), rng);
+        CHECK(calcDamage(dex, s, 0, ice).stab == 4096 && calcDamage(dex, s, 0, ground).stab == 8192);
+    }
     {   // The search must find an obvious knockout.
         State s = makeState(dex, {pult, tusk}, {gambit, moltres});
         sim.step(s, Choice::switchTo(1), Choice::switchTo(0), rng);

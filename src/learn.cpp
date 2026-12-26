@@ -24,18 +24,25 @@ struct Decision {
     std::vector<int> moves;      // see movesOf
     int picked = 0;
     int rating = 0;
+    TeraFacts tera = {};
 };
 
-struct Accuracy { double surprise = 0; double right = 0; int count = 0; };
+struct Accuracy { double surprise = 0; double right = 0; int count = 0; double teraSurprise = 0; int teraCount = 0; };   // tera: only "does it Terastallize now?"
 
 Accuracy examine(const HumanModel& model, const std::vector<Decision>& decisions) {
     Accuracy score;
     for (const Decision& d : decisions) {
-        const auto chances = model.chances(d.options, d.moves, d.rating);
+        const auto chances = model.chances(d.options, d.moves, d.rating, &d.tera);
         score.surprise -= std::log(std::max(1e-9, chances[static_cast<size_t>(d.picked)]));
         score.right += std::max_element(chances.begin(), chances.end()) - chances.begin() == d.picked;
         score.count++;
+        if (d.tera.species < 0) continue;
+        double now = 0;
+        for (size_t c = 0; c < chances.size(); c++) if (d.options[c][CF_tera] > 0) now += chances[c];
+        score.teraSurprise -= std::log(std::max(1e-9, d.options[static_cast<size_t>(d.picked)][CF_tera] > 0 ? now : 1 - now));
+        score.teraCount++;
     }
+    score.teraSurprise /= std::max(1, score.teraCount);
     score.surprise /= std::max(1, score.count);
     score.right /= std::max(1, score.count);
     return score;
@@ -44,14 +51,18 @@ Accuracy examine(const HumanModel& model, const std::vector<Decision>& decisions
 // Adam: gradient descent that picks a fitting step size for every weight by itself.
 HumanModel fit(const std::vector<Decision>& decisions, int rounds, uint64_t seed) {
     HumanModel model;
-    int moves = 0;
-    for (const Decision& d : decisions) for (int m : d.moves) moves = std::max(moves, m + 1);
+    int moves = 0, species = 0;
+    for (const Decision& d : decisions) { species = std::max(species, d.tera.species + 1); for (int m : d.moves) moves = std::max(moves, m + 1); }
     model.moveWeights.resize(static_cast<size_t>(moves));
-    const size_t N = 2 * static_cast<size_t>(kChoiceFeatures + moves);        // first everything's weight, then its rating weight
+    model.teraSpecies.resize(static_cast<size_t>(species));
+    const size_t teraAt = static_cast<size_t>(kChoiceFeatures + moves), usersAt = teraAt + kTeraFeatures;
+    const size_t N = 2 * (usersAt + static_cast<size_t>(species));        // first everything's weight, then its rating weight
     constexpr size_t kBatch = 256;
     std::vector<double> mean(N), spread(N), slope(N);
     auto weight = [&](size_t k) -> double& {
         const size_t part = k / (N / 2), i = k % (N / 2);
+        if (i >= usersAt) return model.teraSpecies[i - usersAt][part];
+        if (i >= teraAt) return model.teraWeights[i - teraAt][part];
         if (i >= kChoiceFeatures) return model.moveWeights[i - kChoiceFeatures][part];
         return part ? model.ratingWeights[i] : model.weights[i];
     };
@@ -67,7 +78,7 @@ HumanModel fit(const std::vector<Decision>& decisions, int rounds, uint64_t seed
             const size_t end = std::min(order.size(), start + kBatch);
             for (size_t i = start; i < end; i++) {
                 const Decision& d = decisions[order[i]];
-                const auto chances = model.chances(d.options, d.moves, d.rating);
+                const auto chances = model.chances(d.options, d.moves, d.rating, &d.tera);
                 const double factor = HumanModel::ratingFactor(d.rating);
                 // Raise the score of what was picked, lower the others by how likely we thought them.
                 for (size_t c = 0; c < d.options.size(); c++) {
@@ -79,6 +90,11 @@ HumanModel fit(const std::vector<Decision>& decisions, int rounds, uint64_t seed
                     if (d.moves[c] >= 0) {
                         slope[static_cast<size_t>(kChoiceFeatures + d.moves[c])] += error;
                         slope[N / 2 + static_cast<size_t>(kChoiceFeatures + d.moves[c])] += error * factor;
+                    }
+                    if (d.tera.species >= 0 && d.options[c][CF_tera] > 0) {
+                        auto add = [&](size_t k, double x) { slope[k] += error * x; slope[N / 2 + k] += error * x * factor; };
+                        for (size_t k = 0; k < kTeraFeatures; k++) add(teraAt + k, d.tera.choices[c][k]);
+                        add(usersAt + static_cast<size_t>(d.tera.species), 1);
                     }
                 }
             }
@@ -301,7 +317,10 @@ int learnFromReplays(const Simulator& sim, const SetPredictor& sets, const Learn
                     if (choices.count < 2) continue;
                     // Tournament players have no rating here, but they are strong.
                     const int rating = replay.ratings[side] ? replay.ratings[side] : replay.id.rfind("smogtours-", 0) == 0 ? 1900 : HumanModel::kTypicalRating;
-                    found[i].push_back({describeChoices(sim, t.state, side, choices), movesOf(t.state, side, choices), static_cast<int>(at - choices.begin()), rating});
+                    TeraFacts tera;
+                    std::vector<ChoiceVector> described = describeChoices(sim, t.state, side, choices, &tera);
+                    if (tera.species < 0) tera.choices.clear();
+                    found[i].push_back({std::move(described), movesOf(t.state, side, choices), static_cast<int>(at - choices.begin()), rating, std::move(tera)});
                     replies[i].push_back({ReplyModel::describe(sim, t.state, side, choices, {&replay.plays[side], &replay.plays[1 - side], t.turn}, rating), found[i].back().picked, i, side, toId(replay.players[side])});
                 }
             }
@@ -323,6 +342,7 @@ int learnFromReplays(const Simulator& sim, const SetPredictor& sets, const Learn
     const HumanModel model = fit(lessons, options.rounds, options.seed);
     const Accuracy before = examine(HumanModel(), exam), after = examine(model, exam);
     std::printf("exam: the likeliest choice was right %.1f%% of the time. Average surprise %.3f, or %.3f when every choice is equally likely\n", 100 * after.right, after.surprise, before.surprise);
+    std::printf("  \"do they Terastallize now?\": surprise %.4f over %d choices\n", after.teraSurprise, after.teraCount);
     for (int low : {1000, 1200, 1400, 1600, 1800}) {
         std::vector<Decision> band;
         for (const Decision& d : exam) if (d.rating >= low && (d.rating < low + 200 || low == 1800)) band.push_back(d);
@@ -341,7 +361,7 @@ int learnFromReplays(const Simulator& sim, const SetPredictor& sets, const Learn
             old.load(sim.dex(), modelFile);
             const Accuracy previous = examine(old, exam);
             keep = after.surprise < previous.surprise;
-            std::printf("the saved model has surprise %.3f on the same exam, so the %s one stays\n", previous.surprise, keep ? "new" : "saved");
+            std::printf("the saved model has surprise %.3f (Terastallizing %.4f) on the same exam, so the %s one stays\n", previous.surprise, previous.teraSurprise, keep ? "new" : "saved");
         } catch (const std::runtime_error& e) { std::printf("%s\n", e.what()); }   // from an older version of the code
     }
     if (keep) model.save(sim.dex(), modelFile, "learned from " + source + ", " + std::to_string(lessons.size()) + " choices");

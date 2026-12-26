@@ -49,6 +49,13 @@ static FullSet settle(const Dex& dex, const std::string& species, const Json& j,
     return s;
 }
 
+// One entry of tournament.json or recent.json
+static SampleTeam readTeam(const Dex& dex, const Json& t) {
+    SampleTeam team{t["event"].asString(), t["player"].asString(), t["exact"].asBool(), {}, t["date"].asString()};
+    for (const Json& p : t["pokemon"].items()) team.pokemon.push_back(settle(dex, p["species"].asString(), p, noStats));
+    return team;
+}
+
 Meta::Meta(const Dex& dex, const std::string& dir) {
     const Json latest = Json::parseFile(dir + "/latest.json");
     month_ = latest["month"].asString();
@@ -74,6 +81,7 @@ Meta::Meta(const Dex& dex, const std::string& dir) {
     for (const auto& [month, table] : usage.fields()) history_.push_back(readShares(table));
 
     styles_ = loadStyles(dir + "/playstyles.json");
+    loadRecent(dex, dir + "/recent.json");
     loadTournaments(dex, dir + "/tournament.json");
     const Json sets = Json::parseFile(dir + "/sets.json");
     for (const auto& [id, list] : sets.fields())
@@ -81,7 +89,7 @@ Meta::Meta(const Dex& dex, const std::string& dir) {
 
     const Json teams = Json::parseFile(dir + "/teams.json");
     for (const Json& t : teams.items()) {
-        SampleTeam team{t["name"].asString(), t["author"].asString(), true, {}};
+        SampleTeam team{t["name"].asString(), t["author"].asString(), true, {}, ""};
         for (const Json& p : t["pokemon"].items()) team.pokemon.push_back(settle(dex, p["species"].asString(), p, noStats));
         sampleTeams_.push_back(std::move(team));
     }
@@ -128,25 +136,53 @@ int Meta::candidateFor(const Dex& dex, const FullSet& set, const std::string& so
     return addSet(std::move(c));
 }
 
+// Last month's statistics are always about a metagame that is over. The battles of the last days are
+// fewer but fresh. Until there are many of them, the monthly numbers still have a say.
+constexpr double kDoubt = 100;    // so many recent teams weigh as much as the whole last month
+
+void Meta::loadRecent(const Dex& dex, const std::string& path) {
+    for (PokemonStats& p : ranking_) p.now = p.usage;
+    if (!std::filesystem::exists(path)) return;
+    const Json json = Json::parseFile(path);
+    // "2026-12-24" is newer than the statistics of "2026-11". Old recent battles know less than new statistics.
+    const std::string until = json["to"].asString();
+    if (until.substr(0, 7) < month_) return;
+    recentUntil_ = until;
+    recentSides_ = json["sides"].asInt();
+    const double teams = json["weight"].asNumber();
+
+    // Team preview shows "Golisopod", with or without its Mega Stone. The monthly statistics
+    // count the two apart, so they tell how to split what we saw.
+    auto shownAs = [&](const std::string& id) {
+        const int index = dex.speciesIndex(id);
+        return index >= 0 && dex.species(index).isMega ? dex.species(index).megaFrom : id;
+    };
+    Shares together;
+    for (const PokemonStats& p : ranking_) together[shownAs(p.id)] += p.usage;
+    for (PokemonStats& p : ranking_) {
+        const std::string shown = shownAs(p.id);
+        const double part = together[shown] > 0 ? p.usage / together[shown] : 1;
+        const double seen = json["usage"][shown].asNumber() * part;
+        p.now = (seen * teams + p.usage * kDoubt) / (teams + kDoubt);
+    }
+    for (const Json& t : json["teams"].items()) recentTeams_.push_back(readTeam(dex, t));
+}
+
 // Tournament battles are few but well played, ladder battles are many but mixed.
 // Each source gets half the say, once there are enough tournament teams to trust.
 void Meta::loadTournaments(const Dex& dex, const std::string& path) {
-    for (PokemonStats& p : ranking_) p.weight = p.usage;
+    for (PokemonStats& p : ranking_) p.weight = p.now;
     if (!std::filesystem::exists(path)) return;
     const Json json = Json::parseFile(path);
     tournamentSides_ = json["sides"].asInt();
     for (PokemonStats& p : ranking_) {
         p.tournament = tournamentSides_ ? json["usage"][p.id]["teams"].asNumber() / tournamentSides_ : 0;
-        if (tournamentSides_ >= 100) p.weight = (p.usage + p.tournament) / 2;
+        if (tournamentSides_ >= 100) p.weight = (p.now + p.tournament) / 2;
     }
     for (const Json& t : json["teams"].items()) {
-        SampleTeam team{t["event"].asString(), t["player"].asString(), t["exact"].asBool(), {}};
-        for (const Json& p : t["pokemon"].items()) {
-            team.pokemon.push_back(settle(dex, p["species"].asString(), p, noStats));
-            // Only sets that players published whole are good enough to copy.
-            if (team.exact) addCandidate(dex, p["species"].asString(), p);
-        }
-        tournamentTeams_.push_back(std::move(team));
+        tournamentTeams_.push_back(readTeam(dex, t));
+        // Only sets that players published whole are good enough to copy.
+        if (tournamentTeams_.back().exact) for (const Json& p : t["pokemon"].items()) addCandidate(dex, p["species"].asString(), p);
     }
 }
 

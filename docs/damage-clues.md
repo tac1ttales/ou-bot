@@ -9,7 +9,7 @@ calculator open next to the battle. The bot now does the same after every hit.
 1. **A photo.** When an attack lands, `BattleView::noteDamage` keeps the position just before it: HP, boosts,
    weather, screens, Terastallization, and our own exact stats. Together with the damage, that is one
    `DamageClue`.
-2. **Many guesses.** Before each decision, `BattleView::studyDamage` draws 200 to 1,000 complete sets for every
+2. **Many guesses.** Before each decision, `BattleView::studyClues` draws 200 to 1,000 complete sets for every
    opposing Pokémon with clues. They come from the same place as before: ladder statistics and written sets.
 3. **The question.** Each guess is put into each photo. The damage formula gives the 16 amounts of
    damage that are possible, because every attack has a random roll from 85% to 100%. How many of the 16 match
@@ -54,5 +54,7 @@ damage to the set, which is the part that helps here.
 
 `--damage yes|no`, and `--vs-damage` for the opponent in the arena. The move advisor uses it too.
 It takes about 7 milliseconds per decision, which comes out of the thinking time.
+
+The same idea for everything else that a move does: [surprises.md](surprises.md).
 
 Results: [experiment](experiments/2026-12-24-damage-clues.md).

@@ -89,7 +89,9 @@ MasterTeams::MasterTeams(const Dex& dex, const Meta& meta, std::string folder) :
             if (!(words >> m.name >> won >> m.score.won >> won >> m.score.games >> won >> m.field)) throw std::runtime_error("cannot read this line in " + folder_ + "/masters.txt: " + line);
             std::string note;
             m.losing = (words >> note) && note == "losing";
-            m.team = loadTeam(folder_ + "/teams/" + m.name + ".txt");
+            const std::string file = folder_ + "/teams/" + m.name + ".txt";
+            if (!fs::exists(file)) continue;      // scripts/drop_banned.js took it out of play
+            m.team = loadTeam(file);
             const std::string practice = folder_ + "/practice/" + m.name + ".txt";
             if (fs::exists(practice)) m.practice = loadMastery(practice);
             // Somebody changed the team by hand, so the old practice and score say little.
@@ -195,6 +197,7 @@ void MasterTeams::update(const Simulator& sim, const std::vector<std::pair<std::
     };
     SearchOptions exam = search;
     exam.iterations = o.examSteps;
+    exam.guideWeight = exam.guide ? o.examGuide : 0;
     // Two different sets of battles: the first chooses, the second gives the score. The best of
     // several tries was partly lucky, and only new battles show how good it really is.
     const uint64_t choosing = o.practice.seed * 2 + 1, scoring = o.practice.seed * 2 + 2;

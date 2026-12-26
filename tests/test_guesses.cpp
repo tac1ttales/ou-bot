@@ -1,4 +1,5 @@
 // Checks that a guessed set never contradicts what we saw, even for unusual or unknown Pokemon.
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 
@@ -53,6 +54,37 @@ int main(int argc, char** argv) {
     check(guess.moves.size() == 4, "an unknown Pokemon still gets four moves");
     check(!guess.ability.empty(), "an unknown Pokemon still gets its ability");
 
+    // Tera types: what people use in battles joins the statistics, and counts more the more often we saw it.
+    ChoiceShares types{{"steel", 0.5}, {"dark", 0.25}};
+    mixTeraTypes(types, {});
+    check(types.at("steel") == 0.5, "no battles, no change");
+    mixTeraTypes(types, {{"fire", 60}});
+    check(std::abs(types.at("fire") - 0.5) < 1e-9 && std::abs(types.at("steel") - 1.0 / 3) < 1e-9, "60 teams weigh as much as the statistics");
+
+    // A ladder game was lost to this: Primarina's Moonblast against Zamazenta, which became Steel.
+    {
+        const Simulator sim(dex);
+        HumanModel people;
+        people.load(dex, "data/human/gen9ou/human_model.txt");
+        auto chanceOfTera = [&](const char* species, const char* ability, const char* move, Type tera) {
+            FullSet foe, primarina;
+            foe.species = species; foe.ability = ability; foe.item = "leftovers"; foe.moves = {move}; foe.tera = tera; foe.evs = {252, 0, 0, 0, 4, 252};
+            primarina.species = "primarina"; primarina.ability = "torrent"; primarina.item = "assaultvest"; primarina.moves = {"moonblast", "surf"}; primarina.nature = "modest"; primarina.evs = {252, 0, 0, 208, 48, 0};
+            State s;
+            s.sides[0].mons[0] = buildMon(dex, foe);
+            s.sides[1].mons[0] = buildMon(dex, primarina);
+            s.sides[0].active = s.sides[1].active = 0;
+            const ChoiceList choices = sim.legalChoices(s, 0);
+            const auto chances = people.chances(sim, s, 0, choices, 1650);
+            double sum = 0;
+            for (int i = 0; i < choices.count; i++) if (choices.list[i].gimmick()) sum += chances[static_cast<size_t>(i)];
+            return sum;
+        };
+        const double steel = chanceOfTera("zamazenta", "dauntlessshield", "irondefense", Type::Steel);
+        check(steel > 0.2, "expects Zamazenta to become Steel when that saves it from Moonblast");
+        check(steel > 3 * chanceOfTera("zamazenta", "dauntlessshield", "irondefense", Type::Fighting), "a type that doesn't help is much less likely");
+    }
+
     // Both cost a ladder game: Fire Punch into a Flash Fire that had just been shown, and a revived
     // Kyurem that an older version still counted as fainted.
     BattleView view(dex);
@@ -68,6 +100,30 @@ int main(int argc, char** argv) {
     check(!view.side(0).mons[1].fainted, "Revival Blessing brings a Pokemon back");
     const State world = view.sampleWatched(predictor, rng, [&](int side, size_t i) { return view.side(side).mons[i].seen; });
     check(world.sides[0].active >= 0 && world.sides[0].mon().hp * 2 >= world.sides[0].mon().maxhp - 1, "the search sees the revived Pokemon with half its HP");
+
+    // From a ladder game: Landorus used Earthquake 16 times, which is all it has, and the bot still feared it.
+    BattleView empty(dex);
+    empty.setRequest(Json::parse(R"({"side":{"id":"p2","pokemon":[]}})"));
+    for (const char* line : {"|poke|p1|Landorus-Therian|", "|poke|p2|Zapdos|", "|start", "|switch|p2a: Zapdos|Zapdos|100/100",
+                             "|switch|p1a: Landorus|Landorus-Therian|100/100"}) empty.handleLine(line);
+    const auto usesLeft = [&] {
+        const State now = empty.sampleWatched(predictor, rng, [&](int side, size_t i) { return empty.side(side).mons[i].seen; });
+        for (const MoveSlot& slot : now.sides[0].mon().moves) if (slot.id >= 0 && dex.move(slot.id).id == "earthquake") return static_cast<int>(slot.pp);
+        return -1;
+    };
+    for (int i = 0; i < 15; i++) empty.handleLine("|move|p1a: Landorus|Earthquake|p2a: Zapdos");
+    check(usesLeft() == 1, "a move used 15 of 16 times can be used once more");
+    empty.handleLine("|move|p1a: Landorus|Earthquake|p2a: Zapdos");
+    check(usesLeft() == 0, "a move used 16 of 16 times is empty");
+    empty.handleLine("|move|p1a: Landorus|Earthquake|p2a: Zapdos");
+    check(usesLeft() == 1, "a move used more often than we thought possible may still work");
+    // Sticky Barb jumps to whoever touches its holder without holding an item.
+    BattleView barb(dex);
+    for (const char* line : {"|poke|p1|Clefable|", "|poke|p2|Kingambit|", "|start", "|switch|p1a: Clefable|Clefable|100/100", "|switch|p2a: Kingambit|Kingambit|100/100",
+                             "|turn|1", "|-enditem|p2a: Kingambit|Leftovers|[from] move: Knock Off|[of] p1a: Clefable"}) barb.handleLine(line);
+    check(barb.side(1).mons[0].seen.itemGone, "Knock Off takes the item");
+    barb.handleLine("|-damage|p2a: Kingambit|88/100|[from] item: Sticky Barb");
+    check(!barb.side(1).mons[0].seen.itemGone && barb.side(1).mons[0].seen.item == "stickybarb", "a Pokemon without an item can get a Sticky Barb");
 
     if (!failures) std::puts("All guess tests passed.");
     return failures != 0;

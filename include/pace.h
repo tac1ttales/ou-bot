@@ -13,6 +13,9 @@
 // of the others may run too, so all of them have to hurry when one is short of time.
 class SharedClock {
 public:
+    void join() { playing_++; }
+    void leave(const void* game) { playing_--; forget(game); }
+    int playing() const { return playing_; }       // battles that wait for each other right now
     void set(const void* game, double secondsLeft) { left_[game] = secondsLeft; }
     void forget(const void* game) { left_.erase(game); }
     double lowest(double fallback) const {
@@ -22,23 +25,23 @@ public:
 
 private:
     std::map<const void*, double> left_;
+    int playing_ = 0;
 };
 
 struct PaceOptions {
     bool saveTime = false;     // think longer on close turns, shorter on obvious ones
     bool deepEndgame = false;  // near the end, look much deeper at fewer guesses of the hidden sets
-    int games = 1;             // battles that wait for each other, so that each gets its share of the clock
-    std::shared_ptr<SharedClock> clocks;   // of those battles; null when there is only one
+    std::shared_ptr<SharedClock> clocks;   // of the battles that wait for each other; null when there is only ever one
 };
 
 class Pace {
 public:
-    explicit Pace(const PaceOptions& options) : options_(options) {}
+    explicit Pace(const PaceOptions& options) : options_(options) { if (options_.clocks) options_.clocks->join(); }
     // Runs the search one or more times and adds up what it found.
     // fewLeft: the battle is near its end and all opposing Pokemon are known.
     // limit: never think longer than this many milliseconds, whatever is in the bank.
     SearchResult think(const Simulator& sim, const WorldSampler& sample, SearchOptions search, double stakes, bool fewLeft, double limit = 1e9);
-    ~Pace() { if (options_.clocks) options_.clocks->forget(this); }
+    ~Pace() { if (options_.clocks) options_.clocks->leave(this); }
     Pace(const Pace&) = delete;
     Pace& operator=(const Pace&) = delete;
     // How long this choice may take at most, in milliseconds; see longestThink.

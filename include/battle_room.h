@@ -53,7 +53,7 @@ public:
     void useMemory(const OpponentMemory* memory) { memory_ = memory; }   // may be null
     void useBotCheck(BotCheck::Ask ask) { askIfBot_ = std::move(ask); }  // may be empty
     // Sometimes hold a choice back for a moment. Then somebody must call sendWaiting regularly.
-    void useClickDelay(int percent, uint64_t seed) { clicks_.emplace(percent, seed); }
+    void useClickDelay(int percent, uint64_t seed, int longPercent = 0) { clicks_.emplace(percent, seed, longPercent); }
     void handle(const std::vector<std::string>& lines, const Send& send);
     // The battle goes on under another name. Repeats our last answer, because it is lost if it was
     // sent to the old name; the server ignores it otherwise.

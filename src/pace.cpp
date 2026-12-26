@@ -39,7 +39,7 @@ double Pace::limitFor(BattleView::Timer timer) {
         const double lowest = options_.clocks->lowest(1e9);
         if (lowest < 1e9) timer = {true, timer.running ? std::min(timer.turn, lowest) : lowest, lowest};
     }
-    return longestThink(timer, options_.games);
+    return longestThink(timer, options_.clocks ? options_.clocks->playing() : 1);
 }
 
 // Nothing to think about: one choice got most of the attention, or the battle is as good as over.

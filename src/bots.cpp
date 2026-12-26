@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <stdexcept>
 
 #include "bot.h"
@@ -69,6 +70,7 @@ public:
         SkillEstimate& skill = view.skill();
         skill.update(view.theirPlay());
         view.followClues = options_.followClues;
+        view.oldHabits = options_.oldHabits;
         o.askTheirs = true;      // judge their choices even when we don't act on it, for the records
         if (options_.theirCareless > 0) {
             // The less we have seen, the more we expect a strong opponent: hoping for a mistake
@@ -90,11 +92,12 @@ public:
         double stakes = 1;
         for (const auto& influence : influences_) stakes = std::max(stakes, influence->stakes(view));
         std::string framework;
-        if (options_.frameworks || options_.readDamage) {      // takes a few milliseconds, which the search gives up
+        view.followHabits = options_.surprises;
+        if (options_.frameworks || options_.readDamage || options_.surprises) {      // takes a few milliseconds, which the search gives up
             const auto start = std::chrono::steady_clock::now();
             // First the team, because the sets that explain the damage are drawn with its hints.
             if (options_.frameworks) framework = describe(view.studyTeam(*options_.frameworks));
-            if (options_.readDamage) view.studyDamage(sets_, rng_);
+            view.studyClues(sets_, rng_, {options_.readDamage, options_.surprises});
             const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
             o.milliseconds = std::max(o.milliseconds / 2, o.milliseconds - static_cast<int>(spent));
         }
@@ -115,13 +118,15 @@ public:
             }
         }
         if (!framework.empty()) lastThought += " | Their team: " + framework + ".";
+        for (const std::string& finding : view.findings()) lastThought += " | Surprise: " + finding + ".";
         if (!o.judgeFor && o.weights.usesPlan()) {
             const GamePlan plan(sim_.dex(), guess);
             lastThought += " | Plan: " + plan.describe(guess, 0) + ". Theirs: " + plan.describe(guess, 1) + ".";
         }
+        if (bothChoose) lastThought += teraForecast(result);
         if (bothChoose) expectation.expect(o, sim_, view.theirPast(), result);
         if (!view.preview()) skill.expect(view.turn(), theirOptions(view, result));
-        const ActionResult picked = options_.ownPerson ? likeAPerson(result) : options_.ownBold > 0 && rng_.unit() < options_.ownBold ? predict(result) : options_.ownTemperature > 0 ? careless(result.actions) : vary(wishes(view, result));
+        const ActionResult picked = options_.ownPerson ? likeAPerson(result) : options_.ownBold > 0 && rng_.unit() < options_.ownBold ? predict(result) : options_.ownTemperature > 0 ? careless(result.actions) : vary(options_.surprises ? moveOn(view, guess, wishes(view, result)) : wishes(view, result));
         for (const auto& influence : influences_) influence->decided(view, result, picked);
         for (size_t i = 0; i < options.size(); i++)
             if (options[i].choice == picked.choice) return i;
@@ -134,12 +139,35 @@ public:
     void finished(double result) override { for (const auto& influence : influences_) influence->finished(result); }
 
 private:
+    // " | Tera: 17% that they Terastallize now. Type if they do: Steel 82%, Fire 11%." For the log.
+    std::string teraForecast(const SearchResult& result) const {
+        if (sim_.dex().rules().gimmick != rules::Gimmick::Terastallize || result.theirs.empty()) return "";
+        std::map<std::string, double> types;
+        double now = 0;
+        for (const WorldResult& w : result.theirs) {
+            const Side& side = w.world.sides[1];
+            if (side.gimmickUsed || side.active < 0 || !side.mon().alive()) return "";
+            for (const ActionResult& a : w.actions) if (a.choice.gimmick()) { now += a.share; types[typeName(side.mon().teraType)] += a.share; }
+        }
+        std::vector<std::pair<double, std::string>> likely;
+        for (const auto& [type, share] : types) likely.push_back({share, type});
+        std::sort(likely.rbegin(), likely.rend());
+        char text[64];
+        std::snprintf(text, sizeof text, " | Tera: %.0f%% that they Terastallize now", 100 * now / static_cast<double>(result.theirs.size()));
+        std::string out = text;
+        for (size_t i = 0; i < likely.size() && i < 3 && now > 0; i++) {
+            std::snprintf(text, sizeof text, "%s %s %.0f%%", i ? "," : ". Type if they do:", likely[i].second.c_str(), 100 * likely[i].first / now);
+            out += text;
+        }
+        return out + ".";
+    }
+
     // What the bot learned about the team it plays now; null for a team it has not practiced.
     std::shared_ptr<const TeamJudge> practiced(const std::vector<FullSet>& team) {
         std::vector<std::string> species = speciesOf(sim_.dex(), team);
-        if (species != judgedTeam_) {
+        if (species != judgedTeam_) {     // a new battle with another team
             teamJudge_ = nullptr;
-            for (const Mastery& m : *options_.masteries) if (m.species == species) teamJudge_ = m.judge(sim_.dex(), options_.weights);
+            if (const Mastery* m = findMastery(sim_.dex(), *options_.masteries, team)) teamJudge_ = m->judge(sim_.dex(), options_.weights);
             judgedTeam_ = std::move(species);
         }
         return teamJudge_;
@@ -178,6 +206,36 @@ private:
         }
         std::rotate(actions.begin(), actions.begin() + static_cast<long>(best), actions.begin() + static_cast<long>(best) + 1);
         return actions;
+    }
+
+    // Somebody who does the same thing in the same position goes around in circles. So the more often we
+    // tried a choice here, the more readily another one that is about as good takes its place.
+    std::vector<ActionResult> moveOn(const BattleView& view, const State& world, std::vector<ActionResult> actions) {
+        if (view.preview() || actions.empty()) return actions;
+        const int tried = view.timesTried(world, 0, actions[0].choice);
+        if (tried < kCircles) return actions;
+        if (outlasts(view, world, actions[0].choice)) {
+            lastThought += " | Nothing changed " + std::to_string(tried) + " times, but their move runs out of PP before ours.";
+            return actions;
+        }
+        size_t best = 0;
+        double bestScore = -1;
+        for (size_t i = 0; i < actions.size(); i++) {
+            if (actions[i].share < 0.1 * actions[0].share) continue;        // hardly searched, so its win chance is unreliable
+            const int times = view.timesTried(world, 0, actions[i].choice);
+            const double score = std::min(actions[i].value, actions[0].value) - (times >= kCircles ? 0.01 * std::min(times, 5) : 0);
+            if (score > bestScore + 1e-9) { bestScore = score; best = i; }
+        }
+        if (best == 0) return actions;
+        lastThought += " | Nothing changed " + std::to_string(tried) + " times, so something else now.";
+        return {actions[best]};
+    }
+
+    // Both keep using moves that do nothing, and theirs is used up first. Then waiting is worth something.
+    static bool outlasts(const BattleView& view, const State& world, Choice ours) {
+        const Side &me = world.sides[0], &them = world.sides[1];
+        if (!ours.isMove() || ours.code == Choice::kStruggle || me.active < 0 || them.active < 0 || them.lastMove < 0) return false;
+        return view.timesTried(world, 1, Choice::move(them.lastMove)) >= kCircles && them.mon().moves[them.lastMove].pp < me.mon().moves[ours.slot()].pp;
     }
 
     std::vector<SkillEstimate::World> theirOptions(const BattleView& view, const SearchResult& result) const {
@@ -254,6 +312,7 @@ private:
         return actions.empty() ? ActionResult{} : actions[0];
     }
 
+    static constexpr int kCircles = 2;             // this often in the same position is going around in circles
     static constexpr double kNearlyEqual = 0.02;   // win chance that we give up at most
     const Simulator& sim_;
     const SetPredictor& sets_;

@@ -34,6 +34,13 @@ Ability abilityOf(const State& s, int side);
 Ability targetAbility(const State& s, int attacker, const MoveData& move);
 Type moveType(const Dex& dex, const State& s, int attacker, const MoveData& move);
 bool isGrounded(const State& s, int side);
+// Mold Breaker and its kind, or a move such as Sunsteel Strike; and the abilities that they switch off.
+bool breaksAbilities(const State& s, int attacker, const MoveData& move);
+bool breakable(Ability a);
+// The types that count right now: Roost takes Flying away until the turn ends, and Terastallizing replaces them.
+std::array<Type, 2> typesNow(const Mon& mon, const Side& side);
+// Puts items to sleep that Magic Room or Klutz keeps from working, and wakes them up again.
+void settleItems(State& s);
 bool hasType(const Mon& mon, const Side& side, Type t);
 Weather activeWeather(const State& s);
 // The weather as this side's own moves see it: Mega Sol always attacks as if in sun.

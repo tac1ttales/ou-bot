@@ -71,10 +71,13 @@ int main(int argc, char** argv) {
     check(std::abs(total - 1) < 1e-9, "the chances add up to 1");
     check(likely == replay.turns[9].chosen[0], "expects the knockout that happened");
     const std::string file = (std::filesystem::temp_directory_path() / "oubot-test-human-model.txt").string();
+    model.teraWeights[TF_safer] = {2, 0.5};
+    model.teraSpecies.resize(static_cast<size_t>(dex.speciesIndex("garganacl")) + 1);
+    model.teraSpecies.back() = {1.5, 0.25};
     model.save(dex, file, "test");
     HumanModel again;
     again.load(dex, file);
-    check(again.weights == model.weights, "a saved model can be read back");
+    check(again.weights == model.weights && again.teraWeights == model.teraWeights && again.teraSpecies == model.teraSpecies, "a saved model can be read back");
     std::filesystem::remove(file);
 
     // A bad habit counts for more with a weak player than with a strong one.

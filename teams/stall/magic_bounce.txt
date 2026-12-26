@@ -1,0 +1,62 @@
+Hatterene @ Leftovers
+Ability: Magic Bounce
+Tera Type: Water
+EVs: 252 HP / 252 Def / 4 SpD
+Bold Nature
+IVs: 0 Atk
+- Psychic Noise
+- Draining Kiss
+- Calm Mind
+- Nuzzle
+
+Alomomola @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Steel
+EVs: 252 HP / 252 Def / 4 SpD
+Relaxed Nature
+IVs: 0 Spe
+- Wish
+- Protect
+- Flip Turn
+- Scald
+
+Blissey @ Heavy-Duty Boots
+Ability: Natural Cure
+Tera Type: Dark
+EVs: 4 HP / 252 Def / 252 SpD
+Calm Nature
+IVs: 0 Atk
+- Seismic Toss
+- Soft-Boiled
+- Calm Mind
+- Stealth Rock
+
+Gliscor @ Toxic Orb
+Ability: Poison Heal
+Tera Type: Normal
+EVs: 244 HP / 36 Def / 228 SpD
+Careful Nature
+- Knock Off
+- Protect
+- Swords Dance
+- Facade
+
+Dondozo @ Heavy-Duty Boots
+Ability: Unaware
+Tera Type: Fighting
+EVs: 252 HP / 252 Def / 4 SpD
+Impish Nature
+- Waterfall
+- Rest
+- Curse
+- Sleep Talk
+
+Corviknight @ Rocky Helmet
+Ability: Pressure
+Tera Type: Dragon
+EVs: 248 HP / 252 Def / 8 SpD
+Impish Nature
+- Body Press
+- Defog
+- Iron Defense
+- Roost

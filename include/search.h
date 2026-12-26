@@ -23,6 +23,7 @@ class Frameworks;
 struct PeopleModels;
 
 constexpr bool kReadDamage = true;     // --damage
+constexpr bool kSurprises = true;      // --surprises
 
 struct SearchOptions {
     int milliseconds = 1000;    // total thinking time
@@ -64,8 +65,10 @@ struct SearchOptions {
     // against it, even when it is worse against the rest.
     double theirBold = 0;
     std::shared_ptr<const Frameworks> frameworks;    // lets their whole team decide our guesses at each set; null = off, see frameworks.h
+    bool surprises = kSurprises;     // whether we look for reasons when something unexpected happens, and stop repeating what doesn't work, see docs/surprises.md
     bool readDamage = kReadDamage;   // whether our guesses at their sets explain the damage so far, see damage_clues.h
     double followClues = 0;     // how much our guesses at their sets follow their choices
+    bool oldHabits = false;  // expect them to do what they did when the same two Pokemon met in earlier battles
     bool askTheirs = false;     // also report what the opponent could do
     // Makes this bot careless in the same way, to have somebody to test against. 0 = off.
     double ownTemperature = 0;

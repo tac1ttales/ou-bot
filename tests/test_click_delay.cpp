@@ -57,6 +57,35 @@ int main(int argc, char** argv) {
         CHECK(lowest > 60);
     }
 
+    {   // Long pauses: rare, 10 to 30 seconds, all lengths, and only with a nearly full clock.
+        ClickDelay clicks(0, 5, 3);
+        int pauses = 0, shortOnes = 0;
+        for (int i = 0; i < 20000; i++) {
+            const double ms = clicks.next({true, 150, 150});
+            if (ms == 0) continue;
+            CHECK(ms >= 10000 && ms <= 30000);
+            pauses++;
+            shortOnes += ms < 20000;
+        }
+        CHECK(pauses > 500 && pauses < 700);
+        CHECK(shortOnes > pauses * 0.4 && shortOnes < pauses * 0.6);
+        CHECK(longestPause({true, 150, 150}) == 30000 && longestPause({true, 150, 115}) == 15000);
+        CHECK(longestPause({true, 150, 109}) == 0 && longestPause({true, 65, 150}) == 0 && longestPause({true, 0, -5}) == 0);
+        // Even with a pause at every chance, and when a long battle gives back less and less time.
+        ClickDelay always(100, 3, 100);
+        double total = 150, lowest = 150;
+        for (int turn = 1; turn <= 400; turn++) {
+            const double think = std::max(total / 200, (total - 20) / 8);     // as longestThink
+            total -= think;
+            total -= always.next({true, total, total}) / 1000;
+            lowest = std::min(lowest, total);
+            total = std::min(150.0, total + (turn < 60 ? 10 : turn < 120 ? 5 : 0));
+        }
+        CHECK(lowest > 0);
+        ClickDelay both(100, 3, 100);      // no time for a long pause, so an ordinary wait
+        for (int i = 0; i < 1000; i++) CHECK(both.next({true, 105, 105}) <= 4500);
+    }
+
     FirstBot bot;
     std::vector<std::string> sent;
     auto send = [&](const std::string& text) { sent.push_back(text); };

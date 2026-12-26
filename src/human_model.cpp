@@ -11,6 +11,11 @@ const char* const kChoiceFeatureNames[kChoiceFeatures] = {
     OUBOT_CHOICE_FEATURES(X)
 #undef X
 };
+const char* const kTeraFeatureNames[kTeraFeatures] = {
+#define X(name) #name,
+    OUBOT_TERA_FEATURES(X)
+#undef X
+};
 
 namespace {
 
@@ -70,9 +75,10 @@ double hazardCost(const Dex& dex, const Side& side, const Mon& m) {
 
 }  // namespace
 
-std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, int side, const ChoiceList& choices) {
+std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, int side, const ChoiceList& choices, TeraFacts* tera) {
     const Dex& dex = sim.dex();
     std::vector<ChoiceVector> out(static_cast<size_t>(choices.count));
+    if (tera) { tera->species = -1; tera->choices.assign(out.size(), {}); }
     const Side &me = s.sides[side], &foe = s.sides[1 - side];
     if (me.active < 0 || foe.active < 0) return out;
     const Mon &mine = me.mon(), &theirs = foe.mon();
@@ -145,6 +151,22 @@ std::vector<ChoiceVector> describeChoices(const Simulator& sim, const State& s, 
             f[CF_teraKnocksOut] = share >= 1 && before < 1;
             f[CF_teraSaves] = canDie && dangerAfter < 1;
             f[CF_teraLate] = static_cast<float>(me.faintedCount() + foe.faintedCount()) / 6;
+            if (tera) {
+                TeraVector& t = tera->choices[static_cast<size_t>(c)];
+                tera->species = mine.species;
+                const int raises = move.damaging() ? 0 : move.targetsSelf && move.hasBoosts ? sumOf(move.boosts, true) : move.hasSelfBoosts ? sumOf(move.selfBoosts, true) : 0;
+                t[TF_safer] = static_cast<float>(std::min(1.0, danger) - std::min(1.0, dangerAfter));
+                t[TF_stronger] = static_cast<float>(std::min(1.0, share) - std::min(1.0, before));
+                t[TF_stillDies] = canDie && dangerAfter >= 1;
+                t[TF_raises] = raises > 0;
+                t[TF_raisesSafer] = raises > 0 ? std::max(0.0f, t[TF_safer]) : 0;
+                t[TF_otherStatusMove] = !move.damaging() && !raises;
+                t[TF_afterBoosts] = static_cast<float>(std::min(4, boosted)) / 2;
+                t[TF_healthy] = static_cast<float>(mine.hp) / mine.maxhp;
+                t[TF_lastPokemon] = me.aliveCount() == 1;
+                t[TF_otherHasUsed] = foe.gimmickUsed;
+                t[TF_justCame] = me.turnsActive <= 1;
+            }
         }
         const bool goesFirst = move.priority > 0 || (move.priority == 0 && faster);
         f[CF_inaccurate] = move.accuracy ? static_cast<float>(100 - move.accuracy) / 100 : 0;
@@ -218,7 +240,7 @@ double usualTemperature(int rating) {
 
 double HumanModel::ratingFactor(int rating) { return std::clamp((rating - kTypicalRating) / 300.0, -2.0, 1.5); }
 
-std::vector<double> HumanModel::chances(const std::vector<ChoiceVector>& described, const std::vector<int>& moves, int rating) const {
+std::vector<double> HumanModel::chances(const std::vector<ChoiceVector>& described, const std::vector<int>& moves, int rating, const TeraFacts* tera) const {
     const double factor = ratingFactor(rating);
     std::vector<double> out;
     double highest = -1e9, total = 0;
@@ -230,6 +252,10 @@ std::vector<double> HumanModel::chances(const std::vector<ChoiceVector>& describ
             score = weight + factor * rated;
         }
         for (int i = 0; i < kChoiceFeatures; i++) score += f[i] * (weights[i] + factor * ratingWeights[i]);
+        if (tera && tera->species >= 0 && f[CF_tera] > 0) {
+            for (int i = 0; i < kTeraFeatures; i++) score += tera->choices[c][i] * (teraWeights[i][0] + factor * teraWeights[i][1]);
+            if (static_cast<size_t>(tera->species) < teraSpecies.size()) score += teraSpecies[static_cast<size_t>(tera->species)][0] + factor * teraSpecies[static_cast<size_t>(tera->species)][1];
+        }
         out.push_back(score);
         highest = std::max(highest, score);
     }
@@ -239,7 +265,9 @@ std::vector<double> HumanModel::chances(const std::vector<ChoiceVector>& describ
 }
 
 std::vector<double> HumanModel::chances(const Simulator& sim, const State& s, int side, const ChoiceList& choices, int rating) const {
-    return chances(describeChoices(sim, s, side, choices), movesOf(s, side, choices), rating);
+    TeraFacts tera;
+    const std::vector<ChoiceVector> described = describeChoices(sim, s, side, choices, &tera);
+    return chances(described, movesOf(s, side, choices), rating, &tera);
 }
 
 // One line per number: its name, its weight, and what 300 rating points add. '#' starts a note.
@@ -261,6 +289,19 @@ void HumanModel::load(const Dex& dex, const std::string& file) {
             moveWeights[static_cast<size_t>(move)] = {weight, rating};
             continue;
         }
+        if (name == "terafact") {            // what TeraFacts are worth; missing in older files, and then they count for nothing
+            words >> name >> weight >> rating;
+            for (int i = 0; i < kTeraFeatures; i++) if (name == kTeraFeatureNames[i]) teraWeights[i] = {weight, rating};
+            continue;
+        }
+        if (name == "terauser") {
+            words >> name >> weight >> rating;
+            const int species = dex.speciesIndex(name);
+            if (species < 0) continue;
+            if (teraSpecies.size() <= static_cast<size_t>(species)) teraSpecies.resize(static_cast<size_t>(species) + 1);
+            teraSpecies[static_cast<size_t>(species)] = {weight, rating};
+            continue;
+        }
         words >> weight >> rating;
         for (int i = 0; i < kChoiceFeatures; i++) if (name == kChoiceFeatureNames[i]) { weights[i] = weight; ratingWeights[i] = rating; found++; }
     }
@@ -271,6 +312,9 @@ void HumanModel::save(const Dex& dex, const std::string& file, const std::string
     std::ofstream out(file);
     out << "# " << note << "\n# name, weight, change per 300 rating points\n";
     for (int i = 0; i < kChoiceFeatures; i++) out << kChoiceFeatureNames[i] << ' ' << weights[i] << ' ' << ratingWeights[i] << '\n';
+    for (int i = 0; i < kTeraFeatures; i++) out << "terafact " << kTeraFeatureNames[i] << ' ' << teraWeights[i][0] << ' ' << teraWeights[i][1] << '\n';
+    for (size_t p = 0; p < teraSpecies.size(); p++)
+        if (std::abs(teraSpecies[p][0]) >= 0.0005 || std::abs(teraSpecies[p][1]) >= 0.0005) out << "terauser " << dex.species(static_cast<int>(p)).id << ' ' << teraSpecies[p][0] << ' ' << teraSpecies[p][1] << '\n';
     for (size_t m = 0; m < moveWeights.size(); m++)
         if (moveWeights[m][0] != 0 || moveWeights[m][1] != 0) out << "move " << dex.move(static_cast<int>(m)).id << ' ' << moveWeights[m][0] << ' ' << moveWeights[m][1] << '\n';
     if (!out) throw std::runtime_error("cannot write " + file);

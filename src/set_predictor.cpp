@@ -3,16 +3,24 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <stdexcept>
 
 #include "json.h"
 
 // How often a guess follows a set that somebody wrote down, instead of the statistics alone.
 constexpr double kWrittenShare = 0.6, kWrittenSpread = 0.5, kWrittenTera = 0.5;
+// The statistics count for as much as this many teams that we saw Terastallize.
+constexpr double kBuiltTeras = 60;
 
 static bool contains(const std::vector<std::string>& v, const std::string& x) { return std::find(v.begin(), v.end(), x) != v.end(); }
 template <typename T>
 static const T& pick(const std::vector<T>& v, Rng& rng) { return v[rng.below(static_cast<int>(v.size()))]; }
+
+bool Evidence::mayHold(const ItemData& item) const {
+    return !(notChoice && item.choice) && !(notBoots && item.id == "heavydutyboots") && !(notVest && item.id == "assaultvest") && !(notBalloon && item.id == "airballoon") && !notItems.count(item.id);
+}
 
 Mon buildMon(const Dex& dex, const FullSet& set) {
     Mon m;
@@ -39,7 +47,7 @@ Mon buildMon(const Dex& dex, const FullSet& set) {
             if (from == sp.id) m.altSpecies = static_cast<int16_t>(dex.speciesIndex(to));
         m.itemLocked = contains(item->users, set.species) || contains(item->users, sp.base) ||
                        (sp.base == "ogerpon" && set.item.ends_with("mask")) ||
-                       (m.item == Item::boosterenergy && (m.ability == Ability::protosynthesis || m.ability == Ability::quarkdrive));
+                       (m.item == Item::boosterenergy && (contains(sp.abilities, "protosynthesis") || contains(sp.abilities, "quarkdrive")));
     }
     if (sp.id == "aegislash") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("aegislashblade"));
     if (sp.id == "aegislashblade") m.altSpecies = static_cast<int16_t>(dex.speciesIndex("aegislash"));
@@ -106,10 +114,29 @@ static size_t drawIndex(const std::vector<double>& chances, Rng& rng) {
     return i;
 }
 
+void mixTeraTypes(ChoiceShares& built, const std::map<std::string, double>& used) {
+    double shares = 0, teams = 0;
+    for (const auto& [type, share] : built) shares += share;
+    for (const auto& [type, n] : used) teams += n;
+    if (teams <= 0) return;
+    for (auto& [type, share] : built) share = shares > 0 ? kBuiltTeras * share / shares : 0;
+    for (const auto& [type, n] : used) built[type] += n;
+    const double total = teams + (shares > 0 ? kBuiltTeras : 0);
+    for (auto& [type, share] : built) share /= total;
+}
+
 void SetPredictor::loadLadder(const std::string& dir) {
     if (!std::filesystem::exists(dir + "/latest.json")) return;
     const Json latest = Json::parseFile(dir + "/latest.json");
     const Json written = std::filesystem::exists(dir + "/sets.json") ? Json::parseFile(dir + "/sets.json") : Json();
+    std::unordered_map<std::string, std::map<std::string, double>> usedTeras;
+    std::ifstream teras(dir + "/tera.txt");
+    for (std::string line; std::getline(teras, line);) {
+        std::istringstream words(line);
+        std::string species, type;
+        words >> species;
+        for (double n; words >> type >> n;) usedTeras[species][type] = n;
+    }
     for (const auto& [id, j] : latest["pokemon"].fields()) {
         Ladder& ladder = ladder_[id];
         auto read = [&](const char* key, Shares& out) { for (const auto& [name, share] : j[key].fields()) out[name] = share.asNumber(); };
@@ -117,6 +144,7 @@ void SetPredictor::loadLadder(const std::string& dir) {
         read("abilities", ladder.abilities);
         read("moves", ladder.moves);
         read("tera", ladder.tera);
+        if (const auto used = usedTeras.find(id); used != usedTeras.end()) mixTeraTypes(ladder.tera, used->second);
         for (const auto& [text, share] : j["spreads"].fields()) {   // "Jolly:0/252/4/0/0/252"
             Spread spread;
             spread.nature = toId(text.substr(0, text.find(':')));
@@ -223,7 +251,8 @@ FullSet SetPredictor::drawFromLadder(const Ladder& ladder, const Evidence& seen,
         if (m.empty()) break;
         out.moves.push_back(m);
     }
-    out.ability = !seen.ability.empty() ? seen.ability : choose(ladder.abilities, noHints, written->abilities, anything);
+    out.ability = !seen.ability.empty() ? seen.ability : choose(ladder.abilities, noHints, written->abilities, [&](const std::string& a) { return !seen.notAbilities.count(a); });
+    if (out.ability.empty()) out.ability = choose(ladder.abilities, noHints, written->abilities, anything);
     if (seen.tera != Type::None) {
         out.tera = seen.tera;
     } else {
@@ -243,9 +272,8 @@ FullSet SetPredictor::drawFromLadder(const Ladder& ladder, const Evidence& seen,
         out.item = choose(ladder.items, hints ? hints->items : noHints, written->items, [&](const std::string& i) {
             const ItemData* data = dex_.item(i);
             if (!data) return false;
-            if (data->choice && (seen.notChoice || statusMoves > 1)) return false;
-            if (i == "assaultvest" && (seen.notVest || statusMoves > 0)) return false;
-            return !(seen.notBoots && i == "heavydutyboots");
+            if ((data->choice && statusMoves > 1) || (i == "assaultvest" && statusMoves > 0)) return false;
+            return seen.mayHold(*data);
         });
     }
 
@@ -292,6 +320,10 @@ FullSet SetPredictor::draw(const Template& t, const Evidence& seen, Rng& rng) co
     out.species = seen.species;
     out.level = dex_.rules().level;
     out.ability = !seen.ability.empty() ? seen.ability : t.abilities.empty() ? "" : pick(t.abilities, rng);
+    if (seen.ability.empty() && seen.notAbilities.count(out.ability)) {
+        const int species = dex_.speciesIndex(seen.species);
+        if (species >= 0) for (const std::string& a : dex_.species(species).abilities) if (!seen.notAbilities.count(a)) { out.ability = a; break; }
+    }
     out.tera = seen.tera != Type::None ? seen.tera : t.tera.empty() ? Type::None : pick(t.tera, rng);
     if (!t.natures.empty()) {
         out.nature = pick(t.natures, rng);
@@ -327,12 +359,11 @@ FullSet SetPredictor::draw(const Template& t, const Evidence& seen, Rng& rng) co
         std::vector<std::string> options;
         for (const std::string& i : t.items) {
             const ItemData* data = dex_.item(i);
-            if (!data) continue;
-            if ((seen.notChoice && data->choice) || (seen.notBoots && i == "heavydutyboots") || (seen.notVest && i == "assaultvest")) continue;
-            options.push_back(i);
+            if (data && seen.mayHold(*data)) options.push_back(i);
         }
         if (options.empty()) {
-            options = {"leftovers", "lifeorb"};
+            for (const char* common : {"leftovers", "lifeorb"}) if (!seen.notItems.count(common)) options.push_back(common);
+            if (options.empty()) options.push_back("expertbelt");
             if (!seen.notBoots && dex_.item("heavydutyboots")) options.push_back("heavydutyboots");
             if (!seen.notChoice) options.push_back(t.role.find("Support") == std::string::npos ? "choicescarf" : "leftovers");
         }
@@ -443,7 +474,7 @@ void SetPredictor::matchSpeed(FullSet& set, const Evidence& seen) const {
     else for (const char* slower : {"serious", physical ? "brave" : "quiet"}) natures.push_back(slower);
     if (seen.item.empty() && !seen.itemGone) {
         if (faster && !seen.notChoice) items.push_back("choicescarf");
-        if (!faster && set.item == "choicescarf") items.push_back("leftovers");
+        if (!faster && set.item == "choicescarf") items.push_back(seen.notItems.count("leftovers") ? "lifeorb" : "leftovers");
     }
     // The smallest change that works: first only the training, then the nature, then the item.
     for (const std::string& item : items) {

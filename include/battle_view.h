@@ -9,6 +9,7 @@
 #include "expectation.h"
 #include "frameworks.h"
 #include "json.h"
+#include "outcome_clues.h"
 #include "play_reader.h"
 #include "set_predictor.h"
 #include "simulator.h"
@@ -16,9 +17,14 @@
 
 std::vector<std::string> splitString(const std::string& text, char sep);
 
+// Our moves that keep doing something else than a set explains, by move. See docs/surprises.md.
+struct OddMove { int times = 0; Mon::Odd effect = Mon::Odd::No; double damage = 1; };
+using OddMoves = std::map<int, OddMove>;
+
 struct SeenMon {
     std::string name;             // nickname, how the log refers to it
     std::string tempSpecies;      // after Transform
+    std::string tempAbility;      // after Skill Swap, Worry Seed, Trace and similar, until it leaves
     Evidence seen;
     bool revealed = false, fainted = false, terastallized = false;
     double hp = 1;                // fraction
@@ -26,13 +32,18 @@ struct SeenMon {
     int statusTurns = 0;
     bool resting = false, abilityUsed = false;
     int timesHit = 0;
+    uint32_t stellarUsed = 0;     // types that Tera Stellar strengthened already, see Mon
+    std::string firstItem;        // what it brought, once we know; after a Trick it holds something else
+    int tradedOn = 0;             // the turn when it first got another item
     bool rested = false;          // it left since we last saw its HP, so Regenerator has healed it
     std::map<std::string, int> ppUsed;
     std::vector<Type> tempTypes;
     std::vector<std::string> movesThisStay;
     double hpSlack = 0;           // how far the shown HP can be off; the server rounds theirs to whole percents
     std::vector<DamageClue> clues;       // hits that say something about its set
-    std::vector<FullSet> likelySets;     // sets that explain those hits, from studyDamage
+    std::vector<std::shared_ptr<OutcomeClue>> outcomes;   // what moves did besides damage, see outcome_clues.h
+    std::vector<FullSet> likelySets;     // sets that explain all of these, from studyClues
+    std::vector<OddMoves> likelyOdd;     // for each of them, what it still leaves unexplained
 };
 
 struct SideView {
@@ -42,6 +53,7 @@ struct SideView {
     std::string lastMove, encoreMove, disabledMove;
     bool acted = false;           // moved, switched or was stopped this turn
     bool gimmickUsed = false;
+    std::array<int, 3> screenBy{-1, -1, -1};   // who set Reflect, Light Screen and Aurora Veil, as a place in mons
 };
 
 class BattleView {
@@ -84,6 +96,7 @@ public:
     // Our guesses about one Pokemon, by name, to see which ones their choices support.
     std::vector<std::string> guessesFor(const Mon& mon) const;
     double followClues = 0;                          // how much sampleWorld listens to SkillEstimate::clues
+    bool oldHabits = false;                       // whether expected() repeats what they did in earlier battles
 
     const Json& request() const { return request_; }
     int me() const { return me_; }                   // 0 for p1, 1 for p2, -1 unknown
@@ -92,6 +105,7 @@ public:
     struct Timer { bool running = false; double turn = 0, total = 0; };
     Timer timer;
     const SideView& side(int i) const { return sides_[i]; }
+    std::vector<SeenMon> broughtBy(int side) const;  // its team with the items that it started with, to remember it
     bool preview() const { return request_["teamPreview"].asBool(); }
 
     // A decision the server will accept: how to say it to the server, and to a person.
@@ -101,9 +115,17 @@ public:
     // Reads the framework of their team from everything shown so far, and lets the guesses at their
     // sets follow it. Call it before every choice, so that it stays up to date.
     FrameworkChances studyTeam(const Frameworks& frameworks);
-    // Works out which sets explain the damage so far. sampleWorld then draws from those, until
+    // Works out which sets explain what moves did so far. sampleWorld then draws from those, until
     // the next line of the battle arrives. Call it once before each search.
-    void studyDamage(const SetPredictor& sets, Rng& rng);
+    struct Study { bool damage = true, surprises = true; };
+    void studyClues(const SetPredictor& sets, Rng& rng, Study study);
+    void studyDamage(const SetPredictor& sets, Rng& rng) { studyClues(sets, rng, {}); }
+    // What the last study found out about surprising moves, for a person: "Nuzzle ... : Covert Cloak (97%)".
+    const std::vector<std::string>& findings() const { return findings_; }
+
+    // How often a side already chose this in exactly the same position, so that it led back here. Side 0 is us.
+    int timesTried(const State& world, int side, Choice c) const;
+    bool followHabits = true;                        // expect what they did before in the same position
 
     // One complete battle that fits everything seen so far; we are side 0.
     State sampleWorld(const SetPredictor& sets, Rng& rng) const;
@@ -116,7 +138,8 @@ public:
     // assume about the set of that side's Pokemon i. Side 0 is p1.
     State sampleWatched(const SetPredictor& sets, Rng& rng, const std::function<Evidence(int, size_t)>& known) const;
 
-    // Which of the opponent's choices to expect now, going by how this player acted before.
+    // Which of the opponent's choices to expect now, going by how this player acted before: always for
+    // their lead, and for later choices only with oldHabits.
     // Drawn anew for each world, and often empty, which means "anything".
     ChoiceList expected(const State& world, const ChoiceList& legal, Rng& rng) const;
 
@@ -132,8 +155,25 @@ private:
     void onStart(const std::vector<std::string>& p);
     void onEnd(const std::vector<std::string>& p);
     void readSource(const std::vector<std::string>& p);
+    void learnItem(SeenMon& mon, const std::string& item) const;
     void learnAbility(SeenMon& mon, const std::string& ability) const;
     void noteDamage(int target, double before);
+    bool takePhoto(ClueScene& scene, double ourHp, double theirHp) const;
+    void openMove(int side, int move, const std::vector<std::string>& p);
+    void closeMove();
+    void followMove(const std::vector<std::string>& p);
+    void startResidual();
+    void quietItems();
+    void whatStayedQuiet();
+    void hitFromTheGround();
+    void newAbility(SeenMon& mon, const std::string& now, const std::string& before) const;
+    void broughtDown(Side& live, const std::string& move) const;
+    void study(SeenMon& mon, const SetPredictor& sets, Rng& rng, Study what);
+    OddMoves oddMoves(const SeenMon& mon, const FullSet& set, const Simulator& sim, Study what) const;
+    std::string place() const;
+    void nextPlace();
+    std::string nameOf(const State& world, int side, Choice c) const;
+    Choice usualHere(const State& world, const ChoiceList& legal, Rng& rng) const;
     void endOfTurn();
     void checkBoots(int side);
     void inferSpeed(int side, const std::string& moveId);
@@ -159,12 +199,30 @@ private:
     std::array<SideView, 2> sides_;
     Weather weather_ = Weather::None;
     Terrain terrain_ = Terrain::None;
-    int weatherTurns_ = 0, terrainTurns_ = 0, trickRoom_ = 0;
+    int weatherTurns_ = 0, terrainTurns_ = 0, trickRoom_ = 0, gravity_ = 0, magicRoom_ = 0;
+    // Who just came in, and into what: an Air Balloon and many abilities would be announced next.
+    struct Entry { bool fresh = false, foeThere = false; Weather weather = Weather::None; Terrain terrain = Terrain::None; };
+    std::array<Entry, 2> came_{};
     std::array<int, 2> rockCheck_{-1, -1};   // slot of each side that should take Stealth Rock damage
 
     struct SpeedNote { bool valid = false; int mine = 0; double theirFactor = 1; std::string myMon, theirMon; } note_;
+    // The last move with Tera Stellar, until we know that it hit: whose, and which type it used up.
+    struct StellarHit { int side = -1, slot = -1; uint32_t type = 0; } stellarHit_;
     // The attack that is landing right now, so that we know what caused the damage.
     struct Strike { int side = -1, move = -1, hits = 0; bool crit = false; } strike_;
+    std::shared_ptr<OutcomeClue> watched_;   // the move that is happening right now
+    std::array<int, 2> watchedMons_{-1, -1};
+    std::array<bool, 2> itemLost_{};
+    bool targetDamaged_ = false, ateBerry_ = false;
+    // The end of a turn, when items such as Leftovers work: who is there, its HP just before, and whether something else filled it.
+    bool residual_ = false, healedFull_ = false, healBlocked_ = false;
+    int restMon_ = -1;
+    double restHp_ = 1;
+    // Every position so far, and how often each side did what in it. See place().
+    std::map<std::string, std::array<std::map<std::string, int>, 2>> beenHere_;
+    std::string here_;
+    std::array<std::string, 2> did_;         // this turn
+    std::vector<std::string> findings_;
     bool studied_ = false;                   // likelySets are up to date
     struct FirstMove { int side = -1, priority = 0; } firstMove_;
 };

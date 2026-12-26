@@ -8,17 +8,20 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "evaluation.h"
 #include "lessons.h"
+#include "playstyle.h"
 #include "set_predictor.h"
 #include "simulator.h"
 
 struct Mastery {
     std::string name;
     std::vector<std::string> species;             // the team, without formes, sorted
+    std::optional<Playstyle> style;               // instead of one team: every team of this playstyle
     long games = 0;                               // practice battles it learned from
     long lessons = 0;                             // turning points of lost battles it learned from
     // Everything is extra: it comes on top of the general weights, so those can improve on their own.
@@ -36,6 +39,8 @@ Mastery loadMastery(const std::string& path);     // throws when it cannot be re
 void saveMastery(const std::string& path, const Mastery& mastery);
 // Every *.txt in the folder; nothing when there is no such folder.
 std::vector<Mastery> loadMasteries(const std::string& folder);
+// What was learned about exactly this team, or else about its playstyle. Null when neither is there.
+const Mastery* findMastery(const Dex& dex, const std::vector<Mastery>& all, const std::vector<FullSet>& team);
 
 // What the judge of a practiced team knows about a position, by name: "ours.stealth_rock",
 // "theirs.hp", "mine.kingambit.alive", "foe.greattusk.hp".
@@ -61,6 +66,9 @@ struct PracticeOptions {
 // search: weights, scale, exploration, and iterations = steps per choice.
 Mastery practiceTeam(const Simulator& sim, const std::string& name, const std::vector<FullSet>& team, const std::vector<std::vector<FullSet>>& field,
                      const SearchOptions& search, const PracticeOptions& options);
+// The same with many teams of one playstyle, which take turns. What it learns holds for the others of that style too.
+Mastery practiceStyle(const Simulator& sim, Playstyle style, const std::vector<std::vector<FullSet>>& teams, const std::vector<std::vector<FullSet>>& field,
+                      const SearchOptions& search, const PracticeOptions& options);
 
 // One battle in the simulator. 1 = `ours` won. Without sets, both sides see everything. The other side always
 // uses the general weights; ours does too when mastery is null. Adds our decisions to `moments`,

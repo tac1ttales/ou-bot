@@ -26,6 +26,9 @@ static constexpr WeightInfo kInfo[] = {
     {"team_type_advantage", 0}, {"boost_when_healthy", 0}, {"boost_when_faster", 0},
     {"plan_duels", 0}, {"plan_answers", 0}, {"plan_late_sweep", 0}, {"plan_active_duel", 0},
     {"attack_empty", 0}, {"attack_low", 0}, {"healing_empty", 0}, {"healing_low", 0},
+    {"plan_free_entry", 0}, {"plan_ready_sweep", 0}, {"plan_active_sweep", 0}, {"plan_setup", 0},
+    {"weak_ones", 0}, {"weak_strike", 0}, {"weak_heals", 0}, {"weak_helps", 0}, {"weak_stuck", 0},
+    {"plan_holds", 0}, {"plan_holds_easily", 0},
 };
 static_assert(sizeof kInfo / sizeof kInfo[0] == kWeights, "every weight needs a name and a number");
 
@@ -34,8 +37,21 @@ Weights::Weights() { for (size_t i = 0; i < kWeights; i++) points[i] = kInfo[i].
 // The weights of the plan, from the first up to and including the last.
 constexpr size_t kPlanBegin = static_cast<size_t>(Weight::PlanDuels), kPlanEnd = static_cast<size_t>(Weight::PlanActiveDuel) + 1;
 
-bool Weights::usesPlan() const { return std::any_of(points.begin() + kPlanBegin, points.begin() + kPlanEnd, [](double p) { return p != 0; }); }
-void Weights::dropPlan() { std::fill(points.begin() + kPlanBegin, points.begin() + kPlanEnd, 0.0); }
+constexpr size_t kSacrificeBegin = static_cast<size_t>(Weight::PlanFreeEntry), kSacrificeEnd = static_cast<size_t>(Weight::WeakStuck) + 1;
+
+static bool anyIn(const std::array<double, kWeights>& points, size_t begin, size_t end) {
+    return std::any_of(points.begin() + static_cast<long>(begin), points.begin() + static_cast<long>(end), [](double p) { return p != 0; });
+}
+bool Weights::usesPlan() const {
+    return anyIn(points, kPlanBegin, kPlanEnd) || usesSacrifices();
+}
+bool Weights::usesSacrifices() const { return anyIn(points, kSacrificeBegin, kSacrificeEnd); }
+void Weights::dropPlan() {
+    std::fill(points.begin() + kPlanBegin, points.begin() + kPlanEnd, 0.0);
+    std::fill(points.begin() + kSacrificeBegin, points.begin() + kSacrificeEnd, 0.0);
+    points[static_cast<size_t>(Weight::PlanHolds)] = points[static_cast<size_t>(Weight::PlanHoldsEasily)] = 0;
+}
+void Weights::takeSacrifices(const Weights& from) { std::copy(from.points.begin() + kSacrificeBegin, from.points.begin() + kSacrificeEnd, points.begin() + kSacrificeBegin); }
 
 const char* weightName(size_t index) { return kInfo[index].name; }
 
@@ -254,6 +270,17 @@ static void describePlans(const GamePlan& plan, const State& s, Sink& mine, Sink
         out.add(Weight::PlanAnswers, f.answers);
         out.add(Weight::PlanLateSweep, f.sweep * late);
         out.add(Weight::PlanActiveDuel, f.activeDuel);
+        out.add(Weight::PlanHolds, f.holds);
+        out.add(Weight::PlanHoldsEasily, f.holdsEasily);
+        out.add(Weight::PlanFreeEntry, f.freeEntry);
+        out.add(Weight::PlanReadySweep, f.readySweep);
+        out.add(Weight::PlanActiveSweep, f.activeSweep);
+        out.add(Weight::PlanSetup, f.setup);
+        out.add(Weight::WeakOnes, f.weak);
+        out.add(Weight::WeakStrike, f.weakStrike);
+        out.add(Weight::WeakHeals, f.weakHeals);
+        out.add(Weight::WeakHelps, f.weakHelps);
+        out.add(Weight::WeakStuck, f.weakStuck);
     }
 }
 
@@ -287,19 +314,24 @@ Features featuresOfSide(const Dex& dex, const State& s, int side, const Weights&
     return list.total;
 }
 
+// The extra points for single Pokemon.
+static double valueOfPokemon(const State& s, size_t side, const TeamJudge& judge) {
+    double total = 0;
+    for (const Mon& m : s.sides[side].mons) {
+        if (!m.alive()) continue;
+        const TeamJudge::Value& v = judge.species[side][static_cast<size_t>(m.species)];
+        total += v.alive + v.hp * m.hp / m.maxhp;
+    }
+    return total;
+}
+
 double evaluate(const Dex& dex, const State& s, const TeamJudge& judge, double scale, const GamePlan* plan) {
     if (s.over()) return s.result();
     Points mine{judge.ours}, theirs{judge.theirs};
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
-    for (size_t side = 0; side < 2; side++)
-        for (const Mon& m : s.sides[side].mons) {
-            if (!m.alive()) continue;
-            const TeamJudge::Value& v = judge.species[side][static_cast<size_t>(m.species)];
-            (side == 0 ? mine : theirs).total += v.alive + v.hp * m.hp / m.maxhp;
-        }
-    return 1.0 / (1.0 + std::exp(-(mine.total - theirs.total) / scale));
+    return 1.0 / (1.0 + std::exp(-(mine.total + valueOfPokemon(s, 0, judge) - theirs.total - valueOfPokemon(s, 1, judge)) / scale));
 }
 
 std::array<Features, 2> featuresOfSides(const Dex& dex, const State& s, const Weights& weights, const GamePlan* plan) {
@@ -310,17 +342,25 @@ std::array<Features, 2> featuresOfSides(const Dex& dex, const State& s, const We
     return {mine.total, theirs.total};
 }
 
-std::array<SideSummary, 2> summarize(const Dex& dex, const State& s, const Weights& weights, const GamePlan* plan) {
+static std::array<SideSummary, 2> summarizeWith(const Dex& dex, const State& s, const Weights& ours, const Weights& other, const GamePlan* plan) {
     struct Sink : Points {
         SideSummary& out;
         void add(Weight w, double times) { Points::add(w, times); out.facts[static_cast<size_t>(w)] += static_cast<float>(times); }
     };
     std::array<SideSummary, 2> out;
-    Sink mine{{weights}, out[0]}, theirs{{weights}, out[1]};
+    Sink mine{{ours}, out[0]}, theirs{{other}, out[1]};
     describeSide(dex, s, 0, mine);
     describeSide(dex, s, 1, theirs);
     if (plan) describePlans(*plan, s, mine, theirs);
     out[0].points = mine.total;
     out[1].points = theirs.total;
+    return out;
+}
+
+std::array<SideSummary, 2> summarize(const Dex& dex, const State& s, const Weights& weights, const GamePlan* plan) { return summarizeWith(dex, s, weights, weights, plan); }
+
+std::array<SideSummary, 2> summarize(const Dex& dex, const State& s, const TeamJudge& judge, const GamePlan* plan) {
+    auto out = summarizeWith(dex, s, judge.ours, judge.theirs, plan);
+    for (size_t side = 0; side < 2; side++) out[side].points += valueOfPokemon(s, side, judge);
     return out;
 }

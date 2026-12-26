@@ -53,7 +53,9 @@ struct MasterOptions {
     double maxBehind = 0.08;
     // Says what doesn't fit together in a team; empty = nothing. Such a team never becomes a master.
     std::function<std::string(const std::vector<FullSet>&)> misfit;
-    int examGames = 1000, examSteps = 2048;
+    int examGames = 1000;
+    int examSteps = 8192;         // about as deep as real games: with fewer, teams that win slowly look weak
+    double examGuide = 0;         // SearchOptions::guideWeight in the exams. Practice goes without, which is faster
     std::string games;            // folder with games.jsonl files of real games; empty = none
     bool retest = false;          // test the masters again even when the field is the same
     PracticeOptions practice;     // threads, seed, sets, say and stopping also count for the exams

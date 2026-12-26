@@ -1,0 +1,10 @@
+# used with --sacrifices yes: learned from 9,000 battles against itself while all other weights stayed as they were
+plan_free_entry         14.49
+plan_ready_sweep         4.54
+plan_active_sweep        2.95
+plan_setup              -7.99
+weak_ones              -14.74
+weak_strike             15.21
+weak_heals               7.05
+weak_helps               9.61
+weak_stuck              -2.87

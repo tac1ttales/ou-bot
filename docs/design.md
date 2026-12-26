@@ -7,7 +7,7 @@ each one belongs to, who decides when two disagree, and how a new one is allowed
 
 | Step | Question | Decided by | Features that take part |
 | --- | --- | --- | --- |
-| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, frameworks, damage clues |
+| 1. Belief | What could their hidden sets be? | `BattleView::sampleWorld`, `SetPredictor` | opponent memory, known teams, set guesses, frameworks, damage clues, surprises |
 | 2. Their play | What will they choose? | `Expectation`, `SearchOptions::expected`, `guide` | prediction of this player, human move model, opponent profile |
 | 3. Time | How long do we think? | `Pace` (`pace.h`) | close calls, deep endgames, key turns, battle clock |
 | 4. Judging | Who is ahead in this position? | **one** judge: the weights or `SearchOptions::judge` | learned weights, neural network, win-condition plan, per-team weights |
@@ -47,17 +47,23 @@ Information only flows down this table. A later step never changes an earlier on
 | Scouting | `--scout` | 8 | 755 to 612 and 4 ties on the server (55%), listed first in about half of the games |
 | Predicting what this opponent does now | `--reply` | 0 (off) | better choices against what people really did, but no gain against bots. A ladder trial has to decide ([how](predicting-opponents.md)) |
 | Set guesses that explain the damage | `--damage` | on | 766 to 672 and 2 ties on the server (53%) |
+| Looking for reasons when a move does something unexpected, and not repeating what doesn't work | `--surprises` | on | even in matches, 153 to 146 and 1 tie, but much better guesses at items in 1,600 battles between people ([how](surprises.md), [experiment](experiments/2026-12-25-surprises.md)) |
 | Set guesses that fit the framework of their whole team | `--frameworks` | on | much better guesses at what people carry, but even in matches: 993 to 1,005 and 3 ties. On because the project owner asked for it and it costs nothing ([experiment](experiments/2026-12-24-frameworks.md)) |
+| Expecting their Terastallization, learned from replays | part of `--guide` and the set guesses | on | much better guesses at when and into what, but even in matches: 603 to 596 and 1 tie. On because it costs nothing ([how](tera.md), [experiment](experiments/2026-12-25-tera.md)) |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
+| Expecting their old choices again | `--habits` | off | 144 of 300 with it, 186 of 300 without ([experiment](experiments/2026-12-25-old-choices.md)) |
 | Strong teams, a wacky one only when exceptional | `--style` | best | 293 of 500 against half strong, half wacky ([experiment](experiments/2026-12-24-strong-teams.md)) |
 | Teams from the pool that `grow` improves | `--team` | on | 557 of 1,000 against freshly built teams ([experiment](experiments/2026-12-24-team-pool.md)) |
 | Hiding our surprises | `--hide` | off | no gain: 253 to 257 with sample teams, 250 to 282 with wacky teams |
 | Extra time on close turns, deeper endgames | `--pace`, `--endgame` | off | 84 to 89 |
+| Sacrifices and setting up in the plan | `--sacrifices` | off | 407 to 389 and 4 ties: no gain shown ([experiment](experiments/2026-12-25-sacrifices.md)) |
 | Playing endgames out quickly | `--playout` | off | 199 to 198 and 3 ties |
 | [Master teams](masters.md), with what the bot learned by practicing them | `--team masters`, `--mastery` | on | 338 of 600 against the bot's own pool. With the same four teams on both sides, practice won 339 of 600 |
+| Knowledge about [playing stall](stall.md), for every stall team without practice of its own | `--style-practice` | on | 69.2% instead of 63.6% in about 500 simulator battles ([experiment](experiments/2026-12-25-stall.md)) |
 | Lessons from losses | `--lessons` | off | no gain in games: 68.5% with them, 68.2% without |
 | Neural network instead of the weights | `--network` | off | 1,496 to 1,311 with hidden sets (53%), but the same 67 to 33 against Foul Play as without it. While it is on, the weights that `train` improves are not used |
-| Waiting before it clicks, in public games only | `--click-delay` | 35 | for looks, not strength: costs no thinking time with up to 3 games at once ([how it works](ladder.md#waiting-before-it-clicks)) |
+| A long pause now and then, in public games only | `--long-pause` | 3 | for looks, not strength: 10 to 30 seconds, and only with a nearly full battle clock ([how it works](ladder.md#long-pauses)) |
+| Waiting before it clicks, in public games only | `--click-delay` | 50 | for looks, not strength: costs no thinking time with up to 3 games at once ([how it works](ladder.md#waiting-before-it-clicks)) |
 | Expecting careless mistakes | `--careless` | off | no gain in three matches |
 | Expecting bold predictions | `--bold` | off | helps only against somebody who predicts a lot |
 

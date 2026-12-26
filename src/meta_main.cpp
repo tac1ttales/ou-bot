@@ -12,6 +12,7 @@
 #include "replay_reader.h"
 #include "style_stats.h"
 #include "teambuilder.h"
+#include "tera_types.h"
 
 static const char* const kHelp = R"(usage: metatool <command> [options]
 
@@ -19,6 +20,7 @@ commands
   report     the most used Pokemon, what is rising and falling, and what beats them
   styles     which playstyles (sun, rain, stall, ...) people bring, and which of them win
   frameworks learn how a team's plan (Sticky Web, rain, stall, ...) changes what each Pokemon carries
+  tera       count which Tera types people really use, to guess hidden ones better; needs --replays
   build      build teams and save them as files for oubot's --team option
   samples    save sample and tournament teams as files, to use as opponents
 
@@ -30,7 +32,7 @@ options (defaults in brackets)
   --practice N      practice battles per draft in the first round, 0 = skip [40]
   --out DIR         where to save teams [teams/generated]
   --top N           rows in the report [20], and for each framework [6]
-  --replays DIR     styles, frameworks: measure again from these battles, and save the result
+  --replays DIR     styles, frameworks, tera: measure again from these battles, and save the result
                     [without it: show what was measured last time]
   --days N          styles: how many days of battles to count [60]
   --threads N       processor threads to use [4]
@@ -42,10 +44,13 @@ The statistics are in data/meta. scripts/update_meta.js downloads new ones.
 static void report(const Meta& meta, int rows) {
     std::printf("Usage in %s, with the change since the month before and since three months before\n", meta.month().c_str());
     if (meta.tournamentSides()) std::printf("\"tourn.\" is the share of %d teams in the tournaments we follow\n", meta.tournamentSides());
+    if (meta.recentSides()) std::printf("\"now\" is the share of %d teams that good ladder players used up to %s, the last week counting most\n", meta.recentSides(), meta.recentUntil().c_str());
     std::printf("\n");
-    std::printf("  #  %-22s %6s %7s %8s %8s   most often forced out or knocked out by\n", "Pokemon", "ladder", "tourn.", "1 month", "3 months");
+    std::printf("  #  %-22s %6s %6s %7s %8s %8s   most often forced out or knocked out by\n", "Pokemon", "now", "month", "tourn.", "1 month", "3 months");
     int rank = 0;
-    for (const PokemonStats& p : meta.ranking()) {
+    auto ranking = meta.ranking();
+    std::stable_sort(ranking.begin(), ranking.end(), [](const auto& a, const auto& b) { return a.now > b.now; });
+    for (const PokemonStats& p : ranking) {
         if (++rank > rows) break;
         std::vector<std::pair<double, std::string>> best;
         for (const auto& [id, c] : p.counters)
@@ -54,7 +59,7 @@ static void report(const Meta& meta, int rows) {
         std::string names, tournament = "-";
         if (meta.tournamentSides()) { char buffer[16]; std::snprintf(buffer, sizeof buffer, "%.1f%%", 100 * p.tournament); tournament = buffer; }
         for (size_t i = 0; i < best.size() && i < 3; i++) names += (i ? ", " : "") + best[i].second;
-        std::printf("%3d  %-22s %5.1f%% %6s %+7.1f%% %+7.1f%%   %s\n", rank, p.name.c_str(), 100 * p.usage, tournament.c_str(), 100 * meta.change(p.id, 1), 100 * meta.change(p.id, 3), names.c_str());
+        std::printf("%3d  %-22s %5.1f%% %5.1f%% %7s %+7.1f%% %+7.1f%%   %s\n", rank, p.name.c_str(), 100 * p.now, 100 * p.usage, tournament.c_str(), 100 * meta.change(p.id, 1), 100 * meta.change(p.id, 3), names.c_str());
     }
     auto movers = meta.ranking();
     std::sort(movers.begin(), movers.end(), [&](const auto& a, const auto& b) { return meta.change(a.id, 1) > meta.change(b.id, 1); });
@@ -68,11 +73,11 @@ static void report(const Meta& meta, int rows) {
     std::printf("\n");
     if (meta.tournamentSides()) {
         auto apart = meta.ranking();
-        std::sort(apart.begin(), apart.end(), [](const auto& a, const auto& b) { return a.tournament - a.usage > b.tournament - b.usage; });
+        std::sort(apart.begin(), apart.end(), [](const auto& a, const auto& b) { return a.tournament - a.now > b.tournament - b.now; });
         std::printf("\nStrong players use more:");
-        for (int i = 0; i < 6; i++) std::printf("%s %s %+.1f%%", i ? "," : "", apart[i].name.c_str(), 100 * (apart[i].tournament - apart[i].usage));
+        for (int i = 0; i < 6; i++) std::printf("%s %s %+.1f%%", i ? "," : "", apart[i].name.c_str(), 100 * (apart[i].tournament - apart[i].now));
         std::printf("\nStrong players use less:");
-        for (int i = 0; i < 6; i++) { const auto& p = apart[apart.size() - 1 - i]; std::printf("%s %s %+.1f%%", i ? "," : "", p.name.c_str(), 100 * (p.tournament - p.usage)); }
+        for (int i = 0; i < 6; i++) { const auto& p = apart[apart.size() - 1 - i]; std::printf("%s %s %+.1f%%", i ? "," : "", p.name.c_str(), 100 * (p.tournament - p.now)); }
         std::printf("\n");
     }
     if (!meta.bannedSince().empty()) {
@@ -141,6 +146,22 @@ static void learnFrameworks(const Dex& dex, const std::string& replays, const st
     const Frameworks all = FrameworkLearner::learn(dex, sets, shownTeams(dex, lines, threads), threads);
     all.save(file);
     std::printf("Saved the habits of %d Pokemon in %s\n", all.species(), file.c_str());
+}
+
+// Counts which Tera types people use. Like the frameworks, the file is only replaced when the older battles
+// help to predict the newer ones.
+static void learnTeraTypes(const Dex& dex, const std::string& replays, const std::string& folder, int threads) {
+    const std::vector<std::string> lines = loadReplayLines(replays);
+    if (lines.size() < 2000) { std::printf("Only %zu battles, too few to learn from. Keeping the old file.\n", lines.size()); return; }
+    const auto cut = lines.begin() + static_cast<long>(lines.size() * 4 / 5);
+    const TeraCounts older = countTeraTypes(shownTeams(dex, {lines.begin(), cut}, threads)), newer = countTeraTypes(shownTeams(dex, {cut, lines.end()}, threads));
+    const TeraScore without = scoreTeraTypes(folder, {}, newer), with = scoreTeraTypes(folder, older, newer);
+    std::printf("Tera type guessed right in the newest %d cases: %.1f%% with the statistics alone, %.1f%% with battles too (surprise %.3f and %.3f)\n",
+                with.count, 100 * without.right, 100 * with.right, without.surprise, with.surprise);
+    if (with.surprise >= without.surprise) { std::printf("No better than the statistics alone. Keeping the old file.\n"); return; }
+    const TeraCounts all = countTeraTypes(shownTeams(dex, lines, threads));
+    saveTeraCounts(all, folder + "/tera.txt");
+    std::printf("Saved the Tera types of %zu Pokemon in %s/tera.txt\n", all.size(), folder.c_str());
 }
 
 static void showFrameworks(const Dex& dex, const Meta& meta, const std::string& file, int rows) {
@@ -213,6 +234,11 @@ int main(int argc, char** argv) try {
         const std::string file = "data/meta/" + format + "/frameworks.txt";
         if (options.count("replays")) learnFrameworks(dex, options["replays"], file, number("threads", 4));
         showFrameworks(dex, meta, file, number("top", 6));
+        return 0;
+    }
+    if (command == "tera") {
+        if (!options.count("replays")) throw std::runtime_error("say where the battles are: metatool tera --replays build/replays/" + format);
+        learnTeraTypes(dex, options["replays"], "data/meta/" + format, number("threads", 4));
         return 0;
     }
     if (command == "samples") {

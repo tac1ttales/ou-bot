@@ -28,6 +28,9 @@ The approach: [keep the search, and learn how it judges positions](decisions/000
 - [ ] The [small neural network](network.md) beats the learned formula, and is switched on
 - [x] It [remembers opponents](memory.md) between games
 - [x] It [improves its own teams](meta-teams.md#teams-that-get-better-the-pool) and invents original ones
+- [x] It [plays stall](stall.md)
+- [x] It [notices when something is wrong](surprises.md) and looks for the reason
+- [ ] It knows when to [give a Pokémon up](experiments/2026-12-25-sacrifices.md)
 - [x] It plays a few well-practiced [master teams](masters.md)
 - [ ] [Predicting the opponent's next move](predicting-opponents.md) wins more ladder games, and is switched on
 - [x] Its battle rules are [checked against the real Showdown](showdown-rules.md)
@@ -38,7 +41,7 @@ The approach: [keep the search, and learn how it judges positions](decisions/000
 - [ ] Smogon's bot policy is read again, since staff say it may change
 - [x] The bot can [play rated games](ladder.md), first on a local copy of the public setup, then in public
 - [x] The bot account is registered
-- [x] The [first public games](experiments/2026-12-24-first-ladder-games.md) are played: 24 won, 7 lost. The [next 55](experiments/2026-12-25-more-ladder-games.md): 42 won, 13 lost
+- [x] The [first public games](experiments/2026-12-24-first-ladder-games.md) are played: 24 won, 7 lost. The [next 55](experiments/2026-12-25-more-ladder-games.md): 42 won, 13 lost. [All versions](experiments/2026-12-25-ladder-by-version.md)
 - [ ] Top 100, then top 25, then #1
 
 On December 24, 2026, rank 100 was at 1688 Elo and #1 was at 1943 Elo. See the [research notes](research/existing-bots.md) for how realistic each target looks.

@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -29,6 +30,9 @@ Mon buildMon(const Dex& dex, const FullSet& set);
 // Ladder statistics: how often people choose something, from 0 to 1, by id.
 using ChoiceShares = std::map<std::string, double, std::less<>>;
 
+// Mixes the Tera types that people used in battles into the ones they build their sets with, see tera_types.h.
+void mixTeraTypes(ChoiceShares& built, const std::map<std::string, double>& used);
+
 // What the rest of the team says about one set: how much more often than usual each choice is made.
 // 2 = twice as often. A choice that is missing is as common as usual. See frameworks.h.
 struct SetHints {
@@ -47,8 +51,12 @@ struct Evidence {
     bool notChoice = false;        // used two different moves without leaving
     bool notBoots = false;         // took hazard damage
     bool notVest = false;          // used a status move
+    bool notBalloon = false;       // it came in without showing an Air Balloon
+    std::set<std::string> notItems;  // items that would have shown themselves by now, such as Leftovers
+    std::set<std::string> notAbilities;   // the same for abilities, such as Neutralizing Gas, and Levitate after a hit by Earthquake
     int minSpeed = 0, maxSpeed = 100000;   // bounds on speed, Choice Scarf included
     std::shared_ptr<const SetHints> hints;     // null = guess without looking at the team
+    bool mayHold(const ItemData& item) const;  // whether nothing we saw speaks against it
 };
 
 class SetPredictor {

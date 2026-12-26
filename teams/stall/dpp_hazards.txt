@@ -1,0 +1,61 @@
+Skarmory @ Rocky Helmet
+Ability: Sturdy
+Tera Type: Dragon
+EVs: 252 HP / 252 Def / 4 SpD
+Impish Nature
+- Spikes
+- Whirlwind
+- Roost
+- Body Press
+
+Hippowdon @ Heavy-Duty Boots
+Ability: Sand Force
+Tera Type: Water
+EVs: 252 HP / 252 Def / 4 SpD
+Impish Nature
+- Stealth Rock
+- Slack Off
+- Earthquake
+- Whirlwind
+
+Blissey @ Heavy-Duty Boots
+Ability: Natural Cure
+Tera Type: Dark
+EVs: 4 HP / 252 Def / 252 SpD
+Calm Nature
+IVs: 0 Atk
+- Seismic Toss
+- Soft-Boiled
+- Calm Mind
+- Heal Bell
+
+Sinistcha @ Heavy-Duty Boots
+Ability: Heatproof
+Tera Type: Fairy
+EVs: 252 HP / 252 Def / 4 Spe
+Bold Nature
+IVs: 0 Atk
+- Matcha Gotcha
+- Strength Sap
+- Calm Mind
+- Shadow Ball
+
+Toxapex @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Steel
+EVs: 248 HP / 8 Def / 252 SpD
+Calm Nature
+- Toxic Spikes
+- Haze
+- Recover
+- Surf
+
+Clodsire @ Heavy-Duty Boots
+Ability: Unaware
+Tera Type: Steel
+EVs: 248 HP / 8 Def / 252 SpD
+Careful Nature
+- Recover
+- Toxic
+- Earthquake
+- Poison Jab

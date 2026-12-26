@@ -75,10 +75,13 @@ options (defaults in brackets)
                     share in percent, 0 = off [0]
   --clues N         let their choices change our guesses at their sets, with strength N/100;
                     0 = off [0]
+  --habits yes      expect the opponent to do what they did in earlier games when the same two
+                    Pokemon met; see docs/memory.md [no]
   --hide N          keep our surprises: also search N other sets that our team could have, so that
                     the opponent can't plan for what they haven't seen; 0 = off, at most 7 [0]
   --frameworks no   guess each set without looking at the rest of their team (Sticky Web, rain, stall,
                     ...); see docs/frameworks.md [yes]
+  --surprises yes|no  look for reasons when a move does something unexpected, and stop repeating what doesn't work [yes]
   --damage yes|no   guess the opponent's sets from the damage they deal and take [yes]
   --scout N         look for moves that show the opponent's sets: search N possible teams of
                     theirs together instead of one by one; 0 = off, at most 8 [8]
@@ -98,6 +101,8 @@ options (defaults in brackets)
   --playout N       with at most N Pokemon left in total, also play positions on quickly to judge
                     them; 0 = off [0]
   --plan no         forget the long-term plan (see docs/game-plan.md) even when the weights use it [yes]
+  --sacrifices yes  also calculate what badly hurt Pokemon can still do, what giving one up gains
+                    and when to set up, see docs/game-plan.md [no]
   --guide N         try what people would do first, learned from replays, with strength N/100;
                     see docs/human-replays.md [30, 0 = off]
   --moves WHAT      which guide --guide follows: "human" (what strong players do), "on" (a small
@@ -105,11 +110,12 @@ options (defaults in brackets)
                     another one; see docs/network.md [human]
   --network WHAT    judge positions with a small neural network instead of the weights: "on"
                     (the one that came with the code), a file, or "off"; see docs/network.md [off]
-  --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-reply, --vs-bold, --vs-clues, --vs-vary, --vs-pace,
-  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-frameworks, --vs-guess, --vs-weights, --vs-plan, --vs-late, --vs-playout
+  --vs-ms, --vs-network, --vs-moves, --vs-guide, --vs-explore, --vs-scale, --vs-tera, --vs-careless, --vs-reply, --vs-bold, --vs-clues, --vs-habits, --vs-vary, --vs-pace,
+  --vs-endgame, --vs-worlds, --vs-hide, --vs-scout, --vs-damage, --vs-surprises, --vs-frameworks, --vs-guess, --vs-weights, --vs-plan, --vs-sacrifices, --vs-late, --vs-playout
                     the same settings for the arena opponent
   --mastery DIR     for teams that the bot practiced: the folder with what it learned, or "off"
                     [the master teams bring theirs, otherwise off]
+  --style-practice no   forget what it learned about playing whole playstyles, such as stall; see docs/stall.md [yes]
   --lessons FILE    study every lost battle, keep the lessons in this file, and use those about
                     practiced teams the next time it starts; "off" = don't. See docs/lessons.md [off]
   --vs-mastery, --vs-lessons   the same for the arena opponent [as ours]
@@ -165,6 +171,8 @@ train options
 master options
   --team WHAT       a team file, or a folder of them [teams/mastered]
   --save DIR        where to keep what it learns [data/mastery/<format>]
+  --together stall  the folder holds teams of this playstyle: learn one thing for all of them, and
+                    save it in the folder "styles" there [no]
   --practice N      practice games per round [4000]
   --rounds N        later rounds already use what the earlier ones taught [2]
   --steps N         search steps per choice [2048]
@@ -185,18 +193,21 @@ masters options
 ladder options
   --games N         rated games to play, 0 = until Ctrl+C [1]
   --parallel N      games at the same time, at most 5 [1; accept: 3]
-  --challenges yes  also accept unrated games from anyone who challenges the bot. They go before
-                    searches, and --games doesn't count them [no]
+  --challenges yes  also accept unrated games from anyone who challenges the bot. --games
+                    doesn't count them [yes in public, no locally]
+  --challengers N   how many of those at the same time, on top of --parallel; both together at
+                    most 5. The bot thinks at most 3 seconds per choice in them [1]
   --pause N         seconds between two searches [20 in public, 0 locally]
   --click-delay N   on N% of its choices, wait a random 1 to 8 seconds before sending the choice, less
                     or not at all when the battle clock gets low; 0 = never. Also for challenge and
-                    accept in public [35 in public, 0 locally]
+                    accept in public [50 in public, 0 locally]
+  --long-pause N    on N% of its choices, pause for 10 to 30 seconds, but only when at least 100
+                    seconds stay on the battle clock; 0 = never [3 in public, 0 locally]
   --status N        seconds without news before it says that it is still running [300]
+  --refresh no      in public: don't bring the metagame data up to date when it is a week old [yes]
   --public yes      play on the public server instead of a local one [no]. Also works for
                     challenge and accept, which then use the ladder's defaults and options.
                     accept takes challenges from anyone until Ctrl+C, unless --games says otherwise
-  --registered yes  confirms that Showdown's staff registered --name as a bot;
-                    --public refuses to run without it
 )";
 
 struct Options {
@@ -214,7 +225,7 @@ struct Options {
 // How to spend the thinking time. In the arena, the opponent has the same settings unless told otherwise.
 static PaceOptions paceFrom(const Options& o, const std::string& prefix = "") {
     auto on = [&](const std::string& key) { return o.get(prefix + key, o.get(key, "no")) == "yes"; };
-    return {on("pace"), on("endgame"), 1, nullptr};
+    return {on("pace"), on("endgame"), nullptr};
 }
 
 // --mastery and --lessons, or --vs-mastery and --vs-lessons: what the bot learned about single teams.
@@ -226,7 +237,13 @@ static std::string ourTeams(const Options& o) {
     const std::string pool = "teams/pool/" + o.get("format", "gen9ou");
     if (o.values.count("team")) return o.get("team", "");
     if (o.values.count("style") || o.values.count("build-count")) return "build";
-    if (std::filesystem::exists(mastersFolder(o) + "/masters.txt")) return "masters";
+    // A ban can take several masters at once. With only one or two left, everybody would soon know them.
+    const std::string masters = mastersFolder(o) + "/teams";
+    const auto count = [](const std::string& folder) {
+        if (!std::filesystem::is_directory(folder)) return std::ptrdiff_t{0};
+        return std::count_if(std::filesystem::directory_iterator(folder), {}, [](const auto& entry) { return entry.path().extension() == ".txt"; });
+    };
+    if (count(masters) >= 3) return "masters";
     return loadPool(pool).empty() ? "build" : pool;
 }
 
@@ -236,8 +253,12 @@ static std::shared_ptr<const std::vector<Mastery>> masteriesFrom(const Options& 
     const std::string notebook = twin(o, "lessons", prefix);
     // The master teams always come with what the bot learned about them, unless told otherwise.
     if ((prefix.empty() ? ourTeams(o) : o.get(prefix + "team", "")) == "masters" && !o.values.count(prefix + "mastery")) folder = mastersFolder(o) + "/practice";
-    if (folder == "off") return nullptr;
-    auto all = std::make_shared<std::vector<Mastery>>(loadMasteries(folder));
+    auto all = std::make_shared<std::vector<Mastery>>();
+    if (folder != "off") *all = loadMasteries(folder);
+    // What it learned about whole playstyles helps with every team of that style that has no practice of its own.
+    if (o.get(prefix + "style-practice", o.get("style-practice", "yes")) == "yes")
+        for (Mastery& m : loadMasteries("data/mastery/" + o.get("format", "gen9ou") + "/styles")) all->push_back(std::move(m));
+    if (all->empty()) return nullptr;
     if (notebook != "off") {
         const std::vector<LossLesson> lessons = loadLessons(notebook);
         for (Mastery& m : *all) correct(m, lessons, search.weights, search.evalScale);
@@ -258,8 +279,19 @@ static std::shared_ptr<const Weights> chooseLateWeights(const Options& o, const 
     return prefix.empty() || o.get("late", "yes") == "no" ? loadLateWeights(format) : usual;
 }
 
-// Showdown requires bots to be registered before they play on the public server, so
-// everything except "--public yes" (ladder, challenge and accept) only talks to this machine or network.
+// What the bot knows about sacrifices and setting up (docs/game-plan.md) is in two files of its own,
+// for the usual and the late weights.
+static void useSacrifices(SearchOptions& search, bool wanted, const std::string& format) {
+    const std::string path = "data/weights/" + format + "-sacrifices";
+    search.weights.takeSacrifices(wanted ? loadWeights(path + ".txt") : Weights());
+    if (!search.lateWeights) return;
+    Weights late = *search.lateWeights;
+    late.takeSacrifices(wanted ? loadWeights(path + "-late.txt") : Weights());
+    search.lateWeights = std::make_shared<const Weights>(late);
+}
+
+// Showdown requires bots to be registered before they play on the public server (docs/ladder.md).
+// Everything except "--public yes" (ladder, challenge and accept) only talks to this machine or network.
 static bool isLocal(const std::string& host) {
     return host == "localhost" || host == "::1" || host.rfind("127.", 0) == 0 || host.rfind("192.168.", 0) == 0 || host.rfind("10.", 0) == 0;
 }
@@ -288,6 +320,16 @@ static void printAddress(const std::string& host, int port, const std::string& r
     std::fflush(stdout);
 }
 
+// The metagame moves within weeks. When our data is a week old, a script brings it up to date while we
+// play; the bot uses it from its next start on. The script itself looks at how old the data is.
+constexpr int kFreshDays = 7;
+static void refreshMetagame(const std::string& format, int daysOld) {
+    if (!std::filesystem::exists("scripts/weekly.sh")) return;
+    // "nice" lets everything else on the computer go first, and "&" means that we don't wait for it.
+    const std::string command = "nice bash scripts/weekly.sh " + format + " --data-only --if-older " + std::to_string(daysOld) + " > build/weekly.log 2>&1 &";
+    if (std::system(command.c_str()) != 0) std::printf("Could not start scripts/weekly.sh, so the metagame data stays as it is.\n");
+}
+
 // Finds a team for each battle. spec is "build" (the bot makes its own), "masters", a team file,
 // a folder of team files, or "random".
 class TeamPicker {
@@ -304,7 +346,7 @@ public:
 
     std::vector<FullSet> pick(const std::string& spec, Rng& rng) const {
         if (spec == "random") return sets_.randomTeam(rng);
-        const auto all = choices(spec);
+        const auto all = allowed(spec);
         return all[static_cast<size_t>(rng.below(static_cast<int>(all.size())))];
     }
 
@@ -312,7 +354,7 @@ public:
     // one that they haven't seen lately. opponent is "" when we can't know who it will be.
     std::vector<FullSet> pickFor(const std::string& opponent, const std::string& spec, Rng& rng, const OpponentMemory* memory) {
         if (spec == "random") return sets_.randomTeam(rng);
-        const auto all = choices(spec);
+        const auto all = allowed(spec);
         const auto games = memory && !opponent.empty() ? memory->games(opponent) : std::vector<OpponentMemory::Game>();
         // Against anyone in this run, then against this player. The same six Pokemon with another
         // set count as the same team, because the opponent recognizes them.
@@ -344,7 +386,21 @@ public:
         return all[pick];
     }
 
+    // Showdown does not allow this team any more. False when no other team is left.
+    bool refuse(const std::vector<FullSet>& team, const std::string& spec) {
+        refused_.insert(packTeam(sim_.dex(), team));
+        return mayPlay(spec);
+    }
+    bool mayPlay(const std::string& spec) const { return spec != "random" && !allowed(spec).empty(); }
+
 private:
+    // Our teams without the ones that Showdown refused.
+    std::vector<std::vector<FullSet>> allowed(const std::string& spec) const {
+        auto all = choices(spec);
+        std::erase_if(all, [&](const auto& team) { return refused_.count(packTeam(sim_.dex(), team)) > 0; });
+        return all;
+    }
+
     // The names of the six Pokemon of a packed team, in alphabetical order.
     static std::string sixOf(const std::string& packed) {
         std::vector<std::string> names;
@@ -416,6 +472,7 @@ private:
     }
 
     std::vector<OwnTeam> built_;
+    std::set<std::string> refused_;   // packed
     std::vector<std::string> used_;   // the six Pokemon of each team of this run, oldest first
 };
 
@@ -471,6 +528,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 if (o.values.count("vs-late") || o.values.count("vs-weights")) so.lateWeights = chooseLateWeights(o, "vs-", so.lateWeights, std::string(dex.rules().format));
                 so.playOut = o.number("vs-playout", so.playOut);
                 if (o.get("vs-plan", "yes") == "no") so.weights.dropPlan();
+                if (o.values.count("vs-sacrifices")) useSacrifices(so, o.get("vs-sacrifices", "no") == "yes", std::string(dex.rules().format));
                 if (o.values.count("vs-tera")) so.weights[Weight::CanTerastallize] = o.number("vs-tera", 45);
                 if (o.values.count("vs-network")) so.judgeFor = judgeWith(dex, chooseNetwork(o.get("vs-network", "off"), std::string(dex.rules().format)));
                 so.varyShare = o.number("vs-vary", static_cast<int>(so.varyShare * 100 + 0.5)) / 100.0;
@@ -482,7 +540,9 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
                 so.truthTries = o.number("vs-truth", static_cast<int>(so.truthTries * 100 + 0.5)) / 100.0;
                 so.theirBold = o.number("vs-bold", static_cast<int>(so.theirBold * 100 + 0.5)) / 100.0;
                 so.followClues = o.number("vs-clues", static_cast<int>(so.followClues * 100 + 0.5)) / 100.0;
+                so.oldHabits = o.get("vs-habits", so.oldHabits ? "yes" : "no") == "yes";
                 so.frameworks = o.get("vs-frameworks", o.get("frameworks", "yes")) == "yes" ? theirFrameworks : nullptr;
+                so.surprises = o.get("vs-surprises", so.surprises ? "yes" : "no") == "yes";
                 so.readDamage = o.get("vs-damage", so.readDamage ? "yes" : "no") == "yes";
                 so.ownPerson = o.number("vs-person", 0);
                 so.ownBold = o.number("vs-predicts", 0) / 100.0;
@@ -568,6 +628,9 @@ static void onInterrupt(int) { interrupts = interrupts + 1; if (interrupts > 1) 
 
 // How many games accept plays at the same time in public. Enough for a few people to try the bot at once.
 static constexpr int kChallengers = 3;
+static constexpr int kMostGames = 5;      // Showdown allows no more at once
+// Next to rated games, challengers get less thinking time, so that the rated ones hardly notice.
+static constexpr int kChallengerMs = 3000;
 
 // command: "ladder" searches for rated games, "challenge" challenges --user to unrated ones, and
 // "accept" plays unrated ones against anyone who challenges us.
@@ -575,25 +638,24 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     const std::string rival = command == "challenge" ? o.get("user", "") : "";
     const bool isPublic = o.get("public", "no") == "yes";
     const std::string name = o.get("name", "playboiconnie"), format(dex.rules().format), logs = o.get("logs", "logs/ladder");
-    if (isPublic && o.get("registered", "no") != "yes") {
-        std::fprintf(stderr, "Showdown's staff must register %s as a bot before it plays in public. Unregistered bots get banned.\n"
-                             "docs/ladder.md explains how to ask. Once they confirmed it, add --registered yes.\n", name.c_str());
-        return 2;
-    }
     LadderPlan plan;
     plan.search = command != "accept";
-    plan.acceptChallenges = command == "accept" || (command == "ladder" && o.get("challenges", "no") == "yes");
     plan.games = std::max(0, o.number("games", plan.search ? 1 : 0));
     plan.parallel = o.number("parallel", plan.search ? 1 : kChallengers);
+    if (command == "accept") plan.challengers = plan.parallel;
+    if (command == "ladder" && o.get("challenges", isPublic || o.values.count("challengers") ? "yes" : "no") == "yes")
+        plan.challengers = o.number("challengers", std::clamp(kMostGames - plan.parallel, 0, 1));
     // The server allows 12 in 3 minutes. Searches alone stay below that with --pause.
-    if (isPublic && plan.acceptChallenges) plan.startsAllowed = 10;
+    if (isPublic && plan.challengers) plan.startsAllowed = 10;
     plan.pauseSeconds = o.number("pause", isPublic ? 20 : 0);
     plan.opponent = rival;
-    plan.clickDelay = std::clamp(o.number("click-delay", isPublic ? 35 : 0), 0, 100);
+    plan.clickDelay = std::clamp(o.number("click-delay", isPublic ? 50 : 0), 0, 100);
+    plan.longPause = std::clamp(o.number("long-pause", isPublic ? 3 : 0), 0, 100);
     plan.statusSeconds = std::max(1, o.number("status", 300));
     if (!rival.empty() && plan.parallel != 1) throw std::runtime_error("challenge plays one game at a time, so leave out --parallel");
     if (!rival.empty() && rival.find_first_of(",|\n") != std::string::npos) throw std::runtime_error("--user must be one account name");
-    if (plan.parallel < 1 || plan.parallel > 5) throw std::runtime_error("--parallel must be 1 to 5; Showdown allows no more than 5 games at once");
+    if (plan.parallel < 1 || plan.parallel > kMostGames) throw std::runtime_error("--parallel must be 1 to 5; Showdown allows no more than 5 games at once");
+    if (plan.search && (plan.challengers < 0 || plan.parallel + plan.challengers > kMostGames)) throw std::runtime_error("--parallel and --challengers together must be at most 5; Showdown allows no more games at once");
     // The server allows 12 searches in 3 minutes.
     if (isPublic && plan.pauseSeconds < 15) throw std::runtime_error("--pause must be at least 15 on the public server");
 
@@ -610,7 +672,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         throw std::runtime_error("only --public yes may leave this machine");
     }
 
-    const std::string teamSpec = ourTeams(o);
+    std::string teamSpec = ourTeams(o);
     TeamPicker teams(o, sim, sets);
     teams.prepare(teamSpec);
     Client::Prove prove;
@@ -623,8 +685,10 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     client.useMemory(memory.get());
     if (!website.host.empty()) client.askIfBot = [website](const std::string& account) { return askIfBot(website.host, website.port, account); };
     client.login();
-    if (plan.acceptChallenges)
-        std::printf("Anyone can now challenge %s to unrated %s games. It plays at most %d at the same time.\n", name.c_str(), std::string(dex.rules().title).c_str(), plan.parallel);
+    if (plan.challengers)
+        std::printf("Anyone can now challenge %s to unrated %s games. It plays at most %d of them at the same time.\n", name.c_str(), std::string(dex.rules().title).c_str(), plan.challengers);
+    else if (command == "ladder" && isPublic)
+        std::printf("It doesn't accept challenges: %s.\n", o.get("challenges", "yes") == "yes" ? "--parallel leaves no place for them" : "--challenges is off");
     std::printf("logged in as %s. Press Ctrl+C once to finish the running games and stop, twice to quit at once.\n", name.c_str());
     std::signal(SIGINT, onInterrupt);
     client.onStart = [&](const std::string& room) {
@@ -635,14 +699,25 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     Rng rng(o.values.count("seed") ? search.seed : std::random_device{}());
     int played = 0, wins = 0;
     plan.nextTeam = [&](const std::string& opponent) { return teams.pickFor(opponent, teamSpec, rng, memory.get()); };
+    plan.onRefusedTeam = [&](const std::vector<FullSet>& team, const std::string&) {
+        bool more = teams.refuse(team, teamSpec);
+        const std::string pool = "teams/pool/" + format;
+        if (!more && teamSpec == "masters" && !loadPool(pool).empty()) more = teams.mayPlay(teamSpec = pool);
+        // Something was banned since our last update, so get the new rules now, for the next start.
+        if (isPublic && o.get("refresh", "yes") == "yes") refreshMetagame(format, 0);
+        std::printf(more ? "going on with another team\n" : "none of our teams is allowed any more. bash scripts/weekly.sh gets the new rules and looks for new teams\n");
+        return more;
+    };
     const auto clocks = std::make_shared<SharedClock>();
     const int trial = o.number("reply-trial", 0);
     const double usualReply = search.replyShare;
-    plan.nextBot = [&, clocks](const std::string& room) {
+    const int usualMs = search.milliseconds;
+    auto msFor = [&](bool challenged) { return challenged && plan.search ? std::min(usualMs, kChallengerMs) : usualMs; };
+    plan.nextBot = [&, clocks](const std::string& room, bool challenged) {
+        search.milliseconds = msFor(challenged);
         search.seed = rng.next();
         if (trial) search.replyShare = chosenForTrial(room, trial) ? (usualReply > 0 ? usualReply : kReplyTrialPercent / 100.0) : 0;
         PaceOptions pace = paceFrom(o);
-        pace.games = plan.parallel;
         pace.clocks = clocks;
         search.masteries = masteriesFrom(o, search);      // again, because the last battle may have added a lesson
         return makeBot(o.get("bot", "search"), sim, sets, search, pace, influencesFrom(o, sim, search));
@@ -651,7 +726,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
     if (!logs.empty()) plan.running = &running;
     plan.stopping = [] { return interrupts > 0; };
     plan.onFinish = [&](BattleRecord& r) {
-        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (r.challenged ? "accept" : command), o.get("bot", "search"), r.opponent, search.milliseconds, "", trial});
+        saveGame(logs, dex, r, {std::string(isPublic ? "public " : "local ") + (r.challenged ? "accept" : command), o.get("bot", "search"), r.opponent, msFor(r.challenged), "", trial});
         remember(memory.get(), r);
         played++;
         wins += r.result == 1;
@@ -701,6 +776,17 @@ static int masterTeams(const Options& o, const Simulator& sim, const SetPredicto
     p.say = [](const std::string& text) { std::printf("%s\n", text.c_str()); std::fflush(stdout); };
     std::signal(SIGINT, onInterrupt);
     p.stopping = [] { return interrupts > 0; };
+    if (const std::string id = o.get("together", "no"); id != "no") {
+        const int style = playstyleFromId(id);
+        if (style >= kPlaystyles) throw std::runtime_error("--together needs a playstyle, such as stall");
+        std::vector<Team> teams;
+        for (const std::string& file : files) teams.push_back(loadTeam(file));
+        if (teams.empty()) throw std::runtime_error("no teams in " + source);
+        const Mastery learned = practiceStyle(sim, static_cast<Playstyle>(style), teams, field, search, p);
+        std::filesystem::create_directories(folder + "/styles");
+        if (learned.games) saveMastery(folder + "/styles/" + learned.name + ".txt", learned);
+        return 0;
+    }
     for (const std::string& file : files) {
         if (interrupts) break;
         const std::string name = std::filesystem::path(file).stem().string();
@@ -721,6 +807,8 @@ static int updateMasters(const Options& o, const Simulator& sim, const SetPredic
         std::sort(challengers.begin(), challengers.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     }
     MasterOptions m;
+    // In the exams both sides play as they do in real games, because that can change which team is best.
+    m.examGuide = search.guideWeight;
     m.places = std::max(1, o.number("places", m.places));
     m.examGames = std::max(100, o.number("exam", m.examGames));
     m.retest = o.get("retest", "no") == "yes";
@@ -749,7 +837,7 @@ static int updateMasters(const Options& o, const Simulator& sim, const SetPredic
         std::sort(files.begin(), files.end());
         for (const std::string& file : files) rivals.push_back(loadTeam(file));
     }
-    masters.update(sim, challengers, splitField(sim.dex(), meta.month(), realTeams(sim.dex()), rivals), search, m);
+    masters.update(sim, challengers, splitField(sim.dex(), meta.month() + (m.examGuide > 0 ? "-guided-" : "-") + std::to_string(m.examSteps), realTeams(sim.dex()), rivals), search, m);
     std::printf("\nThe master teams, and how often they win in an exam against teams they never practiced against:\n");
     for (const MasterTeam& t : masters.teams())
         std::printf("  %-24s %.1f%% of %d%s\n", t.name.c_str(), 100 * t.score.rate(), t.score.games, t.practice.games ? "" : "  (better without practice)");
@@ -882,6 +970,7 @@ int main(int argc, char** argv) try {
     // With --parallel, accept plays several people at once on a local server too.
     const bool openHouse = command == "accept" && (publicWay || o.values.count("parallel") > 0);
     const int patient = command == "ladder" || publicWay || openHouse ? std::max(3000, 8000 / std::max(1, o.number("parallel", openHouse ? kChallengers : 1))) : 3000;
+    if (o.get("public", "no") == "yes" && o.get("refresh", "yes") == "yes") refreshMetagame(std::string(ruleset->format), kFreshDays);
     search.milliseconds = o.number("ms", forReal ? patient : 500);
     search.threads = std::max(1, o.number("threads", forReal ? half : 2));
     search.worldsPerThread = std::max(1, o.number("worlds", 4));
@@ -891,6 +980,7 @@ int main(int argc, char** argv) try {
     search.lateWeights = chooseLateWeights(o, "", nullptr, std::string(ruleset->format));
     search.playOut = o.number("playout", 0);
     if (o.get("plan", "yes") == "no") search.weights.dropPlan();
+    if (o.values.count("sacrifices")) useSacrifices(search, o.get("sacrifices", "no") == "yes", std::string(ruleset->format));
     if (o.values.count("tera")) search.weights[Weight::CanTerastallize] = o.number("tera", 45);
     search.judgeFor = judgeWith(dex, chooseNetwork(o.get("network", "off"), std::string(ruleset->format)));
     search.varyShare = o.number("vary", 100) / 100.0;
@@ -902,7 +992,9 @@ int main(int argc, char** argv) try {
     search.truthTries = o.number("truth", 50) / 100.0;
     search.theirBold = o.number("bold", 0) / 100.0;
     search.followClues = o.number("clues", 0) / 100.0;
+    search.oldHabits = o.get("habits", "no") == "yes";
     search.frameworks = o.get("frameworks", "yes") == "yes" ? frameworks : nullptr;
+    search.surprises = o.get("surprises", kSurprises ? "yes" : "no") == "yes";
     search.readDamage = o.get("damage", kReadDamage ? "yes" : "no") == "yes";
     HumanModel people;
     if (useHumanGuide(search, sim, people)) {

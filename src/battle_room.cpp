@@ -31,7 +31,8 @@ void BattleRoom::handle(const std::vector<std::string>& lines, const Send& send)
 
 void BattleRoom::handleLine(const std::string& line, const Send& send) {
     const auto p = splitString(line, '|');
-    if (p.size() < 2 || p[1].empty()) return;
+    if (p.size() < 2) return;
+    if (p[1].empty()) { view_->handleLine(line); return; }    // it separates the parts of a turn
     const std::string& cmd = p[1];
     if (cmd == "init") {
         // After a reconnection the server sends the battle again from the start.
@@ -97,7 +98,7 @@ void BattleRoom::finish(const std::string& winner) {
     record_.turns = view_->turn();
     record_.reply = bot_.reply;
     // Not view_->me(): after a reconnection to a battle that ended, no request tells it.
-    if (record_.me >= 0) record_.theirs = view_->side(1 - record_.me).mons;
+    if (record_.me >= 0) record_.theirs = view_->broughtBy(1 - record_.me);
     record_.opponentIsBot = botCheck_.answer(1000);    // it had the whole battle to find out
     finished_ = true;
     held_.reset();

@@ -29,7 +29,7 @@ static bool goesFirst(const State& s, int attacker, const MoveData& move) {
     return target != Ability::dazzling && target != Ability::queenlymajesty && target != Ability::armortail;
 }
 
-GamePlan::GamePlan(const Dex& dex, const State& start, bool priority) : dex_(dex) {
+GamePlan::GamePlan(const Dex& dex, const State& start, bool priority, bool weakOnes) : dex_(dex), weakOnes_(weakOnes) {
     // The same Pokemon on an empty field, without boosts and status: look() adds those.
     State field;
     field.weather = start.weather;
@@ -47,6 +47,8 @@ GamePlan::GamePlan(const Dex& dex, const State& start, bool priority) : dex_(dex
             f.burnHurts = m.ability != Ability::guts && m.ability != Ability::magicguard;
             f.poisonHurts = m.ability != Ability::poisonheal && m.ability != Ability::magicguard;
             if (m.item == Item::leftovers || (m.item == Item::blacksludge && (m.types[0] == Type::Poison || m.types[1] == Type::Poison))) f.recovery += 1 / 16.0f;
+            f.ignoresBoosts = m.ability == Ability::unaware;
+            f.breaksAbilities = m.ability == Ability::moldbreaker || m.ability == Ability::teravolt || m.ability == Ability::turboblaze;
             m.status = Status::None;
             forms[side][i] = {m, m};
             formCount[side][i] = 1;
@@ -63,9 +65,17 @@ GamePlan::GamePlan(const Dex& dex, const State& start, bool priority) : dex_(dex
                 f.speed[form] = static_cast<float>(effectiveSpeed(field, side));
             }
 
+            f.heals = m.ability == Ability::regenerator;
+            f.ignoresHazards = m.item == Item::heavydutyboots || m.ability == Ability::magicguard;
+            f.grounded = m.types[0] != Type::Flying && m.types[1] != Type::Flying && m.ability != Ability::levitate;
+            for (const Type type : m.types) if (type != Type::None) f.rocks *= static_cast<float>(dex.effectiveness(Type::Rock, type));
             for (const MoveSlot& slot : m.moves) {
                 if (slot.id < 0 || slot.pp <= 0) continue;
                 const MoveData& move = dex.move(slot.id);
+                f.holdsOut |= move.has(F_HEAL) && !move.damaging() && !move.healingWish;
+                f.heals |= f.holdsOut;
+                f.helps |= move.healingWish || move.pivot || move.sideCond != SideCond::None || move.special == Special::defog || move.special == Special::rapidspin ||
+                           move.special == Special::mortalspin || move.special == Special::knockoff || (!move.damaging() && !move.targetsSelf && move.status != Status::None);
                 if (move.damaging()) continue;
                 // Swords Dance and similar. Belly Drum costs too much to count on.
                 const Boosts& up = move.hasSelfBoosts ? move.selfBoosts : move.boosts;
@@ -144,8 +154,8 @@ GamePlan::Shape GamePlan::shapeOf(const State& s, int side) const {
     const auto& up = team.boosts;
     if (const int a = team.active; a >= 0 && shape.alive[a] > 0 && (up[ATK] | up[DEF] | up[SPA] | up[SPD] | up[SPE])) {
         shape.changed[a] = true;
-        shape.attack[kPhysical][a] *= boostFactor(team.boosts[ATK]);
-        shape.attack[kSpecial][a] *= boostFactor(team.boosts[SPA]);
+        shape.active = a;
+        shape.boost = {boostFactor(team.boosts[ATK]), boostFactor(team.boosts[SPA])};
         shape.defense[kPhysical][a] = 1 / boostFactor(team.boosts[DEF]);
         shape.defense[kSpecial][a] = 1 / boostFactor(team.boosts[SPD]);
         shape.speed[a] *= boostFactor(team.boosts[SPE]);
@@ -157,14 +167,27 @@ GamePlan::Shape GamePlan::shapeOf(const State& s, int side) const {
 // std::max gives back a reference, which keeps the compiler from calculating with several at once.
 static inline float larger(float a, float b) { return a > b ? a : b; }
 
+std::array<GamePlan::Six, 2> GamePlan::attackOn(int side, int slot, const Shape& me, const Shape& them, const std::array<float, 2>& boost) const {
+    const Fighter& attacker = fighters_[side][slot];
+    std::array<Six, 2> out;
+    for (int kind = 0; kind < 2; kind++) {
+        const float usual = me.attack[kind][slot], boosted = usual * boost[kind] * (slot == me.active ? me.boost[kind] : 1.0f);
+        for (int j = 0; j < 6; j++) {
+            const bool stopped = fighters_[1 - side][j].ignoresBoosts && !attacker.breaksAbilities;
+            out[kind][j] = (stopped ? usual : boosted) * (attacker.ignoresBoosts ? 1.0f : them.defense[kind][j]);
+        }
+    }
+    return out;
+}
+
 GamePlan::Six GamePlan::damagePerTurn(int side, int slot, const Shape& me, const Shape& them, const std::array<float, 2>& boost) const {
     const auto& forms = damage_[side][slot][me.form[slot]];
     std::array<Six, 2> base = forms[0];
     for (int j = 0; j < 6; j++) if (them.form[j]) for (int kind = 0; kind < 2; kind++) base[kind][j] = forms[1][kind][j];
-    const float physical = me.attack[kPhysical][slot] * boost[kPhysical], special = me.attack[kSpecial][slot] * boost[kSpecial];
+    const std::array<Six, 2> times = attackOn(side, slot, me, them, boost);
     Six out;
     for (int j = 0; j < 6; j++) {
-        const float hit = larger(base[kPhysical][j] * physical * them.defense[kPhysical][j], base[kSpecial][j] * special * them.defense[kSpecial][j]);
+        const float hit = larger(base[kPhysical][j] * times[kPhysical][j], base[kSpecial][j] * times[kSpecial][j]);
         out[j] = larger(hit + them.wear[j], 0.08f);   // nothing holds out forever
     }
     return out;
@@ -174,10 +197,10 @@ GamePlan::Six GamePlan::quickDamage(int side, int slot, const Shape& me, const S
     Six out{};
     if (!hasQuick_[side][slot] || me.alive[slot] == 0) return out;
     const auto& forms = quick_[side][slot][me.form[slot]];
-    const float physical = me.attack[kPhysical][slot] * boost[kPhysical], special = me.attack[kSpecial][slot] * boost[kSpecial];
+    const std::array<Six, 2> times = attackOn(side, slot, me, them, boost);
     for (int j = 0; j < 6; j++) {
         const std::array<Six, 2>& base = forms[them.form[j]];
-        out[j] = larger(base[kPhysical][j] * physical * them.defense[kPhysical][j], base[kSpecial][j] * special * them.defense[kSpecial][j]);
+        out[j] = larger(base[kPhysical][j] * times[kPhysical][j], base[kSpecial][j] * times[kSpecial][j]);
     }
     return out;
 }
@@ -232,6 +255,8 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
     const Shape &a = shapes[0], &b = shapes[1];
     Six ourBest{}, duels[2]{};                  // ourBest: the most HP one of ours keeps after beating each foe
     float theirAnswers = 0;
+    const int inBattle[2] = {s.sides[0].active, s.sides[1].active};
+    const bool up[2] = {inBattle[0] >= 0 && a.alive[inBattle[0]] > 0, inBattle[1] >= 0 && b.alive[inBattle[1]] > 0};
     for (int i = 0; i < 6; i++) {
         if (a.alive[i] == 0) continue;
         Six ourLeft, theirLeft;
@@ -247,6 +272,8 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
             ourLeft[j] = b.alive[j] * win * larger(0.05f, a.hp[i] - theirs * (weNeed - first) - lastHit);
             theirLeft[j] = b.alive[j] * (1 - win) * larger(0.05f, b.hp[j] - ours * (theyNeed - (1 - first)) - ourLastHit);
         }
+        if (!up[0] && up[1]) facts[0].freeEntry = std::max<double>(facts[0].freeEntry, ourLeft[inBattle[1]]);
+        if (up[0] && !up[1] && i == inBattle[0]) for (int j = 0; j < 6; j++) facts[1].freeEntry = std::max<double>(facts[1].freeEntry, theirLeft[j]);
         float theirBest = 0;
         for (int j = 0; j < 6; j++) {
             duels[0][j] += ourLeft[j];
@@ -270,9 +297,25 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
     for (int side = 0; side < 2; side++) {
         const Shape &mine = shapes[side], &theirs = shapes[1 - side];
         Facts& f = facts[side];
+        // A healing move gives back half of the HP, so whoever takes less than that per turn can stay.
+        Six holds{}, easily{};
+        for (int i = 0; i < 6; i++) {
+            if (mine.alive[i] == 0 || !fighters_[side][i].holdsOut) continue;
+            for (int j = 0; j < 6; j++) {
+                const float hit = taken[side][i][j];
+                holds[j] = larger(holds[j], (0.55f - hit) / 0.3f);
+                easily[j] = larger(easily[j], (0.3f - hit) / 0.2f);
+            }
+        }
+        for (int j = 0; j < 6; j++) {
+            f.holds += theirs.alive[j] * std::min(1.0f, holds[j]) / static_cast<float>(theirs.count);
+            f.holdsEasily += theirs.alive[j] * std::min(1.0f, easily[j]) / static_cast<float>(theirs.count);
+        }
         for (int i = 0; i < 6; i++) {
             if (mine.alive[i] == 0) continue;
             const Fighter& fighter = fighters_[side][i];
+            const bool fighting = i == inBattle[side];
+            const int foe = up[1 - side] ? inBattle[1 - side] : -1;
             for (int setup = 0; setup <= fighter.canSetUp; setup++) {
                 // The HP it costs to beat them all in a row. A boost costs one turn first; take their
                 // average hit for it.
@@ -287,11 +330,45 @@ std::array<GamePlan::Facts, 2> GamePlan::look(const State& s) const {
                 }
                 const float cost = sum(costs);
                 const double sweep = cost < mine.hp[i] ? 1 : mine.hp[i] / cost;
-                if (f.sweeper < 0 || sweep > f.sweep) { f.sweep = sweep; f.sweeper = i; }
+                if (f.sweeper < 0 || sweep > f.sweep) {
+                    f.sweep = sweep;
+                    f.sweeper = i;
+                    f.readySweep = fighting || foe < 0 ? sweep : sweep * larger(0, 1 - taken[side][i][foe] / larger(0.01f, mine.hp[i]));
+                }
+                if (fighting) f.activeSweep = std::max(f.activeSweep, sweep);
+                if (fighting && setup && foe >= 0) {
+                    float average = 0;
+                    for (int j = 0; j < 6; j++) average += theirs.alive[j] * taken[side][i][j] * extra;
+                    const float now = cost - average + taken[side][i][foe];
+                    f.setup = now < mine.hp[i] ? 1 : mine.hp[i] / now;
+                }
             }
         }
+        if (weakOnes_) lookAtWeak(s, side, shapes, damage[side], quick[side], f);
     }
     return facts;
+}
+
+void GamePlan::lookAtWeak(const State& s, int side, const std::array<Shape, 2>& shapes, const std::array<Six, 6>& damage, const std::array<Six, 6>& quick, Facts& f) const {
+    static constexpr float kWeak = 0.35f;
+    static constexpr float kSpikes[4] = {0, 1 / 8.0f, 1 / 6.0f, 1 / 4.0f};
+    const Shape &mine = shapes[side], &theirs = shapes[1 - side];
+    const Side& team = s.sides[side];
+    for (int i = 0; i < 6; i++) {
+        if (mine.alive[i] == 0 || mine.hp[i] > kWeak) continue;
+        const Fighter& fighter = fighters_[side][i];
+        f.weak++;
+        const float entry = i == team.active || fighter.ignoresHazards ? 0 : (team.stealthRock ? fighter.rocks : 0) + (fighter.grounded ? kSpikes[team.spikes] : 0);
+        if (entry >= mine.hp[i]) { f.weakStuck++; continue; }
+        float strike = 0;
+        for (int j = 0; j < 6; j++) {
+            const float first = oneIfAhead((mine.speed[i] - theirs.speed[j]) * (s.trickRoom ? -1.0f : 1.0f));
+            strike += theirs.alive[j] * std::min(theirs.hp[j], larger(first * damage[i][j], quick[i][j]));
+        }
+        f.weakStrike += strike / theirs.count;
+        f.weakHeals += fighter.heals;
+        f.weakHelps += fighter.helps;
+    }
 }
 
 std::string GamePlan::describe(const State& s, int side) const {
