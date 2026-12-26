@@ -240,6 +240,38 @@ It starts with teams of good players that have the theme and with built teams. I
 Pokémon at a time for one that brings the theme closer. The rest works as for original teams: six generations of
 practice and changed copies, then the exam.
 
+## The strongest team for the ladder
+
+The pool grows slowly and all its teams must stay different. This command only asks: which six win most against what we really meet?
+
+```
+bash scripts/find_strongest.sh           # two to three hours on four cores
+```
+
+1. **The opponents.** `data/meta/gen9ou/faced.json` holds the teams that the bot met on the public ladder in the last
+   60 days, from players rated at least 1400. `scripts/update_faced.js` makes it out of our own game logs. In practice, 60% of the
+   opponents are teams from the ladder. A team we met often comes up more often.
+2. **The search.** Our master teams, teams of good players and new ones start together. The best get changed copies, and that
+   repeats for eight generations. A quarter of all opponents never take part. They are kept for the exam.
+3. **The exam.** The best few, which must differ from each other, and the masters play those kept opponents. The bot thinks longer here.
+4. **The server.** The best three play next to the masters on a local Showdown server. The winner plays again in new
+   games, 600 of them, and only those count. It must win clearly more often than the masters do on average, by two standard errors.
+
+You can stop it with Ctrl+C. The same command goes on later with the part that wasn't finished.
+
+Why play again? If you test ten equal teams, one of them looks best by luck. New games show what remains. That is no theory: the
+first team it found won 77% of its first match and 59% of the next one.
+
+**One type of team.** `--playstyle hyperoffense` or `--theme NAME` only looks for teams of that kind. `--against teams/stall`
+adds stall teams to the opponents, 30% of all, and `--without zamazenta` leaves out a Pokémon that we use enough already:
+
+```
+bash scripts/find_strongest.sh gen9ou 200 4 --playstyle hyperoffense --against teams/stall --without zamazenta
+```
+
+A team that passes is saved in `teams/strongest/gen9ou`. The bot doesn't play it until it is a [master team](masters.md).
+Results: [experiment](experiments/2026-12-26-strongest-teams.md).
+
 ## When one Pokémon keeps losing
 
 Sometimes a team is fine except for one Pokémon, or that Pokémon's set. This looks for something better in its place:
@@ -252,17 +284,24 @@ It tries 12 other sets and 12 other Pokémon, and all of them must fit the team.
 
 Nothing in use changes. The simulator can't judge small differences, so play a match on a local server before you use a new team.
 
+Does the team have a weak spot, such as stall? Then `--against teams/stall --against-share 40` puts stall teams among the opponents, 40% of them.
+
 ## Staying up to date
 
 The metagame moves within weeks, and Smogon publishes its statistics only once a month. So the bot looks at
-four sources, and the freshest ones count most:
+five sources, and the freshest ones count most:
 
 | Source | How fresh | What the bot uses it for |
 | --- | --- | --- |
 | Saved ladder battles of players rated 1500 or higher | the last days; a battle from a week ago counts half, from two weeks ago a quarter | which Pokémon to prepare for |
+| Teams that the bot met on the ladder itself, from opponents rated 1400 or higher (`scripts/update_faced.js`) | the last 60 days | opponents to practice against: a team we meet often comes up to three times as often |
 | Teams of players rated 1600 or higher | the last 14 days | opponents to practice against, and teams to recognize |
 | Tournament teams | the last 90 days, the newest come first in practice | the same |
 | Smogon's statistics and sample teams | last month; the sample teams change every week or two | details such as items and moves, sets to build with |
+
+Three of five practice opponents come from the ladder (the second and third row), because that is where we play.
+A log shows only a part of each set. So `update_faced.js` puts together what every game against the same
+team showed, and fills in the rest with what people usually use.
 
 **Is fresher really better?** We checked it with 40 days of battles. For three different weeks we guessed what
 players rated 1500 or higher would bring, using only what was known before that week. The error is

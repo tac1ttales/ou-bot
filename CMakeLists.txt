@@ -9,6 +9,20 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# For the fastest possible bot, see scripts/build_fast.sh: `make` builds one that writes down which parts of the code run most,
+# `use` builds one that is arranged for that.
+set(OUBOT_PROFILE "" CACHE STRING "make, use or nothing")
+option(OUBOT_NATIVE "Use everything this computer's processor can do. The program then only runs on computers like it" OFF)
+if(OUBOT_NATIVE)
+  add_compile_options(-march=native -ffp-contract=off)    # no combined steps, so that every computer chooses the same
+endif()
+if(OUBOT_PROFILE STREQUAL "make")
+  add_compile_options(-fprofile-generate -fprofile-update=atomic)
+  add_link_options(-fprofile-generate)
+elseif(OUBOT_PROFILE STREQUAL "use")
+  add_compile_options(-fprofile-use -fprofile-partial-training -Wno-missing-profile)
+endif()
+
 find_package(Threads REQUIRED)
 
 add_library(oubot_core STATIC
@@ -16,7 +30,7 @@ add_library(oubot_core STATIC
   src/evaluation.cpp src/network.cpp src/move_network.cpp src/game_plan.cpp src/style_facts.cpp src/search.cpp src/fog.cpp src/mastery.cpp src/lessons.cpp src/luck.cpp src/circles.cpp src/pace.cpp src/settings.cpp
   src/set_predictor.cpp src/damage_clues.cpp src/outcome_clues.cpp src/playstyle.cpp src/synergy.cpp src/themes.cpp src/frameworks.cpp src/human_model.cpp src/reply_model.cpp src/habit_model.cpp src/expectation.cpp src/replay_reader.cpp src/battle_view.cpp src/surprises.cpp src/disguise.cpp src/bots.cpp src/teams.cpp src/legal.cpp
   src/connection.cpp src/websocket.cpp src/login.cpp src/account.cpp src/battle_room.cpp src/click_delay.cpp src/live_settings.cpp
-  src/client.cpp src/watcher.cpp src/ladder_stats.cpp src/process.cpp src/versions.cpp src/exam.cpp src/manager.cpp src/game_data.cpp src/running_games.cpp src/opponent_memory.cpp
+  src/client.cpp src/watcher.cpp src/ladder_stats.cpp src/process.cpp src/versions.cpp src/exam.cpp src/manager.cpp src/game_data.cpp src/running_games.cpp src/opponent_memory.cpp src/regulars.cpp
   src/play_reader.cpp src/skill.cpp
   src/log_reader.cpp src/advisor.cpp)
 target_include_directories(oubot_core PUBLIC include)
@@ -40,7 +54,7 @@ endif()
 
 
 # The metagame tool: usage report and team generator. See docs/meta-teams.md.
-add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/masters.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/framework_learner.cpp src/tera_types.cpp src/mistakes.cpp)
+add_library(meta_core STATIC src/meta.cpp src/style_stats.cpp src/teambuilder.cpp src/own_teams.cpp src/team_pool.cpp src/masters.cpp src/judge.cpp src/trainer.cpp src/network_trainer.cpp src/learn.cpp src/framework_learner.cpp src/tera_types.cpp src/mistakes.cpp)
 target_link_libraries(meta_core PUBLIC oubot_core)
 
 add_executable(oubot src/main.cpp)
@@ -56,7 +70,7 @@ add_executable(nettool src/network_main.cpp)
 target_link_libraries(nettool PRIVATE meta_core)
 
 enable_testing()
-foreach(name damage damage_clues surprises disguise simulator game_plan style_facts champions battle_room memory skill secrets advisor guesses frameworks running_games watcher)
+foreach(name damage damage_clues surprises disguise simulator game_plan style_facts champions battle_room memory skill secrets advisor guesses frameworks running_games watcher regulars)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE oubot_core)
   add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
@@ -80,6 +94,9 @@ add_test(NAME pool COMMAND test_pool ${CMAKE_SOURCE_DIR})
 add_executable(test_synergy tests/test_synergy.cpp)
 target_link_libraries(test_synergy PRIVATE meta_core)
 add_test(NAME synergy COMMAND test_synergy ${CMAKE_SOURCE_DIR})
+add_executable(test_judge tests/test_judge.cpp)
+target_link_libraries(test_judge PRIVATE meta_core)
+add_test(NAME judge COMMAND test_judge)
 add_executable(test_legal tests/test_legal.cpp)
 target_link_libraries(test_legal PRIVATE meta_core)
 add_test(NAME legal COMMAND test_legal ${CMAKE_SOURCE_DIR})

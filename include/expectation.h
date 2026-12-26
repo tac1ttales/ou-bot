@@ -24,7 +24,8 @@ struct PeopleModels {
 class Expectation {
 public:
     // rating: 0 = unknown. earlier: from saved battles against this player.
-    void begin(int rating, const Traits& earlier) { rating_ = rating; earlier_ = earlier; }
+    // personal: a network that studied our earlier battles against them, see regulars.h. May be missing.
+    void begin(int rating, const Traits& earlier, std::shared_ptr<const ReplyModel> personal = nullptr) { rating_ = rating; earlier_ = earlier; personal_ = std::move(personal); }
 
     // Lets the search expect what this player would do now. `past` must stay valid until the search is over.
     void guide(SearchOptions& options, const Simulator& sim, const Past& past) const;
@@ -43,7 +44,11 @@ private:
         std::array<std::vector<double>, Traits::kCareLevels> chances;     // for this player, at each level of care
         std::vector<SeenAction> options;         // what each choice would look like
     };
+    // The chance of each choice before the habits of this battle: people in general, and this player if we know them.
+    static std::vector<double> usual(const PeopleModels& models, const ReplyModel* personal, const ReplyModel::Question& question);
+
     int rating_ = 0;
+    std::shared_ptr<const ReplyModel> personal_;
     Traits earlier_, game_;
     HabitModel::Memory memory_{};
     int turn_ = -1;                              // the turn that waiting_ belongs to

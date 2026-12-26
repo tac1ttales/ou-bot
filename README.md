@@ -51,7 +51,7 @@ All battles were on a local server, and no choice was refused.
 | Champions OU | Always the strongest attack, our Latios team | 39 | 1 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 | Champions OU | Random choices | 40 | 0 | [Champions](docs/experiments/2026-12-24-champions-baselines.md) |
 
-The bot is ahead of Foul Play: a version from December 25 won 79%, with a likely range (95%) of 70% to 86%. The versions of the day before won 67% and 71%, so it probably got better, but that isn't certain. New versions are compared with the one before: 2026-12-25.1 [won 126 and lost 74](docs/experiments/2026-12-25-completed-version.md) with its own teams, and 2026-12-25.2 [won 143 and lost 108](docs/experiments/2026-12-25-second-update.md). With the same teams on both sides, both were about even. The newest, 2026-12-26.1, is [as strong as 2026-12-25.2, not stronger](docs/experiments/2026-12-26-unseen-teams.md). It can do more by itself. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. For that, see the [ladder games](docs/experiments/2026-12-25-ladder-by-version.md).
+The bot is ahead of Foul Play: a version from December 25 won 79%, with a likely range (95%) of 70% to 86%. The versions of the day before won 67% and 71%, so it probably got better, but that isn't certain. New versions are compared with the one before: 2026-12-25.1 [won 126 and lost 74](docs/experiments/2026-12-25-completed-version.md) with its own teams, and 2026-12-25.2 [won 143 and lost 108](docs/experiments/2026-12-25-second-update.md). With the same teams on both sides, both were about even. The two newest, 2026-12-26.1 and 2026-12-26.2, are [not proven stronger](docs/experiments/2026-12-26-unseen-teams.md) than the versions before them. They can do more by themselves. Both bots had 0.3 seconds, but Foul Play gets that for each guess at our sets. Against Kakuna it won 72%, with a likely range of 62% to 80%. An earlier version won 69%, so that is about the same. The results against the weaker bots, and all the Champions ones, come from versions before learning. These battles don't show how the bot does against people. For that, see the [ladder games](docs/experiments/2026-12-25-ladder-by-version.md).
 
 These battles used fixed or random teams. In a separate test the same bot played both sides, so only the teams differed. The teams it builds itself [won 117 of 200](docs/experiments/2026-12-24-built-teams.md) against Smogon's sample teams, but it practises against those same teams, so expect less elsewhere.
 
@@ -66,6 +66,7 @@ You need a C++20 compiler, CMake, and a local Showdown server.
 cmake -S . -B build
 cmake --build build -j4
 cd build && ctest && cd ..                                # tests, a few seconds
+./scripts/build_fast.sh                                   # optional: a build that thinks about a third faster
 
 ./build/oubot arena --games 10 --logs logs                # against a simple bot
 ./build/oubot arena --vs search --games 100 --parallel 5 --threads 1 --ms 300 --logs data1
@@ -144,9 +145,9 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
 | `src/manager.cpp`, `src/process.cpp`, `src/exam.cpp`, `src/versions.cpp`, `src/ladder_stats.cpp` | the bot that runs itself: its day, its exams, and undoing changes; see [docs/run.md](docs/run.md) |
 | `src/trainer.cpp` | plays nonstop to find better numbers for `evaluation.cpp`; see [docs/training.md](docs/training.md) |
 | `src/network.cpp`, `src/network_trainer.cpp`, `src/fog.cpp` | a small neural network that can judge positions instead; off, see [docs/network.md](docs/network.md) |
-| `src/masters.cpp` | tests the master teams and keeps them up to date; see [docs/masters.md](docs/masters.md) |
+| `src/masters.cpp`, `src/judge.cpp` | tests the master teams, keeps them up to date, and picks which one plays; see [docs/masters.md](docs/masters.md) |
 | `src/synergy.cpp` | the rules for six Pokémon that fit together |
-| `src/reply_model.cpp`, `src/habit_model.cpp`, `src/expectation.cpp` | predict what the opponent will do now; off, see [docs/predicting-opponents.md](docs/predicting-opponents.md) |
+| `src/reply_model.cpp`, `src/habit_model.cpp`, `src/expectation.cpp`, `src/regulars.cpp` | predict what the opponent will do now; off, see [docs/predicting-opponents.md](docs/predicting-opponents.md) |
 | `src/mastery.cpp`, `src/lessons.cpp` | extra knowledge about practiced teams, used for the master teams, and lessons from losses (off); see [docs/mastery.md](docs/mastery.md) |
 | `src/teams.cpp`, `src/main.cpp` | team files and the command line |
 
@@ -160,7 +161,7 @@ time, and uses half of the processor. `--ms 5000` changes that to 5 seconds. The
   which is too close to call.
 - Random opponents (`--team random`) use Battle Factory sets, which are weaker than real teams.
 - The simulator is simplified. In a test, [99.6% of turns](docs/showdown-rules.md) ended exactly as on Showdown. Some special effects of rare moves and items are missing.
-- Stall teams are its hardest opponents. It won [16.5 of 31 games](docs/experiments/2026-12-26-unseen-teams.md) against them, and 118 of 159 against other teams it had never seen.
+- Stall teams are its hardest opponents. It won [16.5 of 31 games](docs/experiments/2026-12-26-unseen-teams.md) against them, and 118 of 159 against other teams it had never seen, and 11 of 35 in the latest test.
 - The networks that predict opponents [aren't in this repository](docs/predicting-opponents.md#do-more-battles-help). You can make your own.
 - It can be too sure of winning near the end of a battle. It lost 3 of the 15 ladder games in which it
   [said 95% or more](docs/experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost) at least four turns before the end.

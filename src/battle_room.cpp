@@ -120,9 +120,11 @@ void BattleRoom::readRating(const std::string& html) {
 void BattleRoom::remember() {
     remembered_ = true;
     BattleView::Recall recall;
-    if (memory_) recall = memory_->recall(record_.opponent, view_->theirSpecies());
+    std::vector<std::string> ours;
+    for (const FullSet& set : view_->ownTeam()) ours.push_back(set.species);
+    if (memory_) recall = memory_->recall(record_.opponent, view_->theirSpecies(), ours);
     view_->skill().begin(record_.opponentRating, recall.skill, recall.choices, recall.habits);
-    view_->expectation().begin(record_.opponentRating, recall.traits);
+    view_->expectation().begin(record_.opponentRating, recall.traits, recall.personal);
     if (record_.recognized.empty() && !recall.sets.empty()) {
         record_.recognized = "team recognized: " + std::to_string(recall.shared) + " of 6 Pokemon as in " + recall.source;
         if (recall.games) record_.recognized += "; " + std::to_string(recall.games) + " earlier games against this player";

@@ -5,7 +5,7 @@
 //
 // Update Showdown first; scripts/weekly.sh does both. Files written:
 //   data/gen9/*.json                   what everything is and does (stats, power, types...)
-//   data/meta/<format>/legal.json      what the format bans today
+//   data/meta/<format>/legal.json      what the format bans today, and what this generation doesn't have
 //   data/meta/<format>/changes.txt     every change this script has seen, newest first
 //
 // A new version replaces the old one only after a check, because a bot without its data can't play.
@@ -54,10 +54,11 @@ function differences(before, after) {
         .filter(key => key !== 'tier' && key !== 'legal' && short(before[key]) !== short(after[key]))
         .map(key => `${key} ${short(before[key])} -> ${short(after[key])}`);
 }
+// The data also has what only other generations have. Such an entry has the field "absent".
 for (const file of ['species.json', 'moves.json', 'items.json']) {
     const what = {'species.json': 'Pokemon', 'moves.json': 'moves', 'items.json': 'items'}[file];
-    const before = new Map(readJson(path.join(current, file)).map(x => [x.id, x]));
-    const after = new Map(readJson(path.join(fresh, file)).map(x => [x.id, x]));
+    const present = folder => new Map(readJson(path.join(folder, file)).filter(x => !x.absent).map(x => [x.id, x]));
+    const before = present(current), after = present(fresh);
     const gone = [...before.keys()].filter(id => !after.has(id));
     if (gone.length > MOST_GONE * before.size) throw new Error(`${gone.length} of ${before.size} ${what} are missing from the new data, so the old data stays`);
     note(`New ${what}, look whether the simulator knows what they do`, [...after.keys()].filter(id => !before.has(id)).map(id => after.get(id).name));
@@ -94,7 +95,10 @@ if (fs.existsSync(legalFile)) {
         note(`Allowed again, ${kind}`, before[kind].filter(id => !legal.banned[kind].includes(id)).map(id => find.get(id).name));
     }
 }
-save(legalFile, `{"date":"${legal.date}","banned":{\n${Object.entries(legal.banned).map(([kind, ids]) => `${JSON.stringify(kind)}:${JSON.stringify(ids)}`).join(',\n')}\n}}\n`);
+const elsewhere = all => all.filter(x => x.exists && ['Past', 'Future', 'LGPE'].includes(x.isNonstandard)).map(x => x.id).sort();
+legal.absent = {pokemon: elsewhere(dex.species.all()), moves: elsewhere(dex.moves.all()), items: elsewhere(dex.items.all()), abilities: elsewhere(dex.abilities.all())};
+const lines = lists => Object.entries(lists).map(([kind, ids]) => `${JSON.stringify(kind)}:${JSON.stringify(ids)}`).join(',\n');
+save(legalFile, `{"date":"${legal.date}","banned":{\n${lines(legal.banned)}\n},"absent":{\n${lines(legal.absent)}\n}}\n`);
 
 const changesFile = path.join(root, 'data', 'meta', format, 'changes.txt');
 if (changes.length) {

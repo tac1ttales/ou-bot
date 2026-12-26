@@ -83,14 +83,17 @@ public:
         std::string source;                                      // whose team it was
         double rocksMoved = 0;                                   // chance that a new Pokemon sets Stealth Rock
         std::map<std::string, double> leads;                     // chance to start with it
+        std::map<std::string, double> leadResults;               // our lead: how much better it did against them than the search promised
         std::map<std::pair<std::string, std::string>, std::map<std::string, int>> actions;   // {ours, theirs}: move id or "switch"
         int games = 0, turns = 0, switches = 0;                  // of this player
         SkillEstimate::Evidence skill{};                         // how carefully they chose, see skill.h
         int choices = 0;
         Habits habits{};                          // what they lean toward, with any team
         Traits traits{};                          // the same in more detail, see habit_model.h
+        std::shared_ptr<const ReplyModel> personal;   // a network that studied this player, see regulars.h
     };
     void setRecall(Recall recall) { recall_ = std::move(recall); }
+    const Recall& recalled() const { return recall_; }
     SkillEstimate& skill() { return skill_; }
     const SkillEstimate& skill() const { return skill_; }
     Expectation& expectation() { return expectation_; }

@@ -496,16 +496,26 @@ static double daysBetween(const std::string& from, const std::string& to) {
 }
 
 constexpr double kTeamHalfLife = 14;    // days
+constexpr double kLadderShare = 0.6;    // of the opponents come from the ladder, the others from tournaments and Smogon
 
 void TeamBuilder::prepareOpponents() {
     std::array<std::vector<Opponent>, kPlaystyles> byStyle;
     std::vector<Opponent> all;
     std::string today;      // the day of the newest team
-    for (const auto* list : {&meta_.sampleTeams(), &meta_.recentTeams(), &meta_.tournamentTeams()})
+    // We play on the ladder, but know far more tournament teams. So the teams that we met there and those of
+    // strong ladder players take part several times.
+    double ladder = 0;
+    for (const auto* list : {&meta_.facedTeams(), &meta_.recentTeams()}) for (const SampleTeam& t : *list) ladder += t.weight;
+    const double others = static_cast<double>(meta_.sampleTeams().size() + meta_.tournamentTeams().size());
+    const double copies = ladder > 0 ? std::max(1.0, kLadderShare / (1 - kLadderShare) * others / ladder) : 1;
+    for (const auto* list : {&meta_.sampleTeams(), &meta_.recentTeams(), &meta_.facedTeams(), &meta_.tournamentTeams()}) {
+        const bool fromLadder = list == &meta_.recentTeams() || list == &meta_.facedTeams();
         for (const SampleTeam& t : *list) {
-            all.push_back({&t, static_cast<int>(playstyleOf(sim_.dex(), t.pokemon))});
+            const Opponent opponent{&t, static_cast<int>(playstyleOf(sim_.dex(), t.pokemon))};
+            for (int i = static_cast<int>(std::lround(fromLadder ? copies * t.weight : 1)); i > 0; i--) all.push_back(opponent);
             today = std::max(today, t.date);
         }
+    }
     // Shuffled, so that the short early rounds also meet a fair mix. Always the same order. New teams tend
     // to come first: this is a draw where a team from two weeks ago has half as many tickets as one from
     // today. Smogon keeps its sample teams up to date, so those and others without a date count as new.

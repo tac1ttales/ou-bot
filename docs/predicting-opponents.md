@@ -38,6 +38,11 @@ expected. It is a **recurrent** network, which means that it has a memory: 48 nu
 After each turn it decides what to keep and what to overwrite. It also uses the sum of all differences from
 earlier battles against the same player, which the bot saves in `games.jsonl`.
 
+**Players we meet often** get their own copy of the first network (`Regulars`). Once we have played someone ten times, the copy learns
+from our battles against them, one after the other, and then predicts the next one together with the original (30% original, 70% copy).
+This mostly helps against bots, which play the same way every time but not the way people do. It happens in the background: when the bot starts, it goes
+through your saved battles (about half a minute for 432 battles), and after each battle it learns from that one. `--regulars no` turns it off.
+
 **3. How careful are they?** People make mistakes, but if the bot waits for a mistake that a careful player never makes, it
 plays badly itself. So `Expectation` keeps five explanations, from half as careful as is usual at this rating to
 eight times as careful, and checks after every turn which one fits best.
@@ -147,9 +152,10 @@ The bot starts with one Pokémon less, because otherwise it wins nearly everythi
 | --- | --- | --- |
 | 1,500 (2,000 games each) | 55.6% | 53.0% |
 | 6,000 (3,000 games each) | 60.8% | 63.8% |
+| 24,000 (1,000 games each, with the final network) | 66.2% | 70.5% |
 
-So the prediction needs thinking time to pay off, and then gains about 3 points (±2.5). Take this with a grain of salt: the simulated
-person comes from a network much like the one that predicts it, and real people are less obliging. (Measured with the network from 449,000 battles.)
+So the prediction needs thinking time to pay off, and then gains 3 to 4 points (the last two rows together: 3.3, ±2.1). Take this with a grain of salt: the simulated
+person comes from a network much like the one that predicts it, and real people are less obliging. (The first two rows used the network from 449,000 battles.)
 
 ### What went wrong on the way
 
@@ -158,6 +164,54 @@ person comes from a network much like the one that predicts it, and real people 
 - Before that, we tried asking "does this opponent play like a person or like our search?" The bot itself was taken for a person
   with 96% certainty, so that question was useless.
 - A stand-in for a person, made from the network itself, was too weak to measure anything: 617 of 700 won with the first version, 611 of 700 without.
+
+## Does it read each kind of opponent well?
+
+Measured on 432 of the bot's ladder games up to December 26, 2026. Every battle was predicted before learning from it. As in a real battle, the bot
+had to guess hidden sets.
+
+| Opponent | Choices | Right without their own network | With it | Surprise without | With it |
+| --- | --- | --- | --- | --- | --- |
+| A bot we met 174 times | 3,635 | 53.0% | 55.3% | 1.489 | 1.385 |
+| Other registered bots | 1,739 | 50.5% | 50.9% | 1.521 | 1.521 |
+| Everybody else | 3,408 | 46.2% | 46.2% | 1.758 | 1.757 |
+
+So it takes many battles. We met everybody else at most 30 times, and for most of them the network never came into play. Learning from the
+third battle on predicted them slightly better (1.513 instead of 1.521 for the other bots), but the choices didn't improve, so the bot waits for ten.
+
+People rated under 1300 are the hardest to predict (43%). From 1600 up it is 48%.
+Later turns are easier than early ones: 45% in the first five choices, 55% after twenty, because the bot has seen more of their team.
+
+**When it is sure, is it right?** Yes, nearly as often as it says, and only a little too sure at the top:
+
+| It gave its first guess | It came true |
+| --- | --- |
+| 41% | 41% |
+| 59% | 58% |
+| 77% | 75% |
+| 91% | 85% |
+
+**Does it act on that?** On the same battles, against players we had met before, it chose something else in about a quarter of the turns. Those choices were worth
+0.17 points of win chance per turn more (±0.12), and 0.29 (±0.13) with the players' own networks (used here from the fourth battle on), measured as in the table above.
+It never bets everything on one guess: the search weighs what it wins when the guess is right against what it loses when it is wrong.
+
+**Does it win more games?** We made a stand-in for one of our regular opponents: our search, mixed with the network that studied all 174 games. The bot knew only the first
+100 of them, had one Pokémon less, and both sides searched 12,000 steps per choice. 1,000 games each:
+
+| The bot expects | Won |
+| --- | --- |
+| good play (no prediction) | 73.7% |
+| what people usually do | 77.6% |
+| what this player does | 79.5% |
+
+Predicting helps (5.8 points between the first and last row, ±3.7). The step from the general to the personal prediction is within luck. A stand-in made from
+our own network is also easier to read than the real opponent.
+
+What we tried and dropped, because the predictions on the ladder games got no better:
+
+- One extra network for all bots together, and one for all people we met. Bots have little in common with each other, so only the personal network helps.
+- Expecting what the player did last time when the same two Pokémon met. The network does that better, because positions rarely repeat exactly.
+- Teaching the big network with guessed sets, as the bot sees them, instead of the real ones.
 
 ## The real test: a trial on the ladder
 
@@ -200,6 +254,7 @@ Champions has no replays here yet, so the bot plays there as before.
 | --- | --- |
 | `src/reply_model.cpp` | part 1: what the network sees, and its chances |
 | `src/habit_model.cpp` | part 2: the memory |
+| `src/regulars.cpp` | a network for each player we meet often |
 | `src/expectation.cpp` | part 3, and handing the prediction to the search |
 | `src/search.cpp` | `carelessChoice` draws the opponent's choice from it |
 | `src/learn.cpp` | learning all of it from replays |

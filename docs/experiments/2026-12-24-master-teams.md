@@ -206,3 +206,27 @@ match. We didn't test whether practice helped it.
 
 The table also shows how strong the stall teams are here: they won 148 of 171. That is against our own bot.
 Part of it may be that the bot plays badly *against* stall, so people may do better.
+
+## Hyper offense takes the Regenerator place (26 December)
+
+The project owner wanted more kinds of teams among the masters, hyper offense above all, also to beat stall. The team builder
+found two such teams that did well in new games. After 6,000 practice games each, they and three other teams
+played on our server, 0.1 seconds per choice, from both seats. The opponents were 30 strong teams that nobody had practiced
+against, and 14 stall teams, a little more than half of the games.
+We had planned 800 games and stopped after 648, because the difference to regenerator_1 was clear.
+
+| Team | Practiced | Against the 30 teams | Against stall | Together |
+| --- | --- | --- | --- | --- |
+| great_tusk_by_moltres_scl | yes | 39 of 58, 67% | 64 of 80, 80% | 103 of 138, 75% |
+| hyperoffense_moltres | yes | 40 of 61, 66% | 42 of 67, 63% | 82 of 128, 64% |
+| wishregenerator_original_2 | no | 37 of 57, 65% | 37 of 65, 57% | 74 of 122, 61% |
+| ho_3 (hyper offense) | yes | 31 of 51, 61% | 37 of 66, 56% | 68 of 117, 58% |
+| regenerator_1 | yes | 50 of 71, 70% | 24 of 72, 33% | 74 of 143, 52% |
+
+hyperoffense_moltres is about as good as regenerator_1 against ordinary teams and nearly twice as good against stall, which
+the team builder's earlier matches showed too. It takes the place, and regenerator_1 moves to the former masters.
+It shares only one Pokémon with any other master, ho_3 shares three with cinderace_3.
+
+In a short exam in our simulator (600 battles, give or take 2 points), practice lifted hyperoffense_moltres from
+61.2% to 67.5%. That exam rated zamazenta_2 with Heatran instead of Mimikyu at 75.2%, the Mimikyu version at 71.5%. We keep
+Mimikyu for now, because that team has the best record on the real ladder.

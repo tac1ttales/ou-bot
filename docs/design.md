@@ -54,6 +54,7 @@ Information only flows down this table. A later step never changes an earlier on
 | Plan ready for each weather and terrain that somebody can bring | `--plan-fields` | on | 613 to 585 and 2 ties with weather and terrain teams (51%). On because the old way calculated with the wrong weather |
 | Expecting their Terastallization, learned from replays | part of `--guide` and the set guesses | on | much better guesses at when and into what, but even in matches: 603 to 596 and 1 tie. On because it costs nothing ([how](tera.md), [experiment](experiments/2026-12-25-tera.md)) |
 | Opponent memory, known teams | `--memory`, `--known-teams` | on | 232 of 400 with it, 211 without |
+| Leads: theirs depends on our team, and ours that keep failing are avoided | `--lead-teams`, `--lead-results` | on | their leads are guessed slightly better; for ours a gain of up to 1 point is calculated, not measured ([experiment](experiments/2026-12-26-regulars.md)) |
 | Expecting their old choices again | `--habits` | off | 144 of 300 with it, 186 of 300 without ([experiment](experiments/2026-12-25-old-choices.md)) |
 | Strong teams, a wacky one only when exceptional | `--style` | best | 293 of 500 against half strong, half wacky ([experiment](experiments/2026-12-24-strong-teams.md)) |
 | Teams from the pool that `grow` improves | `--team` | on | 557 of 1,000 against freshly built teams ([experiment](experiments/2026-12-24-team-pool.md)) |

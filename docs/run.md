@@ -71,6 +71,7 @@ The first one in this list that is due:
 | `masters` | after new teams came in | practices the master teams again ([masters.md](masters.md)) |
 | `learn` | every 7 days | what people do, from their battles ([human-replays.md](human-replays.md)) |
 | `grow` | every 7 days | new teams of its own ([meta-teams.md](meta-teams.md)) |
+| `strongest` | every 7 days | searches for a team that beats the ladder's teams more often than the master teams do (see below) |
 | `train` | every 3 days | one round of training against itself ([training.md](training.md)) |
 
 A job that isn't finished when the study time is over goes on the next time. After ten study times without an end, it makes room for the others for a week. One that fails is tried again the next day.
@@ -100,6 +101,20 @@ than 15% of the games. A team is called losing after at least 40 games, and only
 All six sets of a team win and lose together, so the ladder can't say which one is at fault. It only gives an order: the
 Pokémon whose games went worst comes first. Then the job `fix` looks for a better set or another Pokémon for that place, and the
 changed team has to win two exams against the old one.
+
+## Looking for a stronger team
+
+The job `strongest` runs `scripts/find_strongest.sh`. That script invents new teams, and lets the best one and the master teams play on the
+private server against teams from the ladder and from tournaments that nobody practiced against. The new team has to win clearly more often.
+
+If it does, three things follow:
+
+1. It is saved in `teams/strongest/gen9ou`, and the next search starts from there too.
+2. It practices, and takes the test for a place among the [master teams](masters.md).
+3. If it gets a place, the bot with it plays an exam against the bot without it. It stays unless it clearly loses. One new team among several changes
+   the bot's results too little for a clear lead, and it has already shown twice that it is good.
+
+Expect "No team was clearly stronger" in most weeks.
 
 ## The trial of the prediction
 

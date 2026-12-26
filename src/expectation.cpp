@@ -7,7 +7,18 @@
 constexpr std::array<double, Traits::kCareLevels> kCare = {8, 4, 2, 1, 0.5};
 constexpr double kOddChoice = 0.05;          // share of choices that nothing explains
 constexpr double kCareVaries = 1;            // how much players of one rating differ, in doublings
+constexpr double kPersonal = 0.7;            // how far we go from what people do to what this player did before
 constexpr double kOldCare = 0.5;             // earlier battles count half: people learn, and have good and bad days
+
+std::vector<double> Expectation::usual(const PeopleModels& models, const ReplyModel* personal, const ReplyModel::Question& question) {
+    std::vector<double> chances = models.replies.chances(question);
+    if (!personal) return chances;
+    const std::vector<double> theirs = personal->chances(question);
+    double total = 0;
+    for (size_t i = 0; i < chances.size(); i++) total += chances[i] = std::pow(std::max(1e-9, chances[i]), 1 - kPersonal) * std::pow(std::max(1e-9, theirs[i]), kPersonal);
+    for (double& chance : chances) chance /= total;
+    return chances;
+}
 
 void Expectation::guide(SearchOptions& options, const Simulator& sim, const Past& past) const {
     if (!options.expectPeople || options.replyShare <= 0) return;
@@ -17,8 +28,8 @@ void Expectation::guide(SearchOptions& options, const Simulator& sim, const Past
     options.theirLean = {1, 1, 1, 1};
     options.people = [this, models = options.expectPeople, &sim, past](const State& s, int side, const ChoiceList& choices, int rating) {
         const ReplyModel::Question q = ReplyModel::describe(sim, s, side, choices, past, rating);
-        const std::vector<double> usual = models->replies.chances(q);
-        return models->habits ? models->habits->chances(q, usual, memory_, earlier_) : usual;
+        const std::vector<double> chances = usual(*models, personal_.get(), q);
+        return models->habits ? models->habits->chances(q, chances, memory_, earlier_) : chances;
     };
 }
 
@@ -45,7 +56,7 @@ void Expectation::expect(const SearchOptions& options, const Simulator& sim, con
         }
         if (choices.count < 2) continue;
         world.question = ReplyModel::describe(sim, w.world, 1, choices, past, rating_);
-        world.usual = options.expectPeople->replies.chances(world.question);
+        world.usual = usual(*options.expectPeople, personal_.get(), world.question);
         const std::vector<double> theirs = options.expectPeople->habits ? options.expectPeople->habits->chances(world.question, world.usual, memory_, earlier_) : world.usual;
         for (size_t k = 0; k < kCare.size(); k++) world.chances[k] = personChances(theirs, values, usualTemperature(rating_) / kCare[k]);
         waiting_.push_back(std::move(world));
@@ -92,7 +103,7 @@ double Expectation::care() const {
 }
 
 std::string Expectation::describe() const {
-    char text[200];
-    std::snprintf(text, sizeof text, "prediction: %.1f times as careful as usual at this rating, average surprise %.2f (%.0f choices seen, %.0f in earlier battles)", care(), game_.choices > 0 ? surprise_ / game_.choices : 0.0, game_.choices, earlier_.choices);
+    char text[240];
+    std::snprintf(text, sizeof text, "prediction: %.1f times as careful as usual at this rating, average surprise %.2f (%.0f choices seen, %.0f in earlier battles)%s", care(), game_.choices > 0 ? surprise_ / game_.choices : 0.0, game_.choices, earlier_.choices, personal_ ? ", studied this player" : "");
     return text;
 }

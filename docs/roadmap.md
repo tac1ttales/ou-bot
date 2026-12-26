@@ -31,6 +31,7 @@ The approach: [keep the search, and learn how it judges positions](decisions/000
 - [x] It [plays stall](stall.md)
 - [x] It [notices when something is wrong](surprises.md) and looks for the reason
 - [ ] It knows when to [give a Pokémon up](experiments/2026-12-25-sacrifices.md)
+- [ ] It [finds a team](experiments/2026-12-26-strongest-teams.md) that is proven stronger than its master teams
 - [ ] It wins as often against [stall](experiments/2026-12-26-unseen-teams.md) as against other teams
 - [x] It [sees through Zoroark's disguise](disguise.md)
 - [x] It can [run by itself](run.md): play, study, test and report

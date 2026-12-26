@@ -66,6 +66,13 @@ static void checkFormat(const std::string& root, const rules::Rules& ruleset, co
         CHECK(meta.typicalSet(id) == nullptr);
     }
 
+    // --- the teams we met ourselves ---
+    for (const SampleTeam& t : meta.facedTeams()) {
+        CHECK(t.pokemon.size() == 6);
+        CHECK(t.weight >= 1 && t.weight <= 3);
+        CHECK(t.rating >= 1400);
+    }
+
     if (meta.styles().known()) {
         double shares = 0;
         for (int i = 0; i < kPlaystyles; i++) shares += meta.styles().expected(i);

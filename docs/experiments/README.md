@@ -4,8 +4,12 @@ Every strength claim in this project points to an entry here.
 
 | Date | Question | Result |
 | --- | --- | --- |
+| 2026-12-26 | [What can the bot learn from a regular opponent?](2026-12-26-regulars.md) | Which leads fail against a team. The gain is calculated, up to 1 point. Two other ideas showed no gain and weren't built |
+| 2026-12-26 | [Can the bot build stronger teams when it knows what the ladder plays?](2026-12-26-strongest-teams.md) | Not proven yet: the first find won 77%, then 59% in new games. Against stall its teams differ hugely, from 10% to 83% |
+| 2026-12-26 | [Which decisions go wrong against walls?](2026-12-26-walls.md) | It hardly considered Trick, and counted boosts that Unaware ignores. Fixed, but no gain in battles |
+| 2026-12-26 | [How much does a faster program help?](2026-12-26-faster-build.md) | A third more thinking wins about 52%: 990 won, 910 lost |
 | 2026-12-26 | [What decides long games?](2026-12-26-long-games.md) | Clear patterns in 38,035 long battles between people, but correcting the bot's formula with them doesn't win more: 962 won, 1,035 lost, 3 tied. Not used |
-| 2026-12-26 | [Can the bot beat strong teams it has never seen? Is version 2026-12-26.1 stronger?](2026-12-26-unseen-teams.md) | It wins about 70% against them, with the new and the old version alike. Stall is the hardest. The new version is as strong as the old one, not stronger |
+| 2026-12-26 | [Can the bot beat strong teams it has never seen? Are the new versions stronger?](2026-12-26-unseen-teams.md) | It wins about 70% against them, with the new and the old version alike. Stall is the hardest. Neither 2026-12-26.1 nor 2026-12-26.2 is proven stronger than the version before |
 | 2026-12-26 | [Does the bot see through Zoroark's disguise?](2026-12-26-disguise.md) | Yes. When it is at least 90% sure, it is right 98% of the time. 170 won, 128 lost, 2 tied with a Zoroark on both teams |
 | 2026-12-26 | [Does the bot know abilities that work in stages?](2026-12-26-stage-abilities.md) | Now yes: 86% of 42,887 special turns were right, now 99.9%. Matches are even: 155 won, 155 lost, 2 tied |
 | 2026-12-25 | [Do the neural networks keep improving when they learn from themselves?](2026-12-25-network-rounds.md) | Hardly: 1,025 to 968 for round 4 against round 1. No difference against Foul Play: 80 and 79 of 100. Off |

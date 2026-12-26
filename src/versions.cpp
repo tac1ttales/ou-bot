@@ -60,7 +60,7 @@ std::vector<std::string> Versions::important(const std::vector<std::string>& fil
     std::vector<std::string> out;
     for (const std::string& file : files) {
         bool aside = notes.count(fs::path(file).filename().string()) > 0;
-        for (const fs::path& folder : fs::path(file).parent_path()) aside = aside || folder == "former" || folder == "retired" || folder == "ideas" || folder == "built" || folder == "advisor";
+        for (const fs::path& folder : fs::path(file).parent_path()) aside = aside || folder == "former" || folder == "retired" || folder == "ideas" || folder == "built" || folder == "advisor" || folder == "strongest";
         if (!aside) out.push_back(file);
     }
     return out;
@@ -115,6 +115,19 @@ int Versions::promote(const std::string& workshop, const std::string& what) {
     rememberOwn(files);
     for (const int old : numbers()) if (old <= version - kKept) fs::remove_all(fs::path(home_) / std::to_string(old));
     return version;
+}
+
+// Each file is exchanged in one step. After a crash the job does this again.
+void Versions::takeNotes(const std::string& workshop) {
+    const std::vector<std::string> files = changes(workshop);
+    for (const std::string& file : files) {
+        const fs::path from = fs::path(workshop) / file, live = fs::path(live_) / file;
+        if (!fs::exists(from)) { fs::remove(live); continue; }
+        fs::create_directories(live.parent_path());
+        fs::copy_file(from, live.string() + ".note", fs::copy_options::overwrite_existing);
+        fs::rename(live.string() + ".note", live);
+    }
+    rememberOwn(files);
 }
 
 // Moves the files of one version. After a crash in the middle it simply runs again, so every step

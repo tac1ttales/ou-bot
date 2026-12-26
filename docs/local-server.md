@@ -117,6 +117,20 @@ cmake -S . -B build
 cmake --build build -j4
 ```
 
+#### A faster build
+
+The bot plays better when it can think more, so a faster program is a stronger bot. This command takes about twice as long as
+the two above and replaces them:
+
+```
+./scripts/build_fast.sh
+```
+
+It builds the bot twice. The first one counts which parts of its own code run most while it thinks. The second one is
+arranged for that, and uses everything your processor can do. On our test computer it looked at 196,000 positions per second instead of
+147,000. `./build/oubot speed` measures yours. The program then runs only on computers with the same kind of processor, so build
+again on another one. It needs the compiler g++.
+
 ### 6. Let two bots battle
 
 ```

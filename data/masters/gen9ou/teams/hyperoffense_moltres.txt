@@ -1,0 +1,62 @@
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+EVs: 248 HP / 232 SpD / 28 Spe
+Calm Nature
+IVs: 0 Atk
+- Flamethrower
+- Will-O-Wisp
+- Hurricane
+- Roar
+
+Dragapult @ Choice Band
+Ability: Clear Body
+Tera Type: Dragon
+EVs: 252 Atk / 4 Def / 252 Spe
+Jolly Nature
+- Dragon Darts
+- U-turn
+- Will-O-Wisp
+- Phantom Force
+
+Zapdos @ Choice Specs
+Ability: Static
+Tera Type: Flying
+EVs: 4 Def / 252 SpA / 252 Spe
+Timid Nature
+IVs: 0 Atk
+- Hurricane
+- Heat Wave
+- Volt Switch
+- Thunderbolt
+
+Kingambit @ Black Glasses
+Ability: Supreme Overlord
+Tera Type: Fairy
+EVs: 252 Atk / 4 Def / 252 Spe
+Adamant Nature
+- Swords Dance
+- Kowtow Cleave
+- Low Kick
+- Sucker Punch
+
+Great Tusk @ Leftovers
+Ability: Protosynthesis
+Tera Type: Water
+EVs: 252 HP / 4 Atk / 252 Spe
+Jolly Nature
+- Headlong Rush
+- Rapid Spin
+- Ice Spinner
+- Stealth Rock
+
+Heatran @ Leftovers
+Ability: Flash Fire
+Tera Type: Bug
+EVs: 252 SpA / 4 SpD / 252 Spe
+Timid Nature
+- Magma Storm
+- Earth Power
+- Flash Cannon
+- Taunt
+

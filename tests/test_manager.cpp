@@ -49,11 +49,22 @@ static void testVersions(const fs::path& root) {
     change();
     check(state() == before, "work in the workshop changes nothing");
     check(versions.changes(shop) == std::vector<std::string>{"data/masters/a.txt", "data/masters/b.txt", "data/masters/new.txt"}, "changed, removed and new files");
-    check(Versions::important({"data/masters/x/masters.txt", "training/x/best.txt", "teams/pool/x/retired/a.txt"}) == std::vector<std::string>{"training/x/best.txt"}, "notes don't count");
+    check(Versions::important({"data/masters/x/masters.txt", "training/x/best.txt", "teams/pool/x/retired/a.txt", "teams/strongest/x/a.txt"}) == std::vector<std::string>{"training/x/best.txt"}, "notes don't count");
     check(versions.promote(shop, "a better bot") == 1 && state() == after, "promote");
     check(versions.undo() == "a better bot" && state() == before, "undo brings everything back");
     change();
     check(versions.promote(shop, "again") == 2, "a number is never used twice");
+
+    // Notes come in without a version, so "undo" still takes back the latest real change.
+    versions.makeWorkshop(shop);
+    write(shop + "/data/masters/masters.txt", "scores");
+    write(shop + "/teams/strongest/x/s.txt", "s1");
+    fs::remove(shop + "/teams/c.txt");
+    versions.takeNotes(shop);
+    check(versions.latest() == 2 && versions.changes(shop).empty(), "notes come in without a version");
+    check(read(live + "/data/masters/masters.txt") == "scores" && read(live + "/teams/strongest/x/s.txt") == "s1" && read(live + "/teams/c.txt") == "(missing)", "new and removed notes");
+    write(root / "bot/teams/c.txt", "c1");
+    check(versions.undo() == "again" && state() == before && read(live + "/data/masters/masters.txt") == "scores", "undo takes back the change, not the notes");
 
     // A crash at any moment: the note of the exchange is there, and some files have moved.
     for (int crash = 0; crash < 6; crash++) {

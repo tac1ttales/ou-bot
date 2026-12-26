@@ -61,6 +61,7 @@ GamePlan::GamePlan(const Dex& dex, const State& start, bool priority, bool weakO
             f.species = m.species;
             f.terastallized = m.terastallized;
             f.status = m.status;
+            f.item = m.item;
             f.burnHurts = m.ability != Ability::guts && m.ability != Ability::magicguard && m.ability != Ability::flareboost;
             f.poisonHurts = m.ability != Ability::poisonheal && m.ability != Ability::magicguard && m.ability != Ability::toxicboost;
             if (m.item == Item::leftovers || (m.item == Item::blacksludge && (m.types[0] == Type::Poison || m.types[1] == Type::Poison))) f.recovery += 1 / 16.0f;
@@ -140,6 +141,19 @@ GamePlan::GamePlan(const Dex& dex, const State& start, bool priority, bool weakO
 
 static float boostFactor(int stage) { return stage >= 0 ? (2 + stage) / 2.0f : 2.0f / (2 - stage); }
 
+// What the items that matter most in a duel do for their holder.
+struct ItemHelp { float speed = 1, physical = 1, special = 1; bool heals = false; };
+static ItemHelp helpOf(Item item) {
+    switch (item) {
+        case Item::choicescarf: return {1.5f, 1, 1, false};
+        case Item::choiceband: return {1, 1.5f, 1, false};
+        case Item::choicespecs: return {1, 1, 1.5f, false};
+        case Item::lifeorb: return {1, 1.3f, 1.3f, false};
+        case Item::leftovers: return {1, 1, 1, true};
+        default: return {};
+    }
+}
+
 GamePlan::Shape GamePlan::shapeOf(const State& s, int side) const {
     const Side& team = s.sides[side];
     Shape shape;
@@ -163,6 +177,14 @@ GamePlan::Shape GamePlan::shapeOf(const State& s, int side) const {
             case Status::Toxic: if (f.poisonHurts) shape.wear[i] += 3 / 16.0f; break;
             case Status::Sleep: case Status::Freeze: attack[0] = attack[1] = 0.6f; break;
             case Status::None: break;
+        }
+        if (m.item != f.item) {   // Trick or Knock Off: take away what the old item did and add what the new one does
+            const ItemHelp before = helpOf(f.item), now = helpOf(m.item);
+            shape.changed[i] = true;
+            shape.speed[i] *= now.speed / before.speed;
+            attack[kPhysical] *= now.physical / before.physical;
+            attack[kSpecial] *= now.special / before.special;
+            if (now.heals != before.heals) shape.wear[i] += before.heals ? 1 / 16.0f : -1 / 16.0f;
         }
         shape.attack[kPhysical][i] = attack[kPhysical];
         shape.attack[kSpecial][i] = attack[kSpecial];

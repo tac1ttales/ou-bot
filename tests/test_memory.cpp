@@ -1,4 +1,5 @@
 // Checks what the bot remembers about earlier opponents and similar teams.
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -56,6 +57,32 @@ int main(int argc, char** argv) {
     check(similar.sets["ogerpon"][0].keep.moves < memory.recall("Stranger", six).sets["ogerpon"][0].keep.moves && exact < recall.sets["garchomp"][0].keep.item, "trusts a similar team less than the same one, and a stranger less than the player");
     check(similar.rocksMoved > 0, "somebody has to replace the Stealth Rock user");
     check(memory.recall("Stranger", {"kyurem", "zapdos", "gholdengo", "kingambit", "pecharunt", "ironmoth"}).sets.empty(), "two shared Pokemon mean nothing");
+
+    // The lead can depend on which team we bring, and a lead of ours that keeps failing loses its place.
+    {
+        OpponentMemory rival(dex);
+        auto packed = [](const std::vector<std::string>& team) { std::string out; for (const auto& s : team) out += (out.empty() ? "" : "]") + s + "|||||||||||"; return out; };
+        const std::vector<std::string> a = {"greattusk", "zamazenta", "moltres", "primarina", "zapdos", "kingambit"}, b = {"cinderace", "dondozo", "toxapex", "blissey", "gliscor", "corviknight"};
+        std::vector<Evidence> team;
+        for (const std::string& s : six) team.push_back(mon(s));
+        auto add = [&](const std::vector<std::string>& ours, const std::string& lead, const std::string& choice, double won) {
+            SeenPlay p;
+            p.lead = lead;
+            OpponentMemory::Game game{"2026-01-01", packed(ours), team, p};
+            game.remember(choice, 0.6, won);
+            rival.add("Rival", game);
+        };
+        for (int i = 0; i < 8; i++) add(a, "garchomp", "lead with Great Tusk", 0);
+        for (int i = 0; i < 8; i++) add(b, "dragapult", "lead with Cinderace", 1);
+        auto against = rival.recall("Rival", six, a);
+        check(against.leads["garchomp"] > 2 * against.leads["dragapult"] && against.leads["dragapult"] > 0.1, "their lead against this team of ours counts most, the others still count");
+        check(std::abs(rival.recall("Rival", six).leads["garchomp"] - rival.recall("Rival", six).leads["dragapult"]) < 1e-9, "without our team, every game counts the same");
+        check(against.leadResults["greattusk"] < -0.12 && against.leadResults["greattusk"] > -0.2, "eight losses in a row lower a lead, but carefully");
+        check(against.leadResults.count("cinderace") == 0, "only leads of the team we bring");
+        rival.lessons = {1, false};
+        against = rival.recall("Rival", six, a);
+        check(against.leadResults.empty() && std::abs(against.leads["garchomp"] - against.leads["dragapult"]) < 1e-9, "both lessons can be switched off");
+    }
 
     // In a new battle, Garchomp meets Great Tusk again, where this player once used Stealth Rock.
     BattleView view(dex);

@@ -75,6 +75,7 @@ if [ -d $showdown/dist/sim ]; then
         if [ -d "$masters/$kind" ]; then node scripts/drop_banned.js $showdown "$format" "$masters/$kind" "$masters/former/$kind" || missed "Master teams"; fi
     done
     node scripts/update_recent.js $showdown "$format" || missed "What is popular now"
+    node scripts/update_faced.js $showdown "$format" || missed "The teams we met on the ladder"
 fi
 if [ $complete = yes ]; then date +%F > "$stamp"; echo "The metagame data is up to date."; fi
 if [ $data_only = yes ]; then [ $complete = yes ]; exit; fi      # fails when something was not updated

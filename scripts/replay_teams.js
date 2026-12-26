@@ -83,10 +83,23 @@ function readLog(log, dex) {
     return sides;
 }
 
+// A spread for a Pokemon whose attacking item is in none of the known sets: Choice Specs on the EVs of a
+// wall would make no sense. Takes the most used spread that attacks, or else full attack and Speed.
+const ATTACKING = new Set(['choicespecs', 'choiceband', 'choicescarf', 'lifeorb']);
+function attackingSpread(moves, item, stats, dex) {
+    const physical = item === 'choiceband' || (item !== 'choicespecs' && moves.filter(m => dex.moves.get(m).category === 'Physical').length * 2 > moves.length);
+    const stat = physical ? 1 : 3;
+    for (const spread of Object.keys((stats && stats.spreads) || {})) {     // "Jolly:0/252/4/0/0/252", most used first
+        const [nature, numbers] = spread.split(':'), evs = numbers.split('/').map(Number);
+        if (evs[stat] >= 200) return {nature: toId(nature), evs};
+    }
+    return {nature: physical ? 'jolly' : 'timid', evs: physical ? [0, 252, 4, 0, 0, 252] : [0, 0, 4, 252, 0, 252]};
+}
+
 // Completes one Pokemon with the known set that fits best.
 // sets: hand-written sets for this species. stats: its ladder statistics, or undefined.
 // banned: items that a teammate already has, in formats that allow each item once.
-function complete(seen, sets, stats, banned = () => false) {
+function complete(seen, sets, stats, banned = () => false, dex = null) {
     const share = (table, id) => (stats && stats[table][id]) || 0;
     const best = (list, table) => [...list].sort((a, b) => share(table, b) - share(table, a))[0];
     const itemFits = id => !banned(id) && !(seen.notBoots && id === 'heavydutyboots') && !(seen.notChoice && id.startsWith('choice')) && !(seen.notVest && id === 'assaultvest');
@@ -122,10 +135,12 @@ function complete(seen, sets, stats, banned = () => false) {
     let tera = seen.tera;
     if (!tera && set.tera.length) { tera = best(set.tera, 'tera'); guessed.push('tera'); }
     if (!seen.ability) guessed.push('ability');
+    let nature = set.natures[0], evs = set.evs[0];
+    if (dex && ATTACKING.has(item) && !set.items.includes(item)) ({nature, evs} = attackingSpread(moves, item, stats, dex));
     guessed.push('spread');                                        // a log never shows EVs or natures
     return {
         species: toId(seen.species), label: '', source: 'tournament', moves: moves.map(m => [m]), abilities: [seen.ability || set.abilities[0]],
-        items: [item], natures: set.natures.slice(0, 1), evs: set.evs.slice(0, 1), ivs: set.ivs, tera: tera ? [tera] : [], guessed,
+        items: [item], natures: nature ? [nature] : [], evs: [evs], ivs: set.ivs, tera: tera ? [tera] : [], guessed,
     };
 }
 
@@ -138,7 +153,7 @@ function completeTeam(pokemon, sets, stats, dex, oneOfEachItem) {
     for (const p of pokemon) {
         const id = toId(p.species);
         const mega = Object.keys(sets).filter(s => s.startsWith(`${id}mega`));   // sets are also listed under the Mega's name
-        const team = complete(p, [...(sets[id] || []), ...mega.flatMap(m => sets[m])], stats[id] || stats[mega[0]], banned);
+        const team = complete(p, [...(sets[id] || []), ...mega.flatMap(m => sets[m])], stats[id] || stats[mega[0]], banned, dex);
         if (!team) return null;
         taken.add(team.items[0]);
         out.push(team);

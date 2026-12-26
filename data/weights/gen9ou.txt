@@ -65,3 +65,4 @@ hazards_stay            -4.96
 boots_help              -0.32
 screens_for_setup       -0.22
 web_helps               -4.44
+tied_wall              -50.00

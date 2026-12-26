@@ -93,6 +93,18 @@ alive. An old choice also hides the danger of all the others.
 `--habits yes` turns it back on. The bot still remembers sets and leads. For predicting choices there is a better
 way that looks at the whole position: [predicting-opponents.md](predicting-opponents.md).
 
+## Learning from its own leads
+
+At team preview the search finds most of our leads about equally good, so it used to send out the same one every time,
+also after losing with it. Now the bot looks at its earlier games against this player with the same teams, or almost:
+
+- **Our lead:** it compares how those games ended with the win chance it had promised. A lead that did worse loses a few
+  points, and another one gets a try. One game counts little, because it is mostly luck.
+- **Their lead:** many people choose it after seeing our team. So a game in which we had another team counts only a third.
+
+This works from one ladder game to the next, without a new version ([experiment](experiments/2026-12-26-regulars.md)). It
+can find a better lead, but it can't rescue a team that is simply bad against theirs.
+
 ## Being harder to learn
 
 - It chooses its team for each opponent. In about a second it plays quick practice battles between
@@ -108,6 +120,8 @@ way that looks at the whole position: [predicting-opponents.md](predicting-oppon
 | `--logs DIR` | where games are saved | `logs/games`, or `logs/ladder` |
 | `--memory DIR` | folder to remember from, or `off` | `logs` |
 | `--habits yes` | expect opponents to repeat what they did in earlier games | off |
+| `--lead-results no` | don't avoid leads that did worse than expected | on |
+| `--lead-teams no` | expect the same lead whichever team we bring | on |
 | `--known-teams off` | don't recognize published teams | on |
 
 The arena keeps the memory off unless you ask for it. Most of its teams are published, so the

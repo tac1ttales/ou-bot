@@ -109,6 +109,20 @@ int main(int argc, char** argv) {
     try { growPool(sim, o); } catch (const std::exception&) { refused = true; }
     CHECK(refused && std::filesystem::exists(root + "/mine/my_team.txt"));
 
+    // The search for the strongest teams, as small as possible. What it finds must be new and fit together.
+    GrowOptions s = o;
+    s.folder = root + "/nothing";
+    s.generations = 1;
+    s.practiceGames = 1;
+    s.examGames = 2;
+    s.examSteps = 16;
+    s.without = "zamazenta";
+    const StrongTeams strong = findStrongest(sim, s, {{"known", pool[0].sets}});
+    CHECK(strong.known.size() == 1 && strong.known[0].games == 2);
+    CHECK(!strong.found.empty() && !strong.opponents.empty());
+    for (const StrongTeam& t : strong.found) CHECK(t.sets.size() == 6 && t.games == 2 && packTeam(dex, t.sets) != packTeam(dex, pool[0].sets));
+    for (const StrongTeam& t : strong.found) for (const FullSet& set : t.sets) CHECK(set.species.find("amazenta") == std::string::npos);
+
     std::filesystem::remove_all(root);
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     return failures ? 1 : 0;

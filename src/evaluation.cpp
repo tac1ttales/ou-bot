@@ -32,6 +32,7 @@ static constexpr WeightInfo kInfo[] = {
     {"regenerator_alive", 0}, {"regenerator_hurt", 0}, {"healer_alive", 0}, {"healer_hurt", 0}, {"hazards_stay", 0}, {"boots_help", 0},
     {"screens_for_setup", 0}, {"web_helps", 0},
     {"plan_holds", 0}, {"plan_holds_easily", 0},
+    {"tied_wall", 0},
 };
 static_assert(sizeof kInfo / sizeof kInfo[0] == kWeights, "every weight needs a name and a number");
 
@@ -171,6 +172,20 @@ int TypeAdvantages::answer(const Dex& dex, std::array<Type, 2> mine, std::array<
     return best >= 4 ? 2 : best >= 2 ? 1 : best >= 1 ? 0 : best >= 0.5 ? -1 : -2;
 }
 
+// A Choice item allows only one move until the Pokemon leaves, so a wall can't heal and do its job.
+// One that knows Trick itself can hand the item on, so it doesn't count.
+static bool isTiedWall(const Dex& dex, const Mon& m) {
+    if (m.item != Item::choiceband && m.item != Item::choicescarf && m.item != Item::choicespecs) return false;
+    int status = 0;
+    for (const MoveSlot& slot : m.moves) {
+        if (slot.id < 0) continue;
+        const MoveData& move = dex.move(slot.id);
+        if (move.special == Special::trick || move.special == Special::switcheroo) return false;
+        status += !move.damaging();
+    }
+    return status >= 2;
+}
+
 template <class Sink>
 static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
     static const TypeAdvantages typeAdvantage(dex);      // the type chart is the same in all our formats
@@ -210,6 +225,7 @@ static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
             }
         }
         out.endMon();
+        if (isTiedWall(dex, m)) out.add(Weight::TiedWall, 1);
         for (const MoveSlot& slot : m.moves) {
             if (slot.id < 0 || slot.pp > 3) continue;
             const MoveData& move = dex.move(slot.id);
@@ -228,12 +244,17 @@ static void describeSide(const Dex& dex, const State& s, int side, Sink& out) {
     if (me.active >= 0 && me.mon().alive()) {
         const Mon& m = me.mon();
         const bool physical = m.stats[ATK] >= m.stats[SPA];
-        const double attackBoost = stage(me.boosts[physical ? ATK : SPA]), health = static_cast<double>(m.hp) / m.maxhp;
+        // Unaware ignores the boosts of whoever it fights. They count again when it leaves.
+        const bool unaware = foe.active >= 0 && foe.mon().alive() && foe.mon().ability == Ability::unaware;
+        const bool breaks = m.ability == Ability::moldbreaker || m.ability == Ability::teravolt || m.ability == Ability::turboblaze;
+        const double attackBoost = unaware && !breaks ? 0 : stage(me.boosts[physical ? ATK : SPA]), health = static_cast<double>(m.hp) / m.maxhp;
         out.add(Weight::AttackBoost, attackBoost);
         out.add(Weight::BoostWhenHealthy, attackBoost * health);
         out.add(Weight::SpeedBoost, stage(me.boosts[SPE]));
-        out.add(Weight::DefenseBoost, stage(me.boosts[DEF]));
-        out.add(Weight::SpDefBoost, stage(me.boosts[SPD]));
+        if (!unaware) {
+            out.add(Weight::DefenseBoost, stage(me.boosts[DEF]));
+            out.add(Weight::SpDefBoost, stage(me.boosts[SPD]));
+        }
         if (me.boosts[EVA] < 0) out.add(Weight::LoweredEvasion, stage(-me.boosts[EVA]));
         for (const auto& [vol, weight] : {std::pair{Vol::Substitute, Weight::Substitute}, {Vol::LeechSeed, Weight::LeechSeed}, {Vol::Confusion, Weight::Confused},
                                           {Vol::SaltCure, Weight::SaltCure}, {Vol::Yawn, Weight::Yawn}, {Vol::Encore, Weight::Encored}, {Vol::Paradox, Weight::Paradox}})

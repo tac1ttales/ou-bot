@@ -2,6 +2,7 @@
 
 What happened, newest first. Each entry says what was done, what was learned and what comes next. Failed attempts belong here too.
 
+- [2026-12-26: Leads, walls, and version 2026-12-26.2](2026-12-26-leads-and-walls.md)
 - [2026-12-26: A bot that runs itself, and version 2026-12-26.1](2026-12-26-running-by-itself.md)
 - [2026-12-25: Stall, surprises, and version 2026-12-25.2](2026-12-25-stall-and-surprises.md)
 - [2026-12-25: Master teams, and version 2026-12-25.1](2026-12-25-master-teams.md)

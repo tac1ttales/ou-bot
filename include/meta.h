@@ -39,6 +39,8 @@ struct SampleTeam {
     bool exact = true;            // false: read from a replay, with the hidden parts guessed
     std::vector<FullSet> pokemon;
     std::string date;             // the day it was played, "2026-12-24"; empty: not told
+    int rating = 0;               // of the ladder player who used it, 0 = not told
+    double weight = 1;            // how often it should come up, next to the others of its list
 };
 
 class Meta {
@@ -61,6 +63,8 @@ public:
     const std::vector<SampleTeam>& tournamentTeams() const { return tournamentTeams_; }
     // Teams that strong ladder players used in the last two weeks; empty until scripts/update_recent.js has run.
     const std::vector<SampleTeam>& recentTeams() const { return recentTeams_; }
+    // Teams that the bot met on the ladder itself; empty until scripts/update_faced.js has read our games.
+    const std::vector<SampleTeam>& facedTeams() const { return facedTeams_; }
     int recentSides() const { return recentSides_; }           // how many teams the recent numbers count, 0 = we have none
     const std::string& recentUntil() const { return recentUntil_; }          // "2026-12-24"
     int tournamentSides() const { return tournamentSides_; }   // how many teams the tournament numbers count
@@ -74,6 +78,7 @@ private:
     void addCandidate(const Dex& dex, const std::string& id, const Json& set);
     int addSet(Candidate c);
     void loadRecent(const Dex& dex, const std::string& path);
+    void loadFaced(const Dex& dex, const std::string& path);
     void loadTournaments(const Dex& dex, const std::string& path);
     double howCommon(const Candidate& c) const;
 
@@ -83,7 +88,7 @@ private:
     std::vector<Shares> history_;   // one table per month, oldest first
     Legal legal_;
     std::vector<Candidate> candidates_;
-    std::vector<SampleTeam> sampleTeams_, tournamentTeams_, recentTeams_;
+    std::vector<SampleTeam> sampleTeams_, tournamentTeams_, recentTeams_, facedTeams_;
     std::map<std::string, int> knownSets_;   // to skip sets we already have; the number is the candidate's
     int tournamentSides_ = 0, recentSides_ = 0;
     std::string recentUntil_;

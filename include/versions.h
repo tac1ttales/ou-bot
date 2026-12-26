@@ -21,6 +21,9 @@ public:
 
     // Puts the workshop's changes in place. Returns the number of the new version.
     int promote(const std::string& workshop, const std::string& what);
+    // For changes that don't matter for play, such as scores: puts them in place without making a version.
+    // Otherwise "undo" would take back these notes instead of the latest real change.
+    void takeNotes(const std::string& workshop);
     // Takes the latest version back. Returns what it was, or "" when there is nothing to take back.
     std::string undo();
     // Finishes a promote or undo that a crash cut off. Call it before anything else.

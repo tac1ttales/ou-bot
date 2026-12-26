@@ -34,6 +34,8 @@ struct Replay {
 // The log is one line of the files that scripts/update_replays.js writes. A replay that we
 // cannot read reliably (it broke off, or has a Pokemon that disguises itself) has no turns.
 Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::string& jsonLine, Rng& rng, int worldsPerPlayer = 0);
+// The same from the lines of a battle log, such as those of our own battles. It has no id and no time.
+Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::vector<std::string>& lines, Rng& rng, int worldsPerPlayer = 0);
 
 // Both teams of a replay: the six Pokemon of each, with everything that the whole battle showed about
 // them. The items are the ones they started with. Empty when we cannot read the replay reliably.

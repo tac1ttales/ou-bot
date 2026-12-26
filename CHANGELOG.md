@@ -2,6 +2,30 @@
 
 Notable changes to ou-bot, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026-12-26.2]
+
+Not proven stronger than 2026-12-26.1 ([experiment](docs/experiments/2026-12-26-unseen-teams.md)).
+
+### Added
+
+- The bot learns about leads from its own games: it avoids a lead that did worse against a team than it expected, and expects the lead that an opponent uses against the team it brings (`--lead-results`, `--lead-teams`, [memory.md](docs/memory.md#learning-from-its-own-leads)).
+- With `--reply` or `--reply-trial`, the bot studies players it has met ten times or more (`--regulars`, [predicting-opponents.md](docs/predicting-opponents.md#does-it-read-each-kind-of-opponent-well)).
+- `./scripts/build_fast.sh` builds a bot that thinks about a third faster, and `oubot speed` measures it ([local-server.md](docs/local-server.md#a-faster-build)).
+- `scripts/find_strongest.sh` looks for the strongest team against what the bot meets on the ladder. `oubot run` does that every week ([meta-teams.md](docs/meta-teams.md#the-strongest-team-for-the-ladder)).
+- The team builder practices against the teams that the bot met on the ladder, refreshed every week.
+
+### Changed
+
+- A hyper offense team with Moltres is the sixth master team. It took the place of the Regenerator team, which lost to stall ([experiment](docs/experiments/2026-12-24-master-teams.md#hyper-offense-takes-the-regenerator-place-26-december)).
+- The bot weighs each master team's exam and its ladder record together, and plays the better ones a little more often ([masters.md](docs/masters.md#which-master-plays)).
+- The bot judges walls better: a Choice item cripples a wall, boosts count nothing against Unaware, and the game plan follows items that change hands ([stall.md](docs/stall.md)).
+- The team builder no longer puts a status move on a Pokémon with a Choice item, except Trick, Switcheroo and Healing Wish.
+
+### Fixed
+
+- Former master teams stay out of play, even when their files are still there after an update.
+- `oubot undo` and the ladder check take back the latest real change, even if the bot saved new scores after it.
+
 ## [2026-12-26.1]
 
 As strong as 2026-12-25.2 in our matches, not stronger ([experiment](docs/experiments/2026-12-26-unseen-teams.md)). The gain is in what it can do.

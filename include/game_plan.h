@@ -60,6 +60,7 @@ private:
         int16_t species = -1;                   // as it was at the start
         bool terastallized = false;
         Status status = Status::None;
+        Item item = Item::None;                 // at the start; Trick and Knock Off can change it later
         std::array<float, 2> speed{};           // by form, without boosts, paralysis and Tailwind
         int8_t startForm = 0;                   // the form that the prepared numbers are for
         float recovery = 0;                     // share of its HP that its item gives back per turn. Healing

@@ -11,7 +11,7 @@ rate that we can prove.
 ```
 
 The bot plays its master teams unless you choose others with `--team`. It picks a different
-master team from game to game, and brings what it learned about that team ([mastery.md](mastery.md)). The teams are in `data/masters/gen9ou/teams`, and `masters.txt` next to that
+master team from game to game, the better ones a little more often ([how it judges them](#which-master-plays)), and brings what it learned about that team ([mastery.md](mastery.md)). The teams are in `data/masters/gen9ou/teams`, and `masters.txt` next to that
 folder lists their scores.
 
 ## Keep them up to date
@@ -44,6 +44,26 @@ replace that one.
 
 Before any of this, the six Pokémon must fit together. A team that brings rain which nobody uses is
 refused, however often it wins ([meta-teams.md](meta-teams.md)).
+
+## Which master plays
+
+At its start the bot prints what it thinks of each master, for example:
+
+```
+zamazenta_2    77 ladder games, +12.7 wins more than its ratings predict. Judged +3 points against our average, give or take 4.
+```
+
+`src/judge.cpp` puts the evidence together, because each kind is wrong in its own way:
+
+- **The exam** has many battles, but against our own bot. People and other bots play differently. So only a part
+  of a difference in the exam counts. It counts for nothing when the masters took different exams.
+- **Ladder games** are what matters, but there are few per team, so luck plays a big part. The more a team has
+  played, the more its own record counts. The ratings say how many wins to expect, so beating strong opponents counts for more.
+
+How the six fit together and what people bring these days count earlier: they decide which teams get into the exam.
+
+A team that seems 5 points better is picked about 1.5 times as often, and never more than 2.2 times. So all of them keep
+playing. That makes the bot harder to prepare for, and a team we are wrong about can still show it.
 
 ## When they change
 

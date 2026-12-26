@@ -92,6 +92,8 @@ the bot plays exactly as before.
 - One-on-one fights use the usual damage of the best move. Healing moves only count for the last two weights.
   Status moves and switching are left to the search.
 - Boosts do nothing against a Pokémon with Unaware, unless the attacker breaks abilities.
+- When an item changes hands or is knocked off, the plan corrects for Choice items, Life Orb and Leftovers. It ignores
+  other items that change, and that a Choice item allows only one move.
 - A priority move, such as Sucker Punch, can finish a foe that is faster. It counts as if it always works,
   a little weaker for moves that can fail, and Psychic Terrain and abilities such as Armor Tail stop it.
 - A sweeper has to beat everyone in a row, and each foe comes in unhurt by hazards.

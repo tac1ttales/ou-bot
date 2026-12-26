@@ -1,4 +1,4 @@
-// What the format bans today. The bot knows every Pokemon and move, whether they are allowed or not;
+// What the format bans today, and what only other generations have. The bot knows every Pokemon and move, whether they are allowed or not;
 // this says which of them can turn up. scripts/update_rules.js writes the list once a week.
 #pragma once
 

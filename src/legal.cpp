@@ -10,7 +10,7 @@ Legal::Legal(const std::string& metaFolder) {
     const std::string file = metaFolder + "/legal.json";
     if (!std::filesystem::exists(file)) return;
     const Json all = Json::parseFile(file);
-    const auto read = [&](const char* kind, Ids& ids) { for (const Json& id : all["banned"][kind].items()) ids.insert(id.asString()); };
+    const auto read = [&](const char* kind, Ids& ids) { for (const char* why : {"banned", "absent"}) for (const Json& id : all[why][kind].items()) ids.insert(id.asString()); };
     read("pokemon", pokemon_);
     read("moves", moves_);
     read("items", items_);

@@ -43,6 +43,22 @@ That complete copy played again:
 So version 2026-12-26.1 is **as strong as 2026-12-25.2, not stronger**. The gain is in what it can do: run by itself, get out of endless stall games,
 watch strong players, and refresh its data every week.
 
+## Version 2026-12-26.2
+
+The same three matches, 0.2 s a choice. The new version used the faster build (`./scripts/build_fast.sh`), the old one the normal build.
+
+| Match | New | Old |
+| --- | --- | --- |
+| The 30 unseen teams, both versions at the same time | 79.5 of 119 (67%) | 74.5 of 111 (67%) |
+| The 30 unseen teams, all games | 137.5 of 217 (63%) | 119.5 of 179 (67%) |
+| Same teams on both sides | 83, and 1 tie | 75 |
+| Own teams | 43, and 1 tie | 50 |
+| Own teams, after the Moltres offense took the place of a master team | 90, and 2 ties | 77 |
+
+The first 98 games of the new version gave only 59%, so we played the test again with both versions side by side. There they were equal.
+The last row is 54%, give or take 4 points. So nothing here proves a real difference in either direction.
+The pieces for regular opponents (`--lead-results`, `--regulars`) can't show in these matches, because memory was off. Stall stayed the hardest: 11 of 35 for both together.
+
 ## What it means
 
 - **New teams by themselves are not a weak spot.** The bot does about as well against them as against teams it knows.

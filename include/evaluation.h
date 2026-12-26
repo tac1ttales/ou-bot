@@ -37,6 +37,8 @@ enum class Weight : uint8_t {
     ScreensForSetup, WebHelps,
     // Also from the plan: how many foes one of ours can hold out against by healing.
     PlanHolds, PlanHoldsEasily,
+    // For every living Pokemon that a Choice item ties to one move although it needs several, like a wall that was given one with Trick.
+    TiedWall,
     Count
 };
 constexpr size_t kWeights = static_cast<size_t>(Weight::Count);

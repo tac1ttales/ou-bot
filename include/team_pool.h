@@ -58,6 +58,12 @@ struct GrowOptions {
     int examGames = 1000;
     bool onlyInvent = false;      // spend every round on original teams, instead of every fourth
     bool onlyVersions = false;    // spend every round on other sets for the teams we have
+    int generations = 8;          // for findStrongest
+    int examSteps = 1024;         // steps per choice in its exam; practice uses search.iterations
+    std::string against;          // a folder of teams that also play against us, such as teams/stall
+    double againstShare = 0.3;    // their part of all opponents
+    std::string without;          // for findStrongest: no team with this Pokemon, because we have enough of those (its id)
+    double examGuide = 0;         // SearchOptions::guideWeight in that exam; practice goes without, which is faster
     std::optional<Playstyle> playstyle;     // spend every round on teams of this playstyle; they need not be original
     std::optional<Theme> theme;             // the same for a theme, such as Regenerator
     int threads = 4;
@@ -76,6 +82,23 @@ std::vector<PoolTeam> loadPool(const std::string& folder);
 void countRealGames(const Dex& dex, const std::string& folder, std::vector<PoolTeam>& pool);
 // Improves the pool until the last round, or until `stopping` turns true. Saves after every round.
 void growPool(const Simulator& sim, const GrowOptions& options);
+
+// The strongest teams we can find, for the opponents that turn up on the ladder. Everybody starts: our own
+// teams, the ones of good players and new ones. The best have changed copies, for several generations. At
+// last the best few, which differ from each other, think longer and play opponents that nobody has practiced
+// against. `known` are teams to start from and to compare with, such as the masters. With a playstyle or a
+// theme, only teams of that kind are looked for. Changes no files.
+struct StrongTeam {
+    Team sets;
+    std::string origin;           // "from cinderace_3: Zapdos instead of Kyurem"
+    int games = 0;
+    double wins = 0;              // in the last exam
+};
+struct StrongTeams {
+    std::vector<StrongTeam> found, known;       // each best first
+    std::vector<Team> opponents;                // the ones of the exam; a team that we met often is in here more than once
+};
+StrongTeams findStrongest(const Simulator& sim, const GrowOptions& options, const std::vector<std::pair<std::string, Team>>& known);
 
 // When one Pokemon of a team keeps losing: what could stand in its place?
 struct Fix {

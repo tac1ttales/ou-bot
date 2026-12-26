@@ -100,11 +100,15 @@ Facts collect(const Dex& dex, const std::vector<std::string>& lines) {
 }  // namespace
 
 Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::string& jsonLine, Rng& rng, int worldsPerPlayer) {
-    Replay out;
     const Json j = Json::parse(jsonLine);
+    Replay out = readReplay(dex, sets, splitString(j["log"].asString(), '\n'), rng, worldsPerPlayer);
     out.id = j["id"].asString();
     out.time = static_cast<long>(j["uploadtime"].asNumber());
-    const auto lines = splitString(j["log"].asString(), '\n');
+    return out;
+}
+
+Replay readReplay(const Dex& dex, const SetPredictor& sets, const std::vector<std::string>& lines, Rng& rng, int worldsPerPlayer) {
+    Replay out;
     std::string winner;
     bool disguises = false;
     int pokemon = 0;

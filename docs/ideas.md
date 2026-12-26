@@ -36,6 +36,9 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | [Expecting their Terastallization](tera.md) | Which type will it be, who gets it, and when? | clearly better guesses; 603 won, 596 lost, 1 tied |
 | [Seeing through Zoroark's disguise](disguise.md) | Work out how likely it is that the Pokémon in front of us is really Zoroark | 170 won, 128 lost, 2 tied when both teams have one; 96 to 101 and 3 ties without one |
 | [Leaving circles](luck.md) | When ahead in a battle that goes round in circles, try something else instead of accepting a tie | no ties while ahead in 60 stall battles, 10 in 120 before |
+| [A faster build](experiments/2026-12-26-faster-build.md) | The compiler watches the bot think, then arranges the program for that | thinks a third faster; that much more time won 990 and lost 910 |
+| [Learning which leads fail](experiments/2026-12-26-regulars.md) | After losing with a lead against a team, try another one | a gain of up to 1 point is calculated, not measured in games |
+| [Judging walls better](experiments/2026-12-26-walls.md) | Trick a Choice item onto a wall, and don't trust boosts against Unaware | right on the lost turns, but 50.2% of 1,500 and 49.4% of 2,000 battles, so no gain |
 | [Strong team styles](team-styles.md) | Know what weather, terrain, Regenerator and lasting hazards are worth, and recognize 24 plans instead of 7 | winners predicted better, but [1,007 won, 959 lost](experiments/2026-12-25-team-styles.md), so no proven gain |
 | [Noticing abilities that stay silent](experiments/2026-12-26-unseen-teams.md) | Poison that doesn't hurt means Magic Guard or Poison Heal | 415 abilities known instead of 327 in 190 battles, none of the new ones wrong; wins not tested separately |
 | [Abilities that work in stages, and the whole Pokédex](experiments/2026-12-26-stage-abilities.md) | Know every Pokémon, move, item and ability, whatever is legal at the moment | 86% of 42,887 special turns were right, now 99.9%; 155 won, 155 lost, 2 tied |
@@ -54,6 +57,7 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | [Second network](experiments/2026-12-24-move-network.md) | Learn by itself which moves to look at first | 1,521 to 1,471 against the guide from people |
 | [Networks that teach themselves in rounds](experiments/2026-12-25-network-rounds.md) | The bot's long searches teach the networks, which then guide the next searches | round 4 against round 1: 1,025 to 968 and 7 ties. 57% at 20 ms, but no proven gain at 150 ms or against Foul Play |
 | [Safer moves](experiments/2026-12-25-luck.md) | Of two equally good moves, take the one that a critical hit or a miss can't ruin | 479 won, 521 lost. The search already counts the risk |
+| [A network for each regular opponent](predicting-opponents.md#does-it-read-each-kind-of-opponent-well) | Study the battles against a player we have met ten times or more | for a bot we met 174 times, right 55.3% of the time instead of 53.0%; against a stand-in 79.5% instead of 77.6%, which is within luck. Only works with the predictions, so it is off with them |
 | [Practice for a team you choose yourself](experiments/2026-12-24-mastery-and-lessons.md) | Use the practice numbers outside the master teams | helped the stall team, 71% instead of 60%. No clear gain for three others |
 | [Predicting the opponent's next move](predicting-opponents.md) | Two small neural networks learn from people what the opponent will do now | top guess right 46.8% instead of 40.7% in ladder games, but 448 to 451 against itself and no gain against Foul Play. A wider network that learned from 2.5 million battles is [right 56% of the time instead of 52%](predicting-opponents.md#do-more-battles-help). The trial on the ladder is [even so far](experiments/2026-12-25-ladder-by-version.md#the-trial-with-predictions), 47 of 58 with it and without it |
 | [Calculating sacrifices](experiments/2026-12-25-sacrifices.md) | What can a badly hurt Pokémon still do, and what does giving it up gain? | 407 won, 389 lost, 4 tied |
@@ -73,6 +77,9 @@ All the changes of December 24 up to the evening were also [tested together](exp
 | Trust the prediction of their next move completely | 273 won, 326 lost, 1 tied. It waited for mistakes that never came |
 | [Correct the formula with patterns from long games](experiments/2026-12-26-long-games.md) | the patterns are clear, for example status and used-up attacks decide even games, but correcting the formula with them won 962, lost 1,035 and tied 3 |
 | [Separate plans for each outcome of the dice](experiments/2026-12-25-luck.md) | 94 to 106 and 102 to 98; 86 to 113 and 1 tie with more time |
+| [Choose the next ladder team by the last opponents](experiments/2026-12-26-regulars.md#our-next-team) | no gain: people change teams too |
+| [Practice more against a team that beat us](experiments/2026-12-26-regulars.md#more-practice) | no gain: +1.3 points, give or take 1.5 |
+| [Copy the teams that beat us](experiments/2026-12-26-strongest-teams.md) | they won 50% in the bot's hands, its own teams 65% |
 | The Cresselia master team | 35 of 99 games won, so it had to leave |
 | Pick the choice with the best chance to win instead of the most tried one | 48 of 100, no gain |
 | [Learn from people what a position is worth](experiments/2026-12-24-human-replays.md) | no gain; the bot's own games teach that better |
@@ -87,6 +94,7 @@ All the changes of December 24 up to the evening were also [tested together](exp
 
 ## Not finished
 
+- [Searching for the strongest team](meta-teams.md#the-strongest-team-for-the-ladder) against what the ladder plays. The first find won 77%, then 59% in new games, so [nothing is proven yet](experiments/2026-12-26-strongest-teams.md)
 - [`oubot run`](run.md), the bot that plays, studies and tests what it learned by itself. The program [works](experiments/2026-12-25-oubot-run.md), but nothing shows yet that it gets stronger that way
 - Playing against stall, the [hardest kind of team](experiments/2026-12-26-unseen-teams.md) for the bot
 - Testing on the ladder whether the endgame fixes help against the plans that [cost the bot its first ladder games](experiments/2026-12-24-first-ladder-games.md#why-were-seven-games-lost)

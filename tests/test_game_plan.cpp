@@ -46,6 +46,58 @@ int main(int argc, char** argv) {
     CHECK(later[0].sweep > start[0].sweep + 0.2);
     CHECK(plan.describe(s, 0) == "Kingambit could win this late, Great Tusk is most in the way");
 
+    // A Choice item is a gift for an attacker and a burden for a wall, unless the wall can hand it on.
+    {
+        Weights weights;
+        weights[Weight::TiedWall] = -50;
+        State tied = s;
+        const auto change = [&](std::vector<std::string> moves) {
+            FullSet wall = makeSet("garganacl", "purifyingsalt", "leftovers", "impish", {252, 0, 252, 0, 4, 0}, std::move(moves));
+            tied.sides[1].mons[1] = buildMon(dex, wall);
+            const double before = evaluate(dex, tied, weights, 90);
+            tied.sides[1].mons[1].item = Item::choicescarf;
+            return evaluate(dex, tied, weights, 90) - before;
+        };
+        CHECK(change({"saltcure", "recover", "protect", "stealthrock"}) > 0.05);
+        CHECK(std::abs(change({"saltcure", "earthquake", "bodypress", "recover"})) < 1e-9);
+        CHECK(std::abs(change({"saltcure", "recover", "protect", "trick"})) < 1e-9);
+    }
+
+    // The plan follows items that change hands during the battle: a Scarf that arrives later counts like one from the start.
+    {
+        const auto build = [&](const std::string& item) { return buildMon(dex, makeSet("greattusk", "protosynthesis", item, "jolly", {0, 252, 0, 0, 4, 252}, {"headlongrush", "closecombat", "icespinner", "rapidspin"})); };
+        const FullSet valiant = makeSet("ironvaliant", "quarkdrive", "leftovers", "timid", {0, 0, 0, 252, 4, 252}, {"moonblast", "psyshock", "thunderbolt", "calmmind"});
+        State duel;
+        duel.sides[0].mons[0] = build("");
+        duel.sides[1].mons[0] = buildMon(dex, valiant);
+        duel.sides[0].mons[0].hp = duel.sides[1].mons[0].hp = 60;      // whoever goes first wins
+        duel.sides[0].active = duel.sides[1].active = 0;
+        State later = duel, always = duel;
+        later.sides[0].mons[0].item = Item::choicescarf;
+        always.sides[0].mons[0] = build("choicescarf");
+        always.sides[0].mons[0].hp = 60;
+        const GamePlan plain(dex, duel), scarf(dex, always);
+        CHECK(plain.look(later)[0].activeDuel > plain.look(duel)[0].activeDuel + 0.05);
+        CHECK(std::abs(plain.look(later)[0].activeDuel - scarf.look(always)[0].activeDuel) < 0.02);
+    }
+
+    // Boosts are worth nothing against Unaware, until the Pokemon with it leaves.
+    {
+        const FullSet suicune = makeSet("suicune", "pressure", "leftovers", "bold", {252, 0, 252, 0, 4, 0}, {"calmmind", "scald", "rest", "sleeptalk"});
+        const FullSet dondozo = makeSet("dondozo", "unaware", "leftovers", "impish", {252, 0, 252, 0, 4, 0}, {"curse", "rest", "sleeptalk", "avalanche"});
+        State duel;
+        duel.sides[0].mons[0] = buildMon(dex, suicune);
+        duel.sides[1].mons[0] = buildMon(dex, dondozo);
+        duel.sides[1].mons[1] = buildMon(dex, slowking);
+        duel.sides[0].active = duel.sides[1].active = 0;
+        State boosted = duel;
+        boosted.sides[0].boosts[SPA] = boosted.sides[0].boosts[SPD] = 6;
+        const Weights weights;
+        CHECK(std::abs(evaluate(dex, boosted, weights, 90) - evaluate(dex, duel, weights, 90)) < 1e-9);
+        duel.sides[1].active = boosted.sides[1].active = 1;
+        CHECK(evaluate(dex, boosted, weights, 90) > evaluate(dex, duel, weights, 90) + 0.05);
+    }
+
     // A slower Pokemon wins the duel when a priority move finishes it, unless that is blocked.
     {
         State duel;

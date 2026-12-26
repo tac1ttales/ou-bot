@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "battle_view.h"
+#include "mastery.h"
 
 static std::string trim(const std::string& s) {
     size_t a = 0, b = s.size();
@@ -110,4 +111,16 @@ std::vector<FullSet> unpackTeam(const std::string& packed) {
         team.push_back(s);
     }
     return team;
+}
+
+uint64_t fingerprint(const std::string& text) {
+    uint64_t h = 1469598103934665603ull;
+    for (const char c : text) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+    return h;
+}
+
+bool keptForExams(const Dex& dex, const std::vector<FullSet>& team) {
+    std::string six;
+    for (const std::string& species : speciesOf(dex, team)) six += species + " ";
+    return fingerprint(six) / 7 % 4 == 0;
 }

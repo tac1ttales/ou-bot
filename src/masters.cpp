@@ -25,24 +25,14 @@ double ExamScore::error() const {
 
 bool clearlyBetter(const MasterTeam& a, const MasterTeam& b) { return a.strength() - b.strength() > 2 * std::hypot(a.score.error(), b.score.error()); }
 
-// The same on every computer, unlike std::hash.
-static uint64_t fingerprint(const std::string& text) {
-    uint64_t h = 1469598103934665603ull;
-    for (const char c : text) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
-    return h;
-}
-
 MasterField splitField(const Dex& dex, const std::string& name, const std::vector<std::vector<FullSet>>& teams, const std::vector<std::vector<FullSet>>& rivals) {
     MasterField field;
     field.rivals = rivals;
     uint64_t all = 0;
     for (const auto& team : rivals) all += fingerprint("rival " + packTeam(dex, team));
     for (const auto& team : teams) {
-        std::string six;
-        for (const std::string& species : speciesOf(dex, team)) six += species + " ";
-        const uint64_t h = fingerprint(six);
         all += fingerprint(packTeam(dex, team));
-        (h / 7 % 4 == 0 ? field.exam : field.practice).push_back(team);
+        (keptForExams(dex, team) ? field.exam : field.practice).push_back(team);
     }
     char mark[24];
     std::snprintf(mark, sizeof mark, "-%08llx", static_cast<unsigned long long>(all & 0xffffffff));

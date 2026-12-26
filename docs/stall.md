@@ -38,6 +38,18 @@ It only has to take less damage per turn than it heals. So there are two new fac
 | `plan_holds` | Against how many of their Pokémon can one of ours stay in by healing? |
 | `plan_holds_easily` | Against how many of them with turns to spare for something else? |
 
+**Playing against walls.** Two ladder losses showed that the bot misjudged walls on the other side:
+
+- It kept using Calm Mind in front of Dondozo and thought it was winning. The judge in `evaluation.cpp` gave
+  Suicune about 130 points for those boosts, more than for a whole healthy Pokémon, although Dondozo's Unaware
+  ignores them. Now boosts count nothing while a Pokémon with Unaware is in battle. They count again when it leaves.
+- It hardly considered Trick against Garganacl. A Choice item allows only one move until the Pokémon switches out, so
+  a wall that is given one can't attack, heal and protect itself any more. The bot saw only "it has an item", which
+  is even a small bonus. The new weight `tied_wall` takes 50 points from a Pokémon that holds a Choice item, has two or
+  more moves that don't do damage, and can't pass the item on with Trick itself.
+
+How we found this and what it changes is in [the experiment](experiments/2026-12-26-walls.md).
+
 **What matters to a stall team.** `data/mastery/gen9ou/styles/stall.txt` holds extra points for whole
 stall teams, learned the same way as for [a single team](mastery.md), but from many teams at once. The bot
 recognizes a stall team by its sets and uses those points, also for a team that it has never seen. A team

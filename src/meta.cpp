@@ -82,6 +82,7 @@ Meta::Meta(const Dex& dex, const std::string& dir) : legal_(dir) {
 
     styles_ = loadStyles(dir + "/playstyles.json");
     loadRecent(dex, dir + "/recent.json");
+    loadFaced(dex, dir + "/faced.json");
     loadTournaments(dex, dir + "/tournament.json");
     const Json sets = Json::parseFile(dir + "/sets.json");
     for (const auto& [id, list] : sets.fields())
@@ -95,7 +96,7 @@ Meta::Meta(const Dex& dex, const std::string& dir) : legal_(dir) {
     }
     // Every list has its own download, and one that failed can still hold what was banned since.
     const auto illegal = [&](const SampleTeam& t) { return !std::all_of(t.pokemon.begin(), t.pokemon.end(), [&](const FullSet& set) { return legal_.set(set); }); };
-    for (std::vector<SampleTeam>* teams : {&sampleTeams_, &recentTeams_, &tournamentTeams_}) std::erase_if(*teams, illegal);
+    for (std::vector<SampleTeam>* teams : {&sampleTeams_, &recentTeams_, &facedTeams_, &tournamentTeams_}) std::erase_if(*teams, illegal);
 }
 
 // Its name in the statistics, which count a Pokemon with its Mega Stone separately.
@@ -169,6 +170,19 @@ void Meta::loadRecent(const Dex& dex, const std::string& path) {
         p.now = (seen * teams + p.usage * kDoubt) / (teams + kDoubt);
     }
     for (const Json& t : json["teams"].items()) recentTeams_.push_back(readTeam(dex, t));
+}
+
+// Somebody we meet all day is not the whole ladder, so a team counts at most three times.
+constexpr double kMostMeetings = 3;
+
+void Meta::loadFaced(const Dex& dex, const std::string& path) {
+    if (!std::filesystem::exists(path)) return;
+    const Json json = Json::parseFile(path);
+    for (const Json& t : json["teams"].items()) {
+        facedTeams_.push_back(readTeam(dex, t));
+        facedTeams_.back().weight = std::min(kMostMeetings, t["met"].asNumber());
+        facedTeams_.back().rating = t["rating"].asInt();
+    }
 }
 
 // Tournament battles are few but well played, ladder battles are many but mixed.

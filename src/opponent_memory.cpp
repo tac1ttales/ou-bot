@@ -39,6 +39,8 @@ std::string OpponentMemory::baseOf(const std::string& species) const {
 
 int OpponentMemory::load(const std::string& folder) {
     int count = 0;
+    struct Saved { std::string date, opponent, log; int side; };
+    std::vector<Saved> saved;
     std::error_code ignored;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(folder, ignored)) {
         if (entry.path().filename() != "games.jsonl") continue;
@@ -74,6 +76,9 @@ int OpponentMemory::load(const std::string& folder) {
                 game.habits.expected[k] = j["opponent_skill"]["expected"][k].asNumber();
             }
             game.choices = j["opponent_skill"]["choices"].asInt();
+            if (const Json& first = j["decisions"][0]; first["turn"].asInt() == 0)
+                for (const Json& idea : first["ideas"].items())
+                    if (idea[0].asString() == first["chosen"].asString()) game.remember(idea[0].asString(), idea[2].asNumber(), j["result"].asNumber());
             // From another version of the bot, the numbers may mean something else.
             const Json& traits = j["opponent_traits"];
             if (traits["more"].size() == game.traits.more.size()) {
@@ -81,10 +86,13 @@ int OpponentMemory::load(const std::string& folder) {
                 game.traits.choices = traits["choices"].asNumber();
                 for (size_t k = 0; k < game.traits.care.size(); k++) game.traits.care[k] = traits["care"][k].asNumber();
             }
+            if (regulars_ && !game.play.actions.empty()) saved.push_back({game.date, j["opponent"].asString(), log.str(), j["side"].asString() == "p1" ? 1 : 0});
             add(j["opponent"].asString(), std::move(game));
             count++;
         }
     }
+    std::stable_sort(saved.begin(), saved.end(), [](const Saved& a, const Saved& b) { return a.date < b.date; });
+    for (Saved& s : saved) regulars_->add(s.opponent, s.side, std::move(s.log));
     for (auto& [name, games] : players_)
         std::stable_sort(games.begin(), games.end(), [](const Game& a, const Game& b) { return a.date < b.date; });
     return count;
@@ -116,7 +124,8 @@ int OpponentMemory::loadPublished(const std::string& folder) {
     return static_cast<int>(published_.size());
 }
 
-void OpponentMemory::add(const std::string& opponent, Game game) {
+void OpponentMemory::add(const std::string& opponent, Game game, int side, const std::string& log) {
+    if (regulars_ && !log.empty()) regulars_->add(opponent, side, log);
     std::lock_guard<std::mutex> lock(mutex_);
     players_[toId(opponent)].push_back(std::move(game));
 }
@@ -127,14 +136,48 @@ std::vector<OpponentMemory::Game> OpponentMemory::games(const std::string& oppon
     return it == players_.end() ? std::vector<Game>() : it->second;
 }
 
+void OpponentMemory::Game::remember(const std::string& choice, double winChance, double won) {
+    const std::string start = "lead with ";
+    if (choice.rfind(start, 0) != 0) return;
+    ourLead = toId(choice.substr(start.size()));
+    foreseen = winChance;
+    result = won;
+}
+
 // ---------------------------------------------------------------- remembering
 
-BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std::vector<std::string>& species) const {
+// How much better or worse than promised each of our leads did in these games. One game says almost
+// nothing, because luck decides so much, so the average is pulled toward 0 as if there were kCalm more
+// games that went as promised. Three wins and eight losses where the search promised 60% make -12%.
+std::map<std::string, double> OpponentMemory::leadResults(const std::vector<const Game*>& same) const {
+    constexpr double kCalm = 20;
+    // The search is a bit too modest or too proud everywhere. That is no reason to prefer a lead.
+    double usual = 0;
+    int known = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [name, games] : players_)
+            for (const Game& game : games) if (game.foreseen >= 0) { usual += game.result - game.foreseen; known++; }
+    }
+    usual /= known + kCalm;
+    std::map<std::string, double> sum;
+    std::map<std::string, int> count;
+    for (const Game* game : same) {
+        if (game->foreseen < 0) continue;
+        sum[baseOf(game->ourLead)] += game->result - game->foreseen - usual;
+        count[baseOf(game->ourLead)]++;
+    }
+    for (auto& [lead, total] : sum) total /= count[lead] + kCalm;
+    return sum;
+}
+
+BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std::vector<std::string>& species, const std::vector<std::string>& ours) const {
     using Set = BattleView::Recall::Set;
     BattleView::Recall out;
     std::set<std::string> brought;
     for (const std::string& s : species) brought.insert(baseOf(s));
     if (brought.empty()) return out;
+    if (regulars_) out.personal = regulars_->of(opponent);
 
     auto sharedWith = [&](const std::vector<Evidence>& team) {
         int n = 0;
@@ -153,6 +196,19 @@ BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std
         }
         if (gone) out.rocksMoved = kRocksMove;
     };
+
+    std::set<std::string> ourTeam;
+    for (const std::string& s : ours) ourTeam.insert(baseOf(s));
+    auto sameTeam = [&](const Game& game) {
+        if (ourTeam.empty()) return true;
+        int n = 0;
+        for (const std::string& mon : splitString(game.ourTeam, ']')) {
+            const auto part = splitString(mon, '|');
+            n += static_cast<int>(ourTeam.count(baseOf(toId(part.size() > 1 && !part[1].empty() ? part[1] : part[0]))));
+        }
+        return n >= 5;
+    };
+    std::vector<const Game*> same;     // the same teams on both sides, or almost
 
     // This player's own games, newest first: when two disagree, the newer one is right.
     const std::vector<Game> played = games(opponent);
@@ -175,7 +231,9 @@ BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std
             out.source = "this player";
         }
         if (game == played.rbegin() && shared >= kSimilar) checkRocks(game->team);
-        if (shared >= 5 && !game->play.lead.empty()) out.leads[baseOf(game->play.lead)] += 1;
+        // Many people choose their lead after seeing our team, so a game with another team of ours says less.
+        if (shared >= 5 && !game->play.lead.empty()) out.leads[baseOf(game->play.lead)] += sameTeam(*game) ? 1 : lessons.otherTeam;
+        if (shared >= 5 && sameTeam(*game)) same.push_back(&*game);
         for (const SeenAction& a : game->play.actions) {
             out.actions[{baseOf(a.ours), baseOf(a.theirs)}][a.action]++;
             out.turns++;
@@ -202,6 +260,8 @@ BattleView::Recall OpponentMemory::recall(const std::string& opponent, const std
     double leadGames = 1;              // the extra 1 leaves room for something new
     for (const auto& [lead, times] : out.leads) leadGames += times;
     for (auto& [lead, times] : out.leads) times /= leadGames;
+
+    if (lessons.leadResults && !ours.empty()) out.leadResults = leadResults(same);
 
     // The same or a similar team from somebody else. Only the most similar teams count.
     std::vector<const Team*> similar;

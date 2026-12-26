@@ -430,6 +430,7 @@ private:
         if (wanted("masters") && now() >= notes_.number("hold-masters") && notes_.number("done-masters") < notes_.number("new-teams")) return "masters";
         if (wanted("learn") && due("learn", 7)) return "learn";
         if (wanted("grow") && due("grow", 7)) return "grow";
+        if (wanted("strongest") && due("strongest", 7) && fs::exists("scripts/find_strongest.sh") && teamsIn("data/masters/" + place_.format + "/teams")) return "strongest";
         if (wanted("train") && due("train", 3)) return "train";
         return "";
     }
@@ -437,7 +438,7 @@ private:
     void study(const std::string& job) {
         static const std::map<std::string, std::string> titles{
             {"refresh", "new battles, usage and teams"}, {"own", "comparing what it learned itself with the new download"}, {"fix", "a better version of a losing team"},
-            {"masters", "practice for the master teams"}, {"learn", "learning from battles between people"}, {"grow", "looking for better teams of its own"}, {"train", "training against itself"}};
+            {"masters", "practice for the master teams"}, {"learn", "learning from battles between people"}, {"grow", "looking for better teams of its own"}, {"strongest", "a stronger team against what the ladder plays"}, {"train", "training against itself"}};
         const bool resumed = notes_.get("job") == job && fs::exists(place_.in("workshop"));
         if (!resumed) {
             versions_.makeWorkshop(place_.in("workshop"));
@@ -455,6 +456,7 @@ private:
             else if (job == "masters") masters();
             else if (job == "learn") learn();
             else if (job == "grow") grow();
+            else if (job == "strongest") strongest();
             else train();
             notes_.set("done-" + job, now());
             notes_.drop("failed-" + job);
@@ -612,7 +614,7 @@ private:
     bool decide(const std::string& what, ExamKind kind, const Words& options, int most) {
         const auto changed = versions_.changes(place_.in("workshop"));
         if (Versions::important(changed).empty()) {
-            if (!changed.empty()) versions_.promote(place_.in("workshop"), "notes of: " + what);
+            if (!changed.empty()) versions_.takeNotes(place_.in("workshop"));
             say("Nothing better turned up: " + what + ".");
             return false;
         }
@@ -668,6 +670,32 @@ private:
         once("grow", [&] { mustWork(bot("grow", {"--rounds", "4", "--cores", std::to_string(cores_)})); });
         once("legal", [&] { mustWork({"node", "scripts/drop_banned.js", "build/showdown", place_.format, pool}); });
         if (decide("new teams of its own", ExamKind::Change, {"--team", pool}, examGames_)) notes_.set("new-teams", now());
+    }
+
+    // Searches for a team that beats the ladder's teams more often than our masters do. The script plays
+    // the proof itself, against teams that nobody practiced against.
+    void strongest() {
+        const std::string found = "teams/strongest/" + place_.format, shop = place_.in("workshop/"), result = shop + "strongest.txt";
+        once("legal", [&] { if (teamsIn(shop + found)) mustWork({"node", "scripts/drop_banned.js", "build/showdown", place_.format, found}); });
+        once("search", [&] {
+            mustWork({"bash", "scripts/find_strongest.sh", place_.format, "200", std::to_string(cores_)});
+            fs::copy_file(shop + "build/strongest-result.txt", result, fs::copy_options::overwrite_existing);
+        });
+        std::string verdict;
+        int wins = 0, games = 0, mastersWins = 0, mastersGames = 0;
+        if (!(std::ifstream(result) >> verdict >> wins >> games >> mastersWins >> mastersGames)) throw std::runtime_error("the search for a stronger team left no result.");
+        const std::string numbers = games && mastersGames ? print(" It won %.0f%% of %d games, the master teams %.0f%%.", 100.0 * wins / games, games, 100.0 * mastersWins / mastersGames) : "";
+        // The next search starts from this team too, whether it becomes a master or not.
+        once("notes", [&] {
+            versions_.takeNotes(place_.in("workshop"));
+            say(verdict == "kept" ? "Found a team that is stronger than the master teams." + numbers + " Now it applies for a place among them."
+                                  : "No team was clearly stronger than the master teams this time." + numbers);
+        });
+        if (verdict != "kept") return;
+        once("masters", [&] { mustWork(bot("masters", {"--from", found, "--cores", std::to_string(cores_)})); });
+        // One new team among several changes the bot's results too little for a clear lead. It has proved
+        // itself already, so this exam only has to show that it does no harm.
+        decide("a stronger team among the master teams", ExamKind::FreshFacts, {}, examGames_);
     }
 
     // A download was unzipped over our files. What we had learned ourselves may be better, or not.

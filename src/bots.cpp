@@ -141,6 +141,7 @@ public:
         if (bothChoose) lastThought += teraForecast(result);
         if (bothChoose) expectation.expect(o, sim_, view.theirPast(), result);
         if (!view.preview()) skill.expect(view.turn(), theirOptions(view, result));
+        if (view.preview()) learnFromLeads(view, result);
         const ActionResult picked = options_.ownPerson ? likeAPerson(result) : options_.ownBold > 0 && rng_.unit() < options_.ownBold ? predict(result) : options_.ownTemperature > 0 ? careless(result.actions) : vary(options_.surprises ? moveOn(view, guess, wishes(view, result)) : wishes(view, result));
         for (const auto& influence : influences_) influence->decided(view, result, picked);
         for (size_t i = 0; i < options.size(); i++)
@@ -201,6 +202,31 @@ private:
             }
         }
         return left <= 5;
+    }
+
+    // Puts the lead first that is best after what earlier games against this team taught us, and drops
+    // the ones that are clearly worse. The search alone finds the same leads best every time, also when
+    // it keeps losing with them.
+    void learnFromLeads(const BattleView& view, SearchResult& result) {
+        const auto& lessons = view.recalled().leadResults;
+        auto& actions = result.actions;
+        if (lessons.empty() || actions.empty()) return;
+        const double most = actions[0].value, least = 0.03 * actions[0].share;
+        const Choice usual = actions[0].choice;
+        const auto score = [&](const ActionResult& a) {
+            const size_t slot = static_cast<size_t>(a.choice.slot());
+            const int species = slot < view.ownTeam().size() ? sim_.dex().speciesIndex(view.ownTeam()[slot].species) : -1;
+            const auto lesson = species < 0 ? lessons.end() : lessons.find(sim_.dex().species(species).base);
+            return std::min(a.value, most) + (lesson == lessons.end() ? 0 : lesson->second);
+        };
+        // At team preview all leads look about equally good, so nearly every one may take over. Only
+        // a lead that was hardly searched has an unreliable win chance.
+        std::erase_if(actions, [&](const ActionResult& a) { return a.share < least; });
+        std::stable_sort(actions.begin(), actions.end(), [&](const ActionResult& a, const ActionResult& b) { return score(a) > score(b) + 1e-9; });
+        const double best = score(actions[0]);
+        std::erase_if(actions, [&](const ActionResult& a) { return score(a) < best - kNearlyEqual; });
+        const bool avoided = std::none_of(actions.begin(), actions.end(), [&](const ActionResult& a) { return a.choice == usual; });
+        if (avoided) lastThought += " | The usual lead did worse against this team than I expected, so I try another one.";
     }
 
     // The choices with the influences' wishes added. The best choice stays first unless another

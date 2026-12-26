@@ -17,6 +17,7 @@
 #include "client.h"
 #include "game_data.h"
 #include "human_model.h"
+#include "judge.h"
 #include "learn.h"
 #include "lessons.h"
 #include "login.h"
@@ -52,6 +53,7 @@ commands
   grow        improve the bot's own pool of teams, for as long as you let it; see docs/meta-teams.md
   ladder      search for rated games; see docs/ladder.md
   version     print which version this is
+  speed       measure how many positions this computer looks at per second
   learn       learn from replays of battles between people; see docs/human-replays.md
   mistakes    measure which mistakes people make at each rating, from the same replays
   teams       print random packed teams (used to test team legality)
@@ -77,6 +79,7 @@ options (defaults in brackets)
   --reply-trial N   for ladder and the public ways to play: use that prediction in a random N% of the
                     games and not in the others, to find out whether it wins more; games.jsonl says
                     which games used it, and scripts/reply_trial.js counts them [0 = off]
+  --regulars no     with --reply or --reply-trial: don't study the players we have played ten times or more [yes]
   --bold N          expect bold predictions as often as they made them so far; N scales that
                     share in percent, 0 = off [0]
   --clues N         let their choices change our guesses at their sets, with strength N/100;
@@ -148,6 +151,12 @@ options (defaults in brackets)
                     with --invent yes, the team must also be original
   --fix FILE, --slot NAME, --save DIR   grow: look for other sets and other Pokemon for one place of a
                     team, and save the best three in DIR. Changes nothing else
+  --against DIR     with --strongest or --fix: teams that also play against us, such as teams/stall
+  --against-share N how much of the opponents they are, in percent [30]
+  --without NAME    with --strongest: only teams without this Pokemon
+  --strongest yes   grow: look for the strongest teams against the ladder's opponents, and save the best in
+                    --save DIR [teams/strongest/<format>]. Also starts from the teams in --from DIR [the masters].
+                    --generations N [8] and --exam-steps N [1024] make it more thorough
   --style NAME      what to build: best (strong teams, plus a wacky one only when it clearly
                     beats them all), strong, wacky or mix (half of each) [best]
   --build-count N   how many teams to build; each battle uses one of them [6]
@@ -161,6 +170,8 @@ options (defaults in brackets)
                     [ladder: logs/ladder, accept and challenge: logs/games, arena: off]
   --memory DIR      remember opponents from the games saved in this folder and the folders
                     inside it, or "off" [logs, arena: off]
+  --lead-teams no   expect the same lead whichever team we bring [yes]
+  --lead-results no  don't avoid a lead that keeps doing worse against a team than expected [yes]
   --counter yes     arena: pick our team with --memory, as accept and challenge do [no]
   --known-teams on  recognize published teams at team preview [on, arena: off]
   --seed N          seed for teams and sampling [1; teams it builds differ every time]
@@ -236,7 +247,7 @@ run options
   --cores N         processor threads for studying [five eighths of what the computer has]
   --exam-games N    most games in one exam [600]
   --exam-port N     where the test server listens [8123]
-  --jobs LIST       only these: refresh,own,fix,masters,learn,grow,train [all]
+  --jobs LIST       only these: refresh,own,fix,masters,learn,grow,strongest,train [all]
   all options of ladder, for the rated games
 )";
 
@@ -369,6 +380,7 @@ public:
 
     // Building takes a while, so do it before anyone is waiting for a battle.
     void prepare(const std::string& spec) {
+        judge(spec);
         if (spec != "build" || !built_.empty()) return;
         // Without --seed the teams are different every time.
         const uint64_t seed = o_.values.count("seed") ? static_cast<uint64_t>(o_.number("seed", 1)) : std::random_device{}() % 1000000;
@@ -395,6 +407,10 @@ public:
         double total = 0;
         std::vector<std::string> six;
         for (const auto& team : all) six.push_back(sixOf(packTeam(sim_.dex(), team)));
+        // A good team comes more often, but all of them keep turning up: that surprises people, and only a
+        // team that plays can show that we were wrong about it.
+        for (size_t i = 0; i < all.size(); i++)
+            if (const auto known = better_.find(six[i]); known != better_.end()) score[i] += std::clamp(known->second, -kMostPreferred, kMostPreferred);
         // The half of our teams that was shown last has to wait, whatever its chances. So with six
         // teams, nobody sees one again before three others.
         const std::set<std::string> different(six.begin(), six.end());
@@ -425,6 +441,40 @@ public:
     bool mayPlay(const std::string& spec) const { return spec != "random" && !allowed(spec).empty(); }
 
 private:
+    // At most 2.2 times as often as an average team (see the 8 in pickFor), and at least 1 / 2.2 times.
+    static constexpr double kMostPreferred = 0.1;
+
+    // Puts together what the exam and our own ladder games say about each team.
+    void judge(const std::string& spec) {
+        const Dex& dex = sim_.dex();
+        std::vector<PoolTeam> teams;
+        std::vector<TeamRecord> records;
+        const std::string logs = o_.get("memory", "logs");
+        if (logs == "off") return;
+        if (spec == "masters") {
+            const MasterTeams masters(dex, Meta(dex, "data/meta/" + std::string(dex.rules().format)), mastersFolder(o_));
+            // Scores from different exams can't be compared.
+            const bool sameExam = std::all_of(masters.teams().begin(), masters.teams().end(), [&](const MasterTeam& m) { return m.field == masters.teams()[0].field; });
+            for (const MasterTeam& m : masters.teams()) {
+                teams.push_back({});
+                teams.back().name = m.name;
+                teams.back().sets = m.team;
+                records.push_back({sameExam ? m.score.rate() : 0});
+            }
+        } else if (std::filesystem::exists(spec + "/pool.json")) {
+            teams = loadPool(spec);
+            for (const PoolTeam& t : teams) records.push_back({t.practice()});
+        }
+        countRealGames(dex, logs, teams);
+        for (size_t i = 0; i < teams.size(); i++) { records[i].realGames = teams[i].realGames; records[i].realSurprise = teams[i].realSurprise; }
+        const std::vector<Judgement> judgements = judgeTeams(records);
+        for (size_t i = 0; i < teams.size(); i++) {
+            better_[sixOf(packTeam(dex, teams[i].sets))] = judgements[i].better;
+            std::printf("%-28s %3d ladder games, %+5.1f wins more than its ratings predict. Judged %+.0f points against our average, give or take %.0f.\n", teams[i].name.c_str(), teams[i].realGames,
+                        teams[i].realSurprise, 100 * judgements[i].better, 100 * judgements[i].doubt);
+        }
+    }
+
     // Our teams without the ones that Showdown refused.
     std::vector<std::vector<FullSet>> allowed(const std::string& spec) const {
         auto all = choices(spec);
@@ -498,22 +548,39 @@ private:
             if (entry.path().extension() == ".txt") files.push_back(entry.path().string());
         if (files.empty()) throw std::runtime_error("no .txt team files in " + spec);
         std::sort(files.begin(), files.end());   // folder order differs between systems
+        if (spec == "masters") {
+            // A new download that is unpacked over an old one leaves the files of former masters behind.
+            // Only the list says who is a master now.
+            const Dex& dex = sim_.dex();
+            const MasterTeams masters(dex, Meta(dex, "data/meta/" + std::string(dex.rules().format)), mastersFolder(o_));
+            const auto isMaster = [&](const std::string& file) {
+                return std::any_of(masters.teams().begin(), masters.teams().end(), [&](const MasterTeam& m) { return std::filesystem::path(file).stem() == m.name; });
+            };
+            if (!masters.teams().empty()) files.erase(std::remove_if(files.begin(), files.end(), [&](const std::string& f) { return !isMaster(f); }), files.end());
+        }
         for (const std::string& file : files) out.push_back(loadTeam(file));
         return out;
     }
 
     std::vector<OwnTeam> built_;
     std::set<std::string> refused_;   // packed
+    std::map<std::string, double> better_;     // by sixOf(): how much better than our average, see judge.h
     std::vector<std::string> used_;   // the six Pokemon of each team of this run, oldest first
 };
 
 // Reads the games against earlier opponents and the published teams. fallback "off" means that
 // both stay off unless asked for: in the arena most teams are published ones, so knowing those
 // would make the bot look stronger than it is.
-static std::unique_ptr<OpponentMemory> loadMemory(const Options& o, const Dex& dex, const std::string& fallback) {
+static std::unique_ptr<OpponentMemory> loadMemory(const Options& o, const Simulator& sim, const SetPredictor& sets, const SearchOptions& search, const std::string& fallback) {
+    const Dex& dex = sim.dex();
     const std::string folder = o.get("memory", fallback), known = o.get("known-teams", fallback == "off" ? "off" : "on");
     if (folder == "off" && known == "off") return nullptr;
     auto memory = std::make_unique<OpponentMemory>(dex);
+    if (o.get("lead-teams", "yes") == "no") memory->lessons.otherTeam = 1;
+    memory->lessons.leadResults = o.get("lead-results", "yes") == "yes";
+    // Only the prediction uses what they learn.
+    if (folder != "off" && search.expectPeople && (search.replyShare > 0 || o.number("reply-trial", 0) > 0) && o.get("regulars", "yes") == "yes")
+        memory->studyWith(std::make_shared<Regulars>(sim, sets, search.expectPeople));
     const int games = folder == "off" ? 0 : memory->load(folder);
     const int teams = known == "off" ? 0 : memory->loadPublished("data/meta/" + std::string(dex.rules().format));
     std::printf("memory: %d earlier games, %d published teams\n", games, teams);
@@ -524,7 +591,9 @@ static void remember(OpponentMemory* memory, const BattleRecord& r) {
     if (!memory || r.me < 0) return;
     OpponentMemory::Game game{"", r.ourTeam, {}, readPlay(r.log, 1 - r.me), r.skill.evidence(), r.skill.habits(), r.skill.choices()};
     for (const SeenMon& mon : r.theirs) game.team.push_back(mon.seen);
-    memory->add(r.opponent, std::move(game));
+    if (!r.choices.empty() && r.choices[0].turn == 0)
+        for (const auto& idea : r.choices[0].ideas) if (idea.label == r.choices[0].chosen) game.remember(idea.label, idea.winChance, r.result);
+    memory->add(r.opponent, std::move(game), 1 - r.me, r.log);
 }
 
 static int arena(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, const SetPredictor& theirSets, const HumanModel& people, const std::shared_ptr<const Frameworks>& theirFrameworks, SearchOptions search) {
@@ -538,7 +607,7 @@ static int arena(const Options& o, const Dex& dex, const Simulator& sim, const S
     TeamPicker teams(o, sim, sets);
     teams.prepare(ourSpec);
     teams.prepare(theirSpec);
-    const auto memory = loadMemory(o, dex, "off");
+    const auto memory = loadMemory(o, sim, sets, search, "off");
     const auto masteries = masteriesFrom(o, search), theirMasteries = masteriesFrom(o, search, "vs-");
     auto teamFor = [&](const std::string& spec, int game, int salt) {
         Rng rng(seed * 100003 + game * 17 + salt);
@@ -719,7 +788,7 @@ static int ladder(const Options& o, const Dex& dex, const Simulator& sim, const 
         // Kept in memory only, to log in again when the connection breaks.
         prove = [=, password = askPassword(name)](const std::string& challenge) { return getAssertion(loginServer.host, loginServer.port, name, password, challenge); };
     }
-    const auto memory = loadMemory(o, dex, "logs");
+    const auto memory = loadMemory(o, sim, sets, search, "logs");
     Client client(dex, nullptr, server, name, format, prove);
     client.useMemory(memory.get());
     if (!website.host.empty()) client.askIfBot = [website](const std::string& account) { return askIfBot(website.host, website.port, account); };
@@ -921,6 +990,36 @@ static int fixTeam(const Options& o, const Simulator& sim, const GrowOptions& g)
     return 0;
 }
 
+// "grow --strongest yes": the strongest teams for the ladder, as files in a folder of their own.
+static int strongestTeams(const Options& o, const Simulator& sim, const GrowOptions& g) {
+    const Dex& dex = sim.dex();
+    const std::string from = o.get("from", mastersFolder(o) + "/teams"), folder = o.get("save", "teams/strongest/" + std::string(dex.rules().format));
+    std::vector<std::pair<std::string, Team>> known;
+    if (std::filesystem::exists(from))
+        for (const auto& entry : std::filesystem::directory_iterator(from)) if (entry.path().extension() == ".txt") known.push_back({entry.path().stem().string(), loadTeam(entry.path().string())});
+    std::sort(known.begin(), known.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    const StrongTeams result = findStrongest(sim, g, known);
+    if (interrupts) return 1;
+    std::filesystem::create_directories(folder);
+    const Meta meta(dex, "data/meta/" + std::string(dex.rules().format));
+    std::ofstream list(folder + "/strongest.csv");
+    list << "file,exam wins,exam battles\n";
+    for (size_t i = 0; i < result.found.size(); i++) {
+        const StrongTeam& t = result.found[i];
+        const std::string name = "strong_" + std::to_string(i + 1) + ".txt";
+        std::ofstream(folder + "/" + name) << exportTeam(dex, meta, t.sets);
+        list << name << "," << t.wins << "," << t.games << "\n";
+        std::string names;
+        for (const FullSet& set : t.sets) names += (names.empty() ? "" : ", ") + dex.species(dex.speciesIndex(set.species)).name;
+        std::printf("%s: %s (%s). Won %.1f%% of %d exam battles.\n", name.c_str(), names.c_str(), t.origin.c_str(), 100 * t.wins / t.games, t.games);
+    }
+    // The opponents of the exam, for a match on a real server (scripts/find_strongest.sh).
+    std::filesystem::create_directories(folder + "/opponents");
+    for (size_t i = 0; i < result.opponents.size(); i++) std::ofstream(folder + "/opponents/" + std::to_string(i + 1) + ".txt") << exportTeam(dex, meta, result.opponents[i]);
+    for (const StrongTeam& t : result.known) std::printf("To compare, %s won %.1f%%.\n", t.origin.c_str(), 100 * t.wins / t.games);
+    return 0;
+}
+
 static int growTeams(const Options& o, const Simulator& sim, const SetPredictor& sets, const SearchOptions& search) {
     GrowOptions g;
     g.folder = o.get("pool", "teams/pool/" + std::string(sim.dex().rules().format));
@@ -930,6 +1029,9 @@ static int growTeams(const Options& o, const Simulator& sim, const SetPredictor&
     g.changes = std::max(2, o.number("changes", g.changes));
     g.practiceGames = std::max(10, o.number("practice", g.practiceGames));
     g.examGames = std::max(20, o.number("exam", g.examGames));
+    g.against = o.get("against", "");
+    g.without = toId(o.get("without", ""));
+    g.againstShare = std::clamp(o.number("against-share", 30) / 100.0, 0.05, 0.95);
     g.onlyInvent = o.get("invent", "no") == "yes";
     g.onlyVersions = o.get("versions", "no") == "yes";
     if (o.values.count("playstyle")) {
@@ -949,11 +1051,15 @@ static int growTeams(const Options& o, const Simulator& sim, const SetPredictor&
     g.seed = o.values.count("seed") ? search.seed : std::random_device{}();
     g.search = search;
     g.search.iterations = std::max(64, o.number("steps", 256));
+    g.examGuide = g.search.guideWeight;
     if (!o.values.count("guide")) g.search.guideWeight = 0;    // it would make practice several times slower
     if (o.get("hidden", "yes") == "yes") g.sets = &sets;
     g.say = [](const std::string& text) { std::printf("%s\n", text.c_str()); std::fflush(stdout); };
     std::signal(SIGINT, onInterrupt);
     g.stopping = [] { return interrupts > 0; };
+    g.generations = std::max(1, o.number("generations", g.generations));
+    g.examSteps = std::max(64, o.number("exam-steps", g.examSteps));
+    if (o.get("strongest", "no") == "yes") return strongestTeams(o, sim, g);
     if (o.values.count("fix")) return fixTeam(o, sim, g);
     growPool(sim, g);
     return 0;
@@ -983,6 +1089,34 @@ static int trainBot(const Options& o, const Simulator& sim, const SetPredictor& 
                 "(up to a minute or two), twice to stop at once. Nothing is lost either way.\n", teams.size(), t.cores);
     std::signal(SIGINT, onInterrupt);
     train(sim, sets, teams, t, [] { return interrupts > 0; });
+    return 0;
+}
+
+// Thinks about the same positions every time, so that two builds or two computers can be compared.
+static int measureSpeed(const Options& o, const Dex& dex, const Simulator& sim, const SetPredictor& sets, SearchOptions search) {
+    search.threads = 1;
+    search.milliseconds = 0;
+    search.iterations = o.number("steps", 6000);
+    Rng rng(static_cast<uint64_t>(o.number("seed", 1)));
+    double seconds = 0, positions = 0;
+    for (int battle = 0; battle < o.number("games", 12); battle++) {
+        State s;
+        for (Side& side : s.sides) {
+            const auto team = sets.randomTeam(rng);
+            for (size_t i = 0; i < team.size(); i++) side.mons[i] = buildMon(dex, team[i]);
+        }
+        for (int turn = 1; turn <= 24 && !s.over(); turn++) {
+            if (turn % 6 == 0) {
+                search.seed = rng.next();
+                const auto start = std::chrono::steady_clock::now();
+                positions += static_cast<double>(::search(sim, [&](Rng&) { return s; }, search).iterations);
+                seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            }
+            const auto ours = sim.legalChoices(s, 0), theirs = sim.legalChoices(s, 1);
+            sim.step(s, ours.list[rng.below(ours.count)], theirs.list[rng.below(theirs.count)], rng);
+        }
+    }
+    std::printf("%.0f positions per second with one thread\n", positions / std::max(seconds, 1e-9));
     return 0;
 }
 
@@ -1107,6 +1241,7 @@ int main(int argc, char** argv) try {
         if (trial && !search.expectPeople) throw std::runtime_error("there is no model of people's replies for this format, so --reply-trial cannot work");
     }
 
+    if (command == "speed") return measureSpeed(o, dex, sim, sets, search);
     if (command == "master") return masterTeams(o, sim, sets, search);
     if (command == "masters") return updateMasters(o, sim, sets, search);
     if (command == "grow") return growTeams(o, sim, sets, search);
@@ -1130,7 +1265,7 @@ int main(int argc, char** argv) try {
         TeamPicker teams(o, sim, sets);
         teams.prepare(teamSpec);
         Client client(dex, bot.get(), {o.get("host", "localhost"), o.number("port", 8000)}, name, dex.rules().format.data());
-        const auto memory = loadMemory(o, dex, "logs");
+        const auto memory = loadMemory(o, sim, sets, search, "logs");
         client.useMemory(memory.get());
         client.onStart = [&](const std::string& room) { printAddress(o.get("host", "localhost"), o.number("port", 8000), room); };
         client.login();

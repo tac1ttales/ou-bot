@@ -56,12 +56,38 @@ So the networks probably help a stall team, but the second row alone doesn't pro
 
 The networks help when there is little time to think. With more time the search finds the same things by itself, and the
 gain shrinks until we can't measure it. Against Foul Play it makes no difference. They stay off.
-Stall is the exception worth another look, with longer thinking time on a real server.
+Stall is the exception, see the next section.
 
 A network almost three times as large lowered the error from 0.4670 to 0.4661, where 0.4275 is the least possible. So
 size isn't what is missing, and renting a graphics card for a bigger one isn't worth it yet.
 
+## Longer thinking time (2026-12-26)
+
+These tests used the network that ships.
+
+**Battles.** One of our 14 stall teams against an ordinary team, 500 ms per choice on one thread, hidden sets, in our
+simulator. Every pairing was played twice, with the networks on one side and then on the other:
+
+| Who had the networks | Won by the side with networks |
+| --- | --- |
+| The stall team | 88 of 150 |
+| The ordinary team | 84.5 of 150 |
+| Together | **172.5 of 300 (57.5%, give or take 5.6)** |
+
+So in games with a stall team, the networks help at half a second too.
+
+**Ladder games.** The bot looked again at 958 positions from 268 real ladder games, 3 seconds each on one thread, once with
+and once without the networks. Their estimates fit the winners about equally well (error 0.433 with, 0.438 without, the
+difference give or take 0.012). In the 11 lost games of 40 turns or more, the networks were more hopeful: 38% against 34%.
+
+**One lost ladder game** (113 turns, Suicune against a Dondozo that ignores boosts): the networks misjudge it more. On
+turn 49 they say 82% and the formula 54%, but played out from there the bot won none of
+60 games with Scald and none of 60 with Calm Mind.
+
+So the networks play stall games better, but they don't cure the bot's false hope in this kind of position.
+
 ## What it does not show
 
-How the networks do at 3 seconds per choice, or against people. The teams in the simulator matches also appeared in the
+Battles at the ladder's full thinking time (3 seconds on about 8 threads), or against people. The 14 stall teams were
+also in the network's practice, so new stall teams may gain less. The teams in the simulator matches also appeared in the
 practice battles, for both sides.
